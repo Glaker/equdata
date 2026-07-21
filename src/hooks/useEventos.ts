@@ -1,0 +1,93 @@
+import { useState } from 'react';
+import { notifications } from '@mantine/notifications';
+import { supabase } from '../supabase';
+import type { EstadoCaballo, Evento, TipoEvento } from '../types';
+
+interface AddEventoPayload {
+  caballo_id: string;
+  establecimiento_id: string;
+  tipo: TipoEvento;
+  fecha_evento: string;
+  descripcion?: string;
+  resultado?: string;
+  costo?: number;
+  caballo_nombre: string;
+}
+
+export function useEventos() {
+  const [eventos, setEventos] = useState<Evento[]>([]);
+  const [loading, setLoading] = useState(false);
+
+  const fetchEventos = async (caballoId: string): Promise<void> => {
+    setLoading(true);
+    const { data, error } = await supabase
+      .from('eventos')
+      .select('*')
+      .eq('caballo_id', caballoId)
+      .order('fecha_evento', { ascending: false });
+    setLoading(false);
+
+    if (error) {
+      notifications.show({ color: 'red', message: error.message });
+      return;
+    }
+    setEventos((data as Evento[]) ?? []);
+  };
+
+  const addEvento = async (payload: AddEventoPayload): Promise<boolean> => {
+    const { error } = await supabase.from('eventos').insert({
+      caballo_id: payload.caballo_id,
+      establecimiento_id: payload.establecimiento_id,
+      tipo: payload.tipo,
+      fecha_evento: payload.fecha_evento,
+      descripcion: payload.descripcion || null,
+      resultado: payload.resultado || null,
+      costo: payload.costo || null,
+    });
+
+    if (error) {
+      notifications.show({ color: 'red', message: error.message });
+      return false;
+    }
+
+    if (payload.costo && payload.costo > 0) {
+      const { error: cajaError } = await supabase.from('caja').insert({
+        establecimiento_id: payload.establecimiento_id,
+        fecha: payload.fecha_evento,
+        tipo: 'EGRESO',
+        categoria: payload.tipo,
+        detalle: payload.descripcion || payload.tipo,
+        monto: payload.costo,
+        caballo_id: payload.caballo_id,
+        caballo_nombre_en_momento: payload.caballo_nombre,
+      });
+      if (cajaError) console.warn(cajaError);
+    }
+
+    return true;
+  };
+
+  const updateEstadoCaballo = async (
+    caballoId: string,
+    estado: EstadoCaballo,
+    detalle?: string,
+  ): Promise<boolean> => {
+    const { error } = await supabase
+      .from('caballos')
+      .update({ estado, detalle_baja: detalle || null })
+      .eq('id', caballoId);
+
+    if (error) {
+      notifications.show({ color: 'red', message: error.message });
+      return false;
+    }
+
+    // Cascada: al dar de baja, limpiar tareas pendientes vinculadas.
+    await supabase.from('agenda').delete()
+      .eq('caballo_id', caballoId).eq('completado', false);
+
+    return true;
+  };
+
+  return { eventos, loading, fetchEventos, addEvento, updateEstadoCaballo };
+}

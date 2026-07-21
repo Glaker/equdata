@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   AppShell,
   Burger,
@@ -6,7 +6,7 @@ import {
   Group,
   Loader,
   NavLink,
-  Paper,
+  Select,
   Stack,
   Text,
   Title,
@@ -21,9 +21,15 @@ import {
 } from '@tabler/icons-react';
 import { useAuth } from './hooks/useAuth';
 import { useEstablecimientos } from './hooks/useEstablecimientos';
+import LoginView from './views/LoginView';
+import CrearEstablecimientoView from './views/CrearEstablecimientoView';
+import HaciendaView from './views/HaciendaView';
+import AltaCaballoView from './views/AltaCaballoView';
+import FichaCaballoView from './views/FichaCaballoView';
 
 // Estado de UI puro: qué vista está activa. Los datos viven en hooks.
 type Vista = 'hacienda' | 'agenda' | 'potreros' | 'caja' | 'actividad';
+type VistaKey = Vista | 'altaCaballo' | 'fichaCaballo';
 
 const VISTAS: Record<
   Vista,
@@ -39,12 +45,21 @@ const VISTAS: Record<
 const SECCIONES = ['EQUINOS', 'ESTABLECIMIENTO', 'REPORTES'];
 
 function App() {
-  const { session, loading } = useAuth();
-  const { campoId } = useEstablecimientos();
-  const [vista, setVista] = useState<Vista>('hacienda');
+  const { session, user, loading: authLoading, signIn, signUp } = useAuth();
+  const {
+    establecimientos, campoId, setCampoId,
+    loadEstablecimientos, loading: estLoading,
+  } = useEstablecimientos();
+  const [vista, setVista] = useState<VistaKey>('hacienda');
+  const [refreshKey, setRefreshKey] = useState(0);
+  const [caballoId, setCaballoId] = useState<string | null>(null);
   const [navbarAbierta, { toggle: toggleNavbar }] = useDisclosure();
 
-  if (loading) {
+  useEffect(() => {
+    if (user?.id) void loadEstablecimientos(user.id);
+  }, [user?.id]);
+
+  if (authLoading || estLoading) {
     return (
       <Center h="100vh">
         <Loader />
@@ -53,24 +68,17 @@ function App() {
   }
 
   if (!session) {
-    return (
-      <Center h="100vh">
-        <Paper withBorder shadow="md" p="xl" radius="md" w={360}>
-          <Stack gap="xs">
-            <Title order={2}>EquData</Title>
-            <Text c="dimmed" size="sm">
-              Gestión veterinaria equina
-            </Text>
-            <Text size="sm" mt="md">
-              Pantalla de login — próximamente.
-            </Text>
-          </Stack>
-        </Paper>
-      </Center>
-    );
+    return <LoginView signIn={signIn} signUp={signUp} />;
   }
 
-  const VistaActual = VISTAS[vista];
+  if (establecimientos.length === 0) {
+    return (
+      <CrearEstablecimientoView
+        userId={user!.id}
+        onCreado={() => void loadEstablecimientos(user!.id)}
+      />
+    );
+  }
 
   return (
     <AppShell
@@ -82,22 +90,46 @@ function App() {
       }}
       padding="md"
     >
-      <AppShell.Header>
+      <AppShell.Header bg="marino.6">
         <Group h="100%" px="md">
           <Burger
             opened={navbarAbierta}
             onClick={toggleNavbar}
             hiddenFrom="sm"
             size="sm"
+            color="white"
           />
-          <Title order={3}>EquData</Title>
+          <Title order={3} c="white">EquData</Title>
+          {establecimientos.length > 1 ? (
+            <Select
+              size="xs"
+              value={campoId}
+              onChange={(val) => val && setCampoId(val)}
+              data={establecimientos.map((e) => ({ value: e.id, label: e.nombre }))}
+              style={{ minWidth: 180 }}
+              styles={{
+                input: {
+                  color: 'white',
+                  background: 'rgba(255,255,255,0.12)',
+                  border: '1px solid rgba(255,255,255,0.25)',
+                },
+              }}
+            />
+          ) : (
+            <Text c="rgba(255,255,255,0.7)" size="sm">
+              {establecimientos[0]?.nombre}
+            </Text>
+          )}
         </Group>
       </AppShell.Header>
 
-      <AppShell.Navbar p="xs">
+      <AppShell.Navbar p="xs" bg="marino.7">
         {SECCIONES.map((seccion) => (
           <Stack key={seccion} gap={0} mb="sm">
-            <Text size="xs" fw={700} c="dimmed" px="xs" py={4}>
+            <Text
+              size="xs" fw={700} px="xs" py={4}
+              style={{ color: 'rgba(255,255,255,0.4)', letterSpacing: '0.06em' }}
+            >
               {seccion}
             </Text>
             {(Object.entries(VISTAS) as [Vista, (typeof VISTAS)[Vista]][])
@@ -109,6 +141,19 @@ function App() {
                   leftSection={<v.icono size={18} stroke={1.5} />}
                   active={vista === clave}
                   onClick={() => setVista(clave)}
+                  styles={{
+                    root: {
+                      color: vista === clave
+                        ? 'rgba(255,255,255,0.92)'
+                        : 'rgba(255,255,255,0.52)',
+                      backgroundColor: vista === clave
+                        ? 'rgba(255,255,255,0.12)'
+                        : undefined,
+                      borderRadius: 6,
+                    },
+                    section: { color: 'inherit' },
+                    label: { color: 'inherit' },
+                  }}
                 />
               ))}
           </Stack>
@@ -116,13 +161,42 @@ function App() {
       </AppShell.Navbar>
 
       <AppShell.Main>
-        <Title order={4} mb="xs">
-          {VistaActual.label}
-        </Title>
-        <Text c="dimmed" size="sm">
-          Vista en construcción.
-          {campoId == null && ' Sin campo activo seleccionado.'}
-        </Text>
+        {vista === 'fichaCaballo' && caballoId ? (
+          <FichaCaballoView
+            caballoId={caballoId}
+            campoId={campoId!}
+            onVolver={() => setVista('hacienda')}
+            onBaja={() => {
+              setRefreshKey((k) => k + 1);
+              setVista('hacienda');
+            }}
+          />
+        ) : vista === 'altaCaballo' ? (
+          <AltaCaballoView
+            campoId={campoId!}
+            onVolver={() => setVista('hacienda')}
+            onCreado={() => {
+              setRefreshKey((k) => k + 1);
+              setVista('hacienda');
+            }}
+          />
+        ) : vista === 'hacienda' ? (
+          campoId ? (
+            <HaciendaView
+              key={`${campoId}-${refreshKey}`}
+              campoId={campoId!}
+              onNuevo={() => setVista('altaCaballo')}
+              onVerFicha={(id) => { setCaballoId(id); setVista('fichaCaballo'); }}
+            />
+          ) : (
+            <Center py="xl"><Text c="dimmed">Seleccioná un campo.</Text></Center>
+          )
+        ) : (
+          <>
+            <Title order={4} mb="xs">{VISTAS[vista as keyof typeof VISTAS]?.label}</Title>
+            <Text c="dimmed" size="sm">Vista en construcción.</Text>
+          </>
+        )}
       </AppShell.Main>
     </AppShell>
   );
