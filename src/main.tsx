@@ -1,7 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { MantineProvider, createTheme } from '@mantine/core'
-import type { MantineColorsTuple } from '@mantine/core'
+import type { DefaultMantineColor, MantineColorsTuple } from '@mantine/core'
 import { Notifications } from '@mantine/notifications'
 import '@mantine/core/styles.css'
 import '@mantine/notifications/styles.css'
@@ -10,13 +10,12 @@ import '@mantine/charts/styles.css'
 import './index.css'
 import App from './App.tsx'
 
+// Extiende la paleta sin perder los colores default de Mantine (red, gray, etc.)
+type ExtendedCustomColors = 'marino' | 'verde' | 'dorado' | DefaultMantineColor;
+
 declare module '@mantine/core' {
   export interface MantineThemeColorsOverride {
-    colors: {
-      marino: MantineColorsTuple;
-      verde: MantineColorsTuple;
-      dorado: MantineColorsTuple;
-    };
+    colors: Record<ExtendedCustomColors, MantineColorsTuple>;
   }
 }
 

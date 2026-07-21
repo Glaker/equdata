@@ -126,7 +126,7 @@ function FichaCaballoView({ caballoId, campoId, onVolver, onBaja }: Props) {
 
     setESaving(false);
     if (ok) {
-      notifications.show({ title: 'Evento registrado', color: 'verde' });
+      notifications.show({ title: 'Evento registrado', message: '', color: 'verde' });
       closeModal();
       setEForm({
         tipo: '', fecha_evento: new Date().toISOString().split('T')[0],
