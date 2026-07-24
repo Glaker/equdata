@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
 import {
+  ActionIcon,
   AppShell,
   Burger,
   Center,
   Group,
   Loader,
+  Menu,
   NavLink,
   Select,
   Stack,
@@ -16,8 +18,10 @@ import {
   IconCalendarEvent,
   IconCash,
   IconHorse,
+  IconLogout,
   IconMap,
   IconReportAnalytics,
+  IconUserCircle,
 } from '@tabler/icons-react';
 import { useAuth } from './hooks/useAuth';
 import { useEstablecimientos } from './hooks/useEstablecimientos';
@@ -29,6 +33,7 @@ import FichaCaballoView from './views/FichaCaballoView';
 import PotrerosView from './views/PotrerosView';
 import CajaView from './views/CajaView';
 import AgendaView from './views/AgendaView';
+import ActividadView from './views/ActividadView';
 
 // Estado de UI puro: qué vista está activa. Los datos viven en hooks.
 type Vista = 'hacienda' | 'agenda' | 'potreros' | 'caja' | 'actividad';
@@ -48,7 +53,7 @@ const VISTAS: Record<
 const SECCIONES = ['EQUINOS', 'ESTABLECIMIENTO', 'REPORTES'];
 
 function App() {
-  const { session, user, loading: authLoading, signIn, signUp } = useAuth();
+  const { session, user, loading: authLoading, signIn, signUp, signOut } = useAuth();
   const {
     establecimientos, campoId, setCampoId,
     loadEstablecimientos, loading: estLoading,
@@ -94,35 +99,56 @@ function App() {
       padding="md"
     >
       <AppShell.Header bg="marino.6">
-        <Group h="100%" px="md">
-          <Burger
-            opened={navbarAbierta}
-            onClick={toggleNavbar}
-            hiddenFrom="sm"
-            size="sm"
-            color="white"
-          />
-          <Title order={3} c="white">EquData</Title>
-          {establecimientos.length > 1 ? (
-            <Select
-              size="xs"
-              value={campoId}
-              onChange={(val) => val && setCampoId(val)}
-              data={establecimientos.map((e) => ({ value: e.id, label: e.nombre }))}
-              style={{ minWidth: 180 }}
-              styles={{
-                input: {
-                  color: 'white',
-                  background: 'rgba(255,255,255,0.12)',
-                  border: '1px solid rgba(255,255,255,0.25)',
-                },
-              }}
+        <Group h="100%" px="md" justify="space-between" wrap="nowrap">
+          <Group wrap="nowrap">
+            <Burger
+              opened={navbarAbierta}
+              onClick={toggleNavbar}
+              hiddenFrom="sm"
+              size="sm"
+              color="white"
             />
-          ) : (
-            <Text c="rgba(255,255,255,0.7)" size="sm">
-              {establecimientos[0]?.nombre}
-            </Text>
-          )}
+            <Title order={3} c="white">EquData</Title>
+            {establecimientos.length > 1 ? (
+              <Select
+                size="xs"
+                value={campoId}
+                onChange={(val) => val && setCampoId(val)}
+                data={establecimientos.map((e) => ({ value: e.id, label: e.nombre }))}
+                style={{ minWidth: 180 }}
+                styles={{
+                  input: {
+                    color: 'white',
+                    background: 'rgba(255,255,255,0.12)',
+                    border: '1px solid rgba(255,255,255,0.25)',
+                  },
+                }}
+              />
+            ) : (
+              <Text c="rgba(255,255,255,0.7)" size="sm">
+                {establecimientos[0]?.nombre}
+              </Text>
+            )}
+          </Group>
+
+          <Menu shadow="md" width={200} position="bottom-end">
+            <Menu.Target>
+              <ActionIcon variant="subtle" size="lg" aria-label="Cuenta">
+                <IconUserCircle size={22} color="white" stroke={1.5} />
+              </ActionIcon>
+            </Menu.Target>
+            <Menu.Dropdown>
+              <Menu.Label>{user?.email}</Menu.Label>
+              <Menu.Divider />
+              <Menu.Item
+                color="red"
+                leftSection={<IconLogout size={16} />}
+                onClick={() => void signOut()}
+              >
+                Cerrar sesión
+              </Menu.Item>
+            </Menu.Dropdown>
+          </Menu>
         </Group>
       </AppShell.Header>
 
@@ -209,6 +235,12 @@ function App() {
         ) : vista === 'agenda' ? (
           campoId ? (
             <AgendaView campoId={campoId} />
+          ) : (
+            <Center py="xl"><Text c="dimmed">Seleccioná un campo.</Text></Center>
+          )
+        ) : vista === 'actividad' ? (
+          campoId ? (
+            <ActividadView campoId={campoId} />
           ) : (
             <Center py="xl"><Text c="dimmed">Seleccioná un campo.</Text></Center>
           )
