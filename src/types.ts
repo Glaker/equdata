@@ -66,6 +66,8 @@ export interface Caballo {
   // Relaciones embebidas (joins de Supabase)
   padre?: Pick<Caballo, 'id' | 'nombre'> | null;
   madre?: Pick<Caballo, 'id' | 'nombre'> | null;
+  receptora?: Pick<Caballo, 'id' | 'nombre'> | null;
+  dador?: Pick<Caballo, 'id' | 'nombre'> | null;
 }
 
 export interface Evento {

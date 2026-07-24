@@ -83,8 +83,13 @@ export function useEventos() {
     }
 
     // Cascada: al dar de baja, limpiar tareas pendientes vinculadas.
-    await supabase.from('agenda').delete()
-      .eq('caballo_id', caballoId).eq('completado', false);
+    // Best-effort: el UPDATE del caballo ya ocurrió, no bloquear por esto.
+    const { error: agendaError } = await supabase
+      .from('agenda')
+      .delete()
+      .eq('caballo_id', caballoId)
+      .eq('completado', false);
+    if (agendaError) console.warn(agendaError);
 
     return true;
   };

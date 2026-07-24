@@ -223,18 +223,18 @@ function FichaCaballoView({ caballoId, campoId, onVolver, onBaja }: Props) {
               <>
                 <Box>
                   <Text size="xs" c="dimmed">Receptora</Text>
-                  <Text size="sm">{(caballo as any).receptora?.nombre ?? '—'}</Text>
+                  <Text size="sm">{caballo.receptora?.nombre ?? '—'}</Text>
                 </Box>
                 <Box>
                   <Text size="xs" c="dimmed">Dador</Text>
-                  <Text size="sm">{(caballo as any).dador?.nombre ?? '—'}</Text>
+                  <Text size="sm">{caballo.dador?.nombre ?? '—'}</Text>
                 </Box>
               </>
             )}
             {caballo.tipo_origen === 'CLON' && (
               <Box>
                 <Text size="xs" c="dimmed">Dador</Text>
-                <Text size="sm">{(caballo as any).dador?.nombre ?? '—'}</Text>
+                <Text size="sm">{caballo.dador?.nombre ?? '—'}</Text>
               </Box>
             )}
           </SimpleGrid>

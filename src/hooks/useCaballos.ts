@@ -13,7 +13,9 @@ export function useCaballos() {
     setLoading(true);
     const { data, error } = await supabase
       .from('caballos')
-      .select(`*, padre:padre_id(id, nombre), madre:madre_id(id, nombre)`)
+      .select(
+        `*, padre:padre_id(id, nombre), madre:madre_id(id, nombre), receptora:receptora_id(id, nombre), dador:dador_id(id, nombre)`,
+      )
       .eq('establecimiento_id', establecimientoId)
       .order('nombre', { ascending: true });
     setLoading(false);
