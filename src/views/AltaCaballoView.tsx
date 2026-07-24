@@ -16,6 +16,7 @@ import { notifications } from '@mantine/notifications';
 import { IconArrowLeft } from '@tabler/icons-react';
 import { supabase } from '../supabase';
 import { useCaballos } from '../hooks/useCaballos';
+import { usePotreros } from '../hooks/usePotreros';
 import { useSuscripcion } from '../hooks/useSuscripcion';
 import { esCaballoActivo } from '../types';
 import type { Caballo, CategoriaCaballo, OrigenCaballo, SexoCaballo } from '../types';
@@ -37,10 +38,15 @@ const CATEGORIAS: { value: CategoriaCaballo; label: string }[] = [
 
 function AltaCaballoView({ campoId, onVolver, onCreado }: Props) {
   const { caballos, fetchCaballos } = useCaballos();
+  const { potreros, fetchPotreros } = usePotreros();
   const { verificarLimite } = useSuscripcion();
 
   useEffect(() => {
     void fetchCaballos(campoId);
+  }, [campoId]);
+
+  useEffect(() => {
+    void fetchPotreros(campoId);
   }, [campoId]);
 
   const machos = caballos.filter((c) => c.sexo === 'MACHO' && esCaballoActivo(c));
@@ -62,6 +68,7 @@ function AltaCaballoView({ campoId, onVolver, onCreado }: Props) {
     madre_id: null as string | null,
     receptora_id: null as string | null,
     dador_id: null as string | null,
+    potrero_id: null as string | null,
   });
   const [submitting, setSubmitting] = useState(false);
 
@@ -127,6 +134,7 @@ function AltaCaballoView({ campoId, onVolver, onCreado }: Props) {
       madre_id: form.madre_id,
       receptora_id: form.receptora_id,
       dador_id: form.dador_id,
+      potrero_id: form.potrero_id,
     });
     setSubmitting(false);
 
@@ -201,6 +209,14 @@ function AltaCaballoView({ campoId, onVolver, onCreado }: Props) {
             description="15 dígitos."
             value={form.microchip}
             onChange={(e) => set('microchip')(e.currentTarget.value)}
+          />
+          <Select
+            label="Potrero"
+            placeholder="Sin asignar"
+            clearable
+            data={potreros.map((p) => ({ value: p.id, label: p.nombre }))}
+            value={form.potrero_id}
+            onChange={set('potrero_id')}
           />
         </SimpleGrid>
       </Paper>

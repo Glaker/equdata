@@ -68,6 +68,7 @@ export interface Caballo {
   madre?: Pick<Caballo, 'id' | 'nombre'> | null;
   receptora?: Pick<Caballo, 'id' | 'nombre'> | null;
   dador?: Pick<Caballo, 'id' | 'nombre'> | null;
+  potrero?: Pick<Potrero, 'id' | 'nombre'> | null;
 }
 
 export interface Evento {

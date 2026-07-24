@@ -199,6 +199,10 @@ function FichaCaballoView({ caballoId, campoId, onVolver, onBaja }: Props) {
               <Text size="xs" c="dimmed">Tipo de origen</Text>
               <Text size="sm">{caballo.tipo_origen}</Text>
             </Box>
+            <Box>
+              <Text size="xs" c="dimmed">Potrero</Text>
+              <Text size="sm">{caballo.potrero?.nombre ?? '—'}</Text>
+            </Box>
             {caballo.notas && (
               <Box style={{ gridColumn: 'span 3' }}>
                 <Text size="xs" c="dimmed">Notas</Text>
@@ -309,7 +313,10 @@ function FichaCaballoView({ caballoId, campoId, onVolver, onBaja }: Props) {
             required
             type="date"
             value={eForm.fecha_evento}
-            onChange={(e) => setEForm((p) => ({ ...p, fecha_evento: e.currentTarget.value }))}
+            onChange={(e) => {
+              const fecha_evento = e.currentTarget.value;
+              setEForm((p) => ({ ...p, fecha_evento }));
+            }}
           />
           <Textarea
             label="Descripción"
@@ -317,7 +324,10 @@ function FichaCaballoView({ caballoId, campoId, onVolver, onBaja }: Props) {
             minRows={2}
             autosize
             value={eForm.descripcion}
-            onChange={(e) => setEForm((p) => ({ ...p, descripcion: e.currentTarget.value }))}
+            onChange={(e) => {
+              const descripcion = e.currentTarget.value;
+              setEForm((p) => ({ ...p, descripcion }));
+            }}
           />
           <Textarea
             label="Resultado"
@@ -325,7 +335,10 @@ function FichaCaballoView({ caballoId, campoId, onVolver, onBaja }: Props) {
             minRows={2}
             autosize
             value={eForm.resultado}
-            onChange={(e) => setEForm((p) => ({ ...p, resultado: e.currentTarget.value }))}
+            onChange={(e) => {
+              const resultado = e.currentTarget.value;
+              setEForm((p) => ({ ...p, resultado }));
+            }}
           />
           <NumberInput
             label="Costo"
@@ -347,7 +360,10 @@ function FichaCaballoView({ caballoId, campoId, onVolver, onBaja }: Props) {
               minRows={2}
               autosize
               value={eForm.detalle_baja}
-              onChange={(e) => setEForm((p) => ({ ...p, detalle_baja: e.currentTarget.value }))}
+              onChange={(e) => {
+                const detalle_baja = e.currentTarget.value;
+                setEForm((p) => ({ ...p, detalle_baja }));
+              }}
             />
           )}
 
