@@ -113,6 +113,7 @@ export interface AgendaItem {
   tipo?: string | null;
   completado: boolean;
   dias_anticipacion: number;
+  caballos?: Pick<Caballo, 'id' | 'nombre'> | null;
 }
 
 export interface MovimientoCaja {

@@ -28,6 +28,7 @@ import AltaCaballoView from './views/AltaCaballoView';
 import FichaCaballoView from './views/FichaCaballoView';
 import PotrerosView from './views/PotrerosView';
 import CajaView from './views/CajaView';
+import AgendaView from './views/AgendaView';
 
 // Estado de UI puro: qué vista está activa. Los datos viven en hooks.
 type Vista = 'hacienda' | 'agenda' | 'potreros' | 'caja' | 'actividad';
@@ -202,6 +203,12 @@ function App() {
         ) : vista === 'caja' ? (
           campoId ? (
             <CajaView campoId={campoId} />
+          ) : (
+            <Center py="xl"><Text c="dimmed">Seleccioná un campo.</Text></Center>
+          )
+        ) : vista === 'agenda' ? (
+          campoId ? (
+            <AgendaView campoId={campoId} />
           ) : (
             <Center py="xl"><Text c="dimmed">Seleccioná un campo.</Text></Center>
           )
