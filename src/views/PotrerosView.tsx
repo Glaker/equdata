@@ -18,6 +18,7 @@ import {
 import { useDisclosure } from '@mantine/hooks';
 import { notifications } from '@mantine/notifications';
 import { IconEdit, IconPlus, IconTrash } from '@tabler/icons-react';
+import ItemLista, { Lista } from '../components/ItemLista';
 import { usePotreros } from '../hooks/usePotreros';
 import { useCaballos } from '../hooks/useCaballos';
 import { colorEstado, esCaballoActivo } from '../types';
@@ -113,7 +114,7 @@ function PotrerosView({ campoId, onVerFicha }: Props) {
       <Stack gap="md">
         <Group justify="space-between">
           <Title order={4}>Potreros</Title>
-          <Button leftSection={<IconPlus size={16} />} onClick={abrirCrear}>
+          <Button leftSection={<IconPlus size={18} />} onClick={abrirCrear}>
             Nuevo potrero
           </Button>
         </Group>
@@ -133,31 +134,29 @@ function PotrerosView({ campoId, onVerFicha }: Props) {
                 onClick={() => setVerAnimalesDe(p)}
               >
                 <Group justify="space-between" mb={4}>
-                  <Text fw={500}>{p.nombre}</Text>
+                  <Text fw={700} size="lg">{p.nombre}</Text>
                   <Group gap={4}>
                     <ActionIcon
                       variant="subtle"
-                      size="sm"
                       onClick={(e) => { e.stopPropagation(); abrirEditar(p); }}
                       aria-label="Editar potrero"
                     >
-                      <IconEdit size={16} />
+                      <IconEdit size={20} />
                     </ActionIcon>
                     <ActionIcon
                       variant="subtle"
-                      size="sm"
                       color="red"
                       onClick={(e) => { e.stopPropagation(); setAEliminar(p); }}
                       aria-label="Eliminar potrero"
                     >
-                      <IconTrash size={16} />
+                      <IconTrash size={20} />
                     </ActionIcon>
                   </Group>
                 </Group>
-                <Text size="sm" c="dimmed">
+                <Text c="dimmed">
                   {p.hectareas != null ? `${p.hectareas} ha` : 'Sin hectáreas registradas'}
                 </Text>
-                <Badge mt="xs" color="marino" variant="light">
+                <Badge mt="sm" color="marino" variant="light">
                   {conteoPorPotrero(p.id)} animales
                 </Badge>
               </Paper>
@@ -209,43 +208,43 @@ function PotrerosView({ campoId, onVerFicha }: Props) {
         title={verAnimalesDe ? `Animales en ${verAnimalesDe.nombre}` : ''}
       >
         {animalesDetalle.length === 0 ? (
-          <Text size="sm" c="dimmed" py="sm">
+          <Text c="dimmed" py="sm">
             No hay animales asignados a este potrero.
           </Text>
         ) : (
           <Stack gap="xs">
             {inactivosDetalle > 0 && (
-              <Text size="xs" c="dimmed">
+              <Text size="sm" c="dimmed">
                 Incluye {inactivosDetalle} animal{inactivosDetalle === 1 ? '' : 'es'} dado
                 {inactivosDetalle === 1 ? '' : 's'} de baja que sigue
                 {inactivosDetalle === 1 ? '' : 'n'} asignado
                 {inactivosDetalle === 1 ? '' : 's'} al potrero.
               </Text>
             )}
-            {animalesDetalle.map((c) => (
-              <Paper
-                withBorder p="xs" radius="md" key={c.id}
-                style={onVerFicha ? { cursor: 'pointer' } : undefined}
-                onClick={onVerFicha ? () => { setVerAnimalesDe(null); onVerFicha(c.id); } : undefined}
-              >
-                <Group justify="space-between" wrap="nowrap">
-                  <div style={{ minWidth: 0 }}>
-                    <Text size="sm" fw={500}>{c.nombre}</Text>
-                    <Text size="xs" c="dimmed">{c.categoria}</Text>
-                  </div>
-                  <Badge color={colorEstado(c.estado)} variant="light" size="sm">
-                    {c.estado}
-                  </Badge>
-                </Group>
-              </Paper>
-            ))}
+            <Lista>
+              {animalesDetalle.map((c) => (
+                <ItemLista
+                  key={c.id}
+                  primario={c.nombre}
+                  secundario={c.categoria}
+                  badges={
+                    <Badge color={colorEstado(c.estado)} variant="light">
+                      {c.estado}
+                    </Badge>
+                  }
+                  onClick={onVerFicha
+                    ? () => { setVerAnimalesDe(null); onVerFicha(c.id); }
+                    : undefined}
+                />
+              ))}
+            </Lista>
           </Stack>
         )}
       </Modal>
 
       <Modal opened={aEliminar !== null} onClose={() => setAEliminar(null)} title="Eliminar potrero">
         <Stack gap="sm">
-          <Text size="sm">
+          <Text>
             ¿Eliminar <b>{aEliminar?.nombre}</b>?
             {aEliminar && conteoPorPotrero(aEliminar.id) > 0 && (
               <> Hay {conteoPorPotrero(aEliminar.id)} animales asignados — quedarán sin potrero.</>

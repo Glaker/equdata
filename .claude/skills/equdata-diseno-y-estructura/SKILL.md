@@ -25,8 +25,8 @@ description: >
 ### 1.1 Iconografía
 Usar únicamente `@tabler/icons-react`, variante *outline*. Nunca `-filled`.
 Ningún ícono de navegación o de acción va solo: siempre acompañado de texto (label). Esto
-ya se respeta en el `VISTAS` de `App.tsx` (`{ label, icono }`) — mantenerlo como regla no
-negociable, no solo como estilo actual.
+ya se respeta en el `VISTAS` de `src/navegacion.ts` (`{ label, labelCorto, icono }`) —
+mantenerlo como regla no negociable, no solo como estilo actual.
 
 ### 1.2 Feedback al usuario
 - `notifications` de `@mantine/notifications` para todo feedback no bloqueante. Nunca
@@ -65,12 +65,76 @@ Criterio general para filtros y controles repetidos entre vistas: apilado en mob
 fila en desktop. **No extraer el componente compartido de forma anticipada** — esperar a
 que una segunda vista realmente necesite el mismo bloque antes de generalizar.
 
-### 1.7 PWA / instalación en mobile
+### 1.7 Sistema de diseño accesible (piso no negociable)
+El perfil de usuario es gente mayor, con baja alfabetización tecnológica, usando el
+celular a pleno campo. Estas reglas responden a eso, no a gusto estético.
+
+**Tipografía.** Familia única: **Public Sans** (`@fontsource/public-sans`, pesos
+400/500/600/700), títulos y cuerpo — la jerarquía se hace con peso y tamaño, nunca
+mezclando una segunda familia. La escala del theme (`src/main.tsx`) está corrida hacia
+arriba y **14px es el piso absoluto** para cualquier texto que comunique información:
+
+| Token | Tamaño | Uso |
+|---|---|---|
+| `xs` | 14px | piso — solo labels de nav, texto accesorio |
+| `sm` | 15px | texto secundario, labels de campo |
+| `md` | 16px | **default** de cuerpo y de identidad en listas |
+| `lg` | 18px | títulos de card / bloque |
+| `xl` | 20px | destacados |
+
+Los `Badge` de Mantine arrancan en ~10px: el theme los fuerza a 14px vía
+`--badge-fz` (ojo, `fz`, no `fs`) y 28px de alto. **No pasar `size="xs"`/`size="sm"` a
+un Badge**, ya no hace falta. Los `Title` van por `headings.sizes` del theme.
+
+**Contraste.** Mínimo 4.5:1 siempre. Sobre el fondo marino del navbar el texto inactivo
+va a `rgba(255,255,255,0.82)` como mínimo. **Prohibido diferenciar estados por opacidad
+reducida** (activo/inactivo, pendiente/completado): baja el contraste justo donde hay que
+subirlo. Para un ítem "completado" usar color `dimmed` + tachado, no `opacity`.
+
+**Área de toque.** Mínimo **44px** en cualquier control clickeable. El theme ya pone
+`ActionIcon` en `size="xl"` (44px) y `Button`/`Checkbox` en `md` por default — no bajarlos
+a `xs`/`sm`. Si hace falta un checkbox con target real de 44px, pasarle
+`size="2.75rem"` (el padding alrededor del input no es target, agrandar el input sí).
+
+### 1.8 Arquitectura de navegación
+Fuente única de verdad: **`src/navegacion.ts`** (`VISTAS`, `DESTINOS`, `SECCIONES` y las
+constantes de color de nav). La consumen los dos componentes de navegación — nunca
+duplicar la lista de destinos.
+
+- **Desktop**: `src/components/SidebarNav.tsx` en `AppShell.Navbar`. Siempre visible,
+  **nunca colapsable, sin Burger**, 300px de ancho.
+- **Mobile**: `src/components/BottomNav.tsx` en `AppShell.Footer` (`hiddenFrom="sm"`,
+  altura 76px, ≥56px de toque por ítem, ícono arriba + label abajo). Nada de drawer
+  escondido detrás de un ícono: la tasa de descubrimiento del burger en este perfil es
+  mala.
+- Estado activo, igual en los dos: fondo pill `rgba(255,255,255,0.16)`, barra de acento
+  dorada `#D4AF37` de 3px (izquierda en sidebar, arriba en bottom nav) y peso bold.
+- Header de mobile: título de la vista actual + ícono de cuenta. Si hay más de un
+  establecimiento, el selector de campo ocupa el lugar del título (la vista actual ya se
+  ve marcada en el bottom nav).
+
+### 1.9 Componente de lista compartido
+**`src/components/ItemLista.tsx`** exporta `ItemLista` (fila) y `Lista` (contenedor con
+10px de separación). Es la única forma de listar en EquData: reemplazó a las `Table`
+densas y a los `Paper` ad-hoc.
+
+Forma: texto primario en negrita (identidad) + hasta 2 líneas secundarias tenues +
+`badges` opcionales + `valor` final con color semántico + slots `izquierda` (checkbox,
+ícono) y `derecha` (acciones, no disparan el `onClick` de la fila). Alto mínimo 56px,
+fila entera clickeable cuando corresponde navegar a un detalle.
+
+Lo consumen: `HaciendaView`, `CajaView`, `AgendaView`, `ActividadView`, el historial de
+eventos de `FichaCaballoView` y el modal de animales de `PotrerosView`. **No crear otra
+implementación de fila de lista** — si falta algo, se le agrega un prop a `ItemLista`.
+La grilla de cards de `PotrerosView` queda como está: es otro patrón (entidad con conteo,
+no lista de eventos).
+
+### 1.10 PWA / instalación en mobile
 Prioridad media-alta: un banner de sugerencia de instalación como PWA (ícono en el
 celular en vez de depender del navegador) baja fricción real de uso en el campo con mala
 señal. No es cosmético para este perfil de usuario.
 
-### 1.8 Ayuda contextual
+### 1.11 Ayuda contextual
 Un ícono de ayuda ("?") fijo por vista que abre un panel lateral con 2-3 líneas de texto
 explicando esa pantalla, alimentado por un diccionario central de textos. Dado que
 EquData hoy tiene pocas vistas, **no hace falta un onboarding tour tipo wizard todavía**

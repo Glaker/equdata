@@ -1,11 +1,9 @@
 import { useEffect, useState } from 'react';
 import {
   Badge,
-  Box,
   Center,
   Group,
   Loader,
-  Paper,
   Select,
   Stack,
   Text,
@@ -16,6 +14,7 @@ import dayjs from 'dayjs';
 import { IconCash, IconHorse, IconStethoscope } from '@tabler/icons-react';
 import { useActividad } from '../hooks/useActividad';
 import { useCaballos } from '../hooks/useCaballos';
+import ItemLista, { Lista } from '../components/ItemLista';
 
 interface Props {
   campoId: string;
@@ -64,7 +63,7 @@ function ActividadView({ campoId }: Props) {
           type="month" label="Mes"
           value={mesFiltro}
           onChange={(e) => setMesFiltro(e.currentTarget.value)}
-          w={160}
+          w={180}
         />
         <Select
           label="Tipo"
@@ -76,7 +75,7 @@ function ActividadView({ campoId }: Props) {
           ]}
           value={filtroCategoria}
           onChange={(v) => v && setFiltroCategoria(v as typeof filtroCategoria)}
-          w={160}
+          w={180}
           allowDeselect={false}
         />
         <Select
@@ -84,7 +83,7 @@ function ActividadView({ campoId }: Props) {
           data={caballos.map((c) => ({ value: c.id, label: c.nombre }))}
           value={filtroCaballoId}
           onChange={setFiltroCaballoId}
-          w={200}
+          w={220}
         />
       </Group>
 
@@ -95,44 +94,36 @@ function ActividadView({ campoId }: Props) {
           <Text c="dimmed">Sin actividad para este período.</Text>
         </Center>
       ) : (
-        <Stack gap="xs">
+        <Lista>
           {filtrados.map((i) => {
             const color = i.categoria === 'CAJA'
               ? (i.tipoCaja === 'INGRESO' ? 'verde' : 'red')
               : colorCategoria[i.categoria];
             const Icono = iconoCategoria[i.categoria];
             return (
-              <Paper withBorder p="sm" radius="md" key={i.id}>
-                <Group justify="space-between" wrap="nowrap">
-                  <Group gap="sm" wrap="nowrap" style={{ flex: 1, minWidth: 0 }}>
-                    <Badge
-                      circle size="lg" color={color} variant="light"
-                      style={{ width: 32, height: 32, flexShrink: 0 }}
-                    >
-                      <Icono size={16} />
-                    </Badge>
-                    <Box style={{ minWidth: 0 }}>
-                      <Text fw={500} size="sm">{i.titulo}</Text>
-                      <Text size="xs" c="dimmed">
-                        {dayjs(i.fecha + 'T00:00:00').format('DD/MM/YYYY')}
-                        {i.detalle && ` · ${i.detalle}`}
-                      </Text>
-                    </Box>
-                  </Group>
-                  {i.monto != null && (
-                    <Text
-                      fw={500} size="sm"
-                      c={i.tipoCaja === 'EGRESO' ? 'red.7' : 'verde.7'}
-                    >
-                      {i.tipoCaja === 'EGRESO' ? '-' : ''}
-                      ${Number(i.monto).toLocaleString('es-AR')}
-                    </Text>
-                  )}
-                </Group>
-              </Paper>
+              <ItemLista
+                key={i.id}
+                primario={i.titulo}
+                secundario={
+                  dayjs(i.fecha + 'T00:00:00').format('DD/MM/YYYY')
+                  + (i.detalle ? ` · ${i.detalle}` : '')
+                }
+                izquierda={
+                  <Badge
+                    circle color={color} variant="light"
+                    style={{ width: 38, height: 38 }}
+                  >
+                    <Icono size={20} />
+                  </Badge>
+                }
+                valor={i.monto != null
+                  ? `${i.tipoCaja === 'EGRESO' ? '-' : ''}$${Number(i.monto).toLocaleString('es-AR')}`
+                  : undefined}
+                colorValor={i.tipoCaja === 'EGRESO' ? 'red.7' : 'verde.7'}
+              />
             );
           })}
-        </Stack>
+        </Lista>
       )}
     </Stack>
   );

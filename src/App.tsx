@@ -2,27 +2,15 @@ import { useEffect, useState } from 'react';
 import {
   ActionIcon,
   AppShell,
-  Burger,
   Center,
   Group,
   Loader,
   Menu,
-  NavLink,
   Select,
-  Stack,
   Text,
   Title,
 } from '@mantine/core';
-import { useDisclosure } from '@mantine/hooks';
-import {
-  IconCalendarEvent,
-  IconCash,
-  IconHorse,
-  IconLogout,
-  IconMap,
-  IconReportAnalytics,
-  IconUserCircle,
-} from '@tabler/icons-react';
+import { IconLogout, IconUserCircle } from '@tabler/icons-react';
 import { useAuth } from './hooks/useAuth';
 import { useEstablecimientos } from './hooks/useEstablecimientos';
 import LoginView from './views/LoginView';
@@ -34,23 +22,13 @@ import PotrerosView from './views/PotrerosView';
 import CajaView from './views/CajaView';
 import AgendaView from './views/AgendaView';
 import ActividadView from './views/ActividadView';
-
+import SidebarNav from './components/SidebarNav';
+import BottomNav from './components/BottomNav';
 // Estado de UI puro: qué vista está activa. Los datos viven en hooks.
-type Vista = 'hacienda' | 'agenda' | 'potreros' | 'caja' | 'actividad';
-type VistaKey = Vista | 'altaCaballo' | 'fichaCaballo';
-
-const VISTAS: Record<
-  Vista,
-  { label: string; seccion: string; icono: typeof IconHorse }
-> = {
-  hacienda: { label: 'Hacienda Activa', seccion: 'EQUINOS', icono: IconHorse },
-  agenda: { label: 'Agenda / Tareas', seccion: 'EQUINOS', icono: IconCalendarEvent },
-  potreros: { label: 'Potreros y Mapa', seccion: 'ESTABLECIMIENTO', icono: IconMap },
-  caja: { label: 'Caja / Economía', seccion: 'ESTABLECIMIENTO', icono: IconCash },
-  actividad: { label: 'Registro de Actividad', seccion: 'REPORTES', icono: IconReportAnalytics },
-};
-
-const SECCIONES = ['EQUINOS', 'ESTABLECIMIENTO', 'REPORTES'];
+// El catálogo de destinos vive en ./navegacion (fuente única para sidebar
+// de desktop y bottom nav de mobile).
+import { VISTAS } from './navegacion';
+import type { VistaKey } from './navegacion';
 
 function App() {
   const { session, user, loading: authLoading, signIn, signUp, signOut } = useAuth();
@@ -61,7 +39,6 @@ function App() {
   const [vista, setVista] = useState<VistaKey>('hacienda');
   const [refreshKey, setRefreshKey] = useState(0);
   const [caballoId, setCaballoId] = useState<string | null>(null);
-  const [navbarAbierta, { toggle: toggleNavbar }] = useDisclosure();
 
   useEffect(() => {
     if (user?.id) void loadEstablecimientos(user.id);
@@ -88,53 +65,80 @@ function App() {
     );
   }
 
+  const tituloVista = VISTAS[vista as keyof typeof VISTAS]?.label ?? 'EquData';
+  const variosCampos = establecimientos.length > 1;
+
+  const selectorCampo = (
+    <Select
+      value={campoId}
+      onChange={(val) => val && setCampoId(val)}
+      data={establecimientos.map((e) => ({ value: e.id, label: e.nombre }))}
+      allowDeselect={false}
+      aria-label="Establecimiento"
+      styles={{
+        input: {
+          color: 'white',
+          fontWeight: 600,
+          background: 'rgba(255,255,255,0.16)',
+          border: '1px solid rgba(255,255,255,0.45)',
+        },
+        section: { color: 'white' },
+      }}
+    />
+  );
+
   return (
     <AppShell
-      header={{ height: 56 }}
+      header={{ height: 64 }}
       navbar={{
-        width: 260,
+        width: 300,
         breakpoint: 'sm',
-        collapsed: { mobile: !navbarAbierta },
+        // Nunca colapsable: en desktop siempre visible, en mobile la
+        // navegación vive en el bottom nav.
+        collapsed: { mobile: true },
       }}
+      footer={{ height: { base: 76, sm: 0 } }}
       padding="md"
     >
       <AppShell.Header bg="marino.6">
-        <Group h="100%" px="md" justify="space-between" wrap="nowrap">
-          <Group wrap="nowrap">
-            <Burger
-              opened={navbarAbierta}
-              onClick={toggleNavbar}
-              hiddenFrom="sm"
-              size="sm"
-              color="white"
-            />
-            <Title order={3} c="white">EquData</Title>
-            {establecimientos.length > 1 ? (
-              <Select
-                size="xs"
-                value={campoId}
-                onChange={(val) => val && setCampoId(val)}
-                data={establecimientos.map((e) => ({ value: e.id, label: e.nombre }))}
-                style={{ minWidth: 180 }}
-                styles={{
-                  input: {
-                    color: 'white',
-                    background: 'rgba(255,255,255,0.12)',
-                    border: '1px solid rgba(255,255,255,0.25)',
-                  },
-                }}
-              />
+        <Group h="100%" px="md" justify="space-between" wrap="nowrap" gap="sm">
+          {/* Desktop: marca + campo actual */}
+          <Group wrap="nowrap" visibleFrom="sm" gap="md" style={{ minWidth: 0 }}>
+            <Title order={4} c="white">EquData</Title>
+            {variosCampos ? (
+              <div style={{ minWidth: 220 }}>{selectorCampo}</div>
             ) : (
-              <Text c="rgba(255,255,255,0.7)" size="sm">
+              <Text c="white" size="md" fw={500}>
                 {establecimientos[0]?.nombre}
               </Text>
             )}
           </Group>
 
-          <Menu shadow="md" width={200} position="bottom-end">
+          {/* Mobile: título de la vista actual, o el selector de campo si hay
+              más de un establecimiento (la vista actual ya se ve marcada en el
+              bottom nav). */}
+          <Group wrap="nowrap" hiddenFrom="sm" style={{ flex: 1, minWidth: 0 }}>
+            {variosCampos ? (
+              <div style={{ flex: 1, minWidth: 0 }}>{selectorCampo}</div>
+            ) : (
+              <Title
+                order={4}
+                c="white"
+                style={{
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {tituloVista}
+              </Title>
+            )}
+          </Group>
+
+          <Menu shadow="md" width={220} position="bottom-end">
             <Menu.Target>
-              <ActionIcon variant="subtle" size="lg" aria-label="Cuenta">
-                <IconUserCircle size={22} color="white" stroke={1.5} />
+              <ActionIcon variant="subtle" aria-label="Cuenta">
+                <IconUserCircle size={28} color="white" stroke={1.5} />
               </ActionIcon>
             </Menu.Target>
             <Menu.Dropdown>
@@ -142,7 +146,7 @@ function App() {
               <Menu.Divider />
               <Menu.Item
                 color="red"
-                leftSection={<IconLogout size={16} />}
+                leftSection={<IconLogout size={18} />}
                 onClick={() => void signOut()}
               >
                 Cerrar sesión
@@ -152,42 +156,13 @@ function App() {
         </Group>
       </AppShell.Header>
 
-      <AppShell.Navbar p="xs" bg="marino.7">
-        {SECCIONES.map((seccion) => (
-          <Stack key={seccion} gap={0} mb="sm">
-            <Text
-              size="xs" fw={700} px="xs" py={4}
-              style={{ color: 'rgba(255,255,255,0.4)', letterSpacing: '0.06em' }}
-            >
-              {seccion}
-            </Text>
-            {(Object.entries(VISTAS) as [Vista, (typeof VISTAS)[Vista]][])
-              .filter(([, v]) => v.seccion === seccion)
-              .map(([clave, v]) => (
-                <NavLink
-                  key={clave}
-                  label={v.label}
-                  leftSection={<v.icono size={18} stroke={1.5} />}
-                  active={vista === clave}
-                  onClick={() => setVista(clave)}
-                  styles={{
-                    root: {
-                      color: vista === clave
-                        ? 'rgba(255,255,255,0.92)'
-                        : 'rgba(255,255,255,0.52)',
-                      backgroundColor: vista === clave
-                        ? 'rgba(255,255,255,0.12)'
-                        : undefined,
-                      borderRadius: 6,
-                    },
-                    section: { color: 'inherit' },
-                    label: { color: 'inherit' },
-                  }}
-                />
-              ))}
-          </Stack>
-        ))}
+      <AppShell.Navbar p="sm" bg="marino.7">
+        <SidebarNav vista={vista} onNavegar={setVista} />
       </AppShell.Navbar>
+
+      <AppShell.Footer hiddenFrom="sm" bg="marino.7" withBorder={false}>
+        <BottomNav vista={vista} onNavegar={setVista} />
+      </AppShell.Footer>
 
       <AppShell.Main>
         {vista === 'fichaCaballo' && caballoId ? (
@@ -249,8 +224,8 @@ function App() {
           )
         ) : (
           <>
-            <Title order={4} mb="xs">{VISTAS[vista as keyof typeof VISTAS]?.label}</Title>
-            <Text c="dimmed" size="sm">Vista en construcción.</Text>
+            <Title order={4} mb="xs">{tituloVista}</Title>
+            <Text c="dimmed">Vista en construcción.</Text>
           </>
         )}
       </AppShell.Main>

@@ -11,7 +11,6 @@ import {
   Select,
   SimpleGrid,
   Stack,
-  Table,
   Text,
   TextInput,
   Textarea,
@@ -21,6 +20,7 @@ import { useDisclosure } from '@mantine/hooks';
 import { notifications } from '@mantine/notifications';
 import { IconPlus } from '@tabler/icons-react';
 import { useCaja } from '../hooks/useCaja';
+import ItemLista, { Lista } from '../components/ItemLista';
 
 interface Props {
   campoId: string;
@@ -106,15 +106,15 @@ function CajaView({ campoId }: Props) {
 
         <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="sm">
           <Paper withBorder p="md" radius="md">
-            <Text size="xs" c="dimmed">Ingresos del mes</Text>
+            <Text size="sm" c="dimmed">Ingresos del mes</Text>
             <Title order={3} c="verde.7">{formatoARS(totalIngresos)}</Title>
           </Paper>
           <Paper withBorder p="md" radius="md">
-            <Text size="xs" c="dimmed">Egresos del mes</Text>
+            <Text size="sm" c="dimmed">Egresos del mes</Text>
             <Title order={3} c="red.7">{formatoARS(totalEgresos)}</Title>
           </Paper>
           <Paper withBorder p="md" radius="md">
-            <Text size="xs" c="dimmed">Balance del mes</Text>
+            <Text size="sm" c="dimmed">Balance del mes</Text>
             <Title order={3} c={balance >= 0 ? 'verde.7' : 'red.7'}>
               {formatoARS(balance)}
             </Title>
@@ -127,7 +127,7 @@ function CajaView({ campoId }: Props) {
             label="Mes"
             value={mesFiltro}
             onChange={(e) => setMesFiltro(e.currentTarget.value)}
-            w={160}
+            w={180}
           />
           <Select
             label="Tipo"
@@ -138,7 +138,7 @@ function CajaView({ campoId }: Props) {
             ]}
             value={filtroTipo}
             onChange={(v) => v && setFiltroTipo(v as typeof filtroTipo)}
-            w={160}
+            w={180}
             allowDeselect={false}
           />
         </Group>
@@ -150,42 +150,29 @@ function CajaView({ campoId }: Props) {
             <Text c="dimmed">Sin movimientos para este período.</Text>
           </Center>
         ) : (
-          <Table.ScrollContainer minWidth={720}>
-            <Table striped highlightOnHover withTableBorder withColumnBorders>
-              <Table.Thead>
-                <Table.Tr>
-                  <Table.Th>Fecha</Table.Th>
-                  <Table.Th>Tipo</Table.Th>
-                  <Table.Th>Categoría</Table.Th>
-                  <Table.Th>Detalle</Table.Th>
-                  <Table.Th>Animal</Table.Th>
-                  <Table.Th style={{ textAlign: 'right' }}>Monto</Table.Th>
-                </Table.Tr>
-              </Table.Thead>
-              <Table.Tbody>
-                {filtrados.map((m) => (
-                  <Table.Tr key={m.id}>
-                    <Table.Td>
-                      {new Date(m.fecha + 'T12:00:00').toLocaleDateString('es-AR')}
-                    </Table.Td>
-                    <Table.Td>
-                      <Badge color={m.tipo === 'INGRESO' ? 'verde' : 'red'} variant="light" size="sm">
-                        {m.tipo}
-                      </Badge>
-                    </Table.Td>
-                    <Table.Td>{m.categoria}</Table.Td>
-                    <Table.Td>{m.detalle ?? '—'}</Table.Td>
-                    <Table.Td>{m.caballo_nombre_en_momento ?? '—'}</Table.Td>
-                    <Table.Td style={{ textAlign: 'right' }}>
-                      <Text c={m.tipo === 'INGRESO' ? 'verde.7' : 'red.7'} fw={500} span>
-                        {m.tipo === 'INGRESO' ? '+' : '-'}{formatoARS(Number(m.monto))}
-                      </Text>
-                    </Table.Td>
-                  </Table.Tr>
-                ))}
-              </Table.Tbody>
-            </Table>
-          </Table.ScrollContainer>
+          <Lista>
+            {filtrados.map((m) => {
+              const contexto = [
+                new Date(m.fecha + 'T12:00:00').toLocaleDateString('es-AR'),
+                m.caballo_nombre_en_momento,
+              ].filter(Boolean).join(' · ');
+              return (
+                <ItemLista
+                  key={m.id}
+                  primario={m.categoria}
+                  badges={
+                    <Badge color={m.tipo === 'INGRESO' ? 'verde' : 'red'} variant="light">
+                      {m.tipo}
+                    </Badge>
+                  }
+                  secundario={contexto}
+                  terciario={m.detalle ?? undefined}
+                  valor={`${m.tipo === 'INGRESO' ? '+' : '-'}${formatoARS(Number(m.monto))}`}
+                  colorValor={m.tipo === 'INGRESO' ? 'verde.7' : 'red.7'}
+                />
+              );
+            })}
+          </Lista>
         )}
       </Stack>
 

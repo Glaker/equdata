@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import {
   ActionIcon,
   Badge,
-  Box,
   Button,
   Center,
   Checkbox,
@@ -10,7 +9,6 @@ import {
   Loader,
   Modal,
   NumberInput,
-  Paper,
   Select,
   Stack,
   Text,
@@ -24,6 +22,7 @@ import dayjs from 'dayjs';
 import { IconPlus, IconTrash } from '@tabler/icons-react';
 import { useAgenda } from '../hooks/useAgenda';
 import { useCaballos } from '../hooks/useCaballos';
+import ItemLista, { Lista } from '../components/ItemLista';
 import { esCaballoActivo } from '../types';
 import type { AgendaItem } from '../types';
 
@@ -152,6 +151,7 @@ function AgendaView({ campoId }: Props) {
 
         <Group>
           <Checkbox
+            size="lg"
             label="Mostrar solo pendientes"
             checked={soloPendientes}
             onChange={(e) => setSoloPendientes(e.currentTarget.checked)}
@@ -167,59 +167,55 @@ function AgendaView({ campoId }: Props) {
             </Text>
           </Center>
         ) : (
-          <Stack gap="xs">
+          <Lista>
             {visibles.map((t) => {
               const urg = urgencia(t);
               return (
-                <Paper
-                  withBorder p="sm" radius="md" key={t.id}
-                  style={{ opacity: t.completado ? 0.55 : 1 }}
-                >
-                  <Group justify="space-between" wrap="nowrap">
-                    <Group gap="sm" wrap="nowrap" style={{ flex: 1, minWidth: 0 }}>
-                      <Checkbox
-                        checked={t.completado}
-                        onChange={() => handleToggle(t)}
-                      />
-                      <Box style={{ minWidth: 0 }}>
-                        <Group gap={6}>
-                          <Text
-                            fw={500} size="sm"
-                            td={t.completado ? 'line-through' : undefined}
-                          >
-                            {t.titulo}
-                          </Text>
-                          {!t.completado && (
-                            <Badge color={colorUrgencia[urg]} variant="light" size="sm">
-                              {labelUrgencia[urg]}
-                            </Badge>
-                          )}
-                          {t.tipo && (
-                            <Badge color="marino" variant="outline" size="sm">
-                              {t.tipo}
-                            </Badge>
-                          )}
-                        </Group>
-                        <Text size="xs" c="dimmed">
-                          {dayjs(t.fecha_programada + 'T00:00:00').format('DD/MM/YYYY')} · {textoCountdown(t)}
-                          {t.caballos?.nombre && ` · ${t.caballos.nombre}`}
-                        </Text>
-                        {t.descripcion && (
-                          <Text size="xs" c="dimmed" mt={2}>{t.descripcion}</Text>
-                        )}
-                      </Box>
-                    </Group>
+                <ItemLista
+                  key={t.id}
+                  primario={t.titulo}
+                  tachado={t.completado}
+                  badges={
+                    <>
+                      {!t.completado && (
+                        <Badge color={colorUrgencia[urg]} variant="light">
+                          {labelUrgencia[urg]}
+                        </Badge>
+                      )}
+                      {t.tipo && (
+                        <Badge color="marino" variant="outline">{t.tipo}</Badge>
+                      )}
+                    </>
+                  }
+                  secundario={
+                    `${dayjs(t.fecha_programada + 'T00:00:00').format('DD/MM/YYYY')}`
+                    + ` · ${textoCountdown(t)}`
+                    + (t.caballos?.nombre ? ` · ${t.caballos.nombre}` : '')
+                  }
+                  terciario={t.descripcion ?? undefined}
+                  izquierda={
+                    <Checkbox
+                      // 44px reales de área de toque: el input es el target,
+                      // el padding alrededor no lo sería.
+                      size="2.75rem"
+                      radius="sm"
+                      checked={t.completado}
+                      onChange={() => handleToggle(t)}
+                      aria-label={t.completado ? 'Marcar como pendiente' : 'Marcar como completada'}
+                    />
+                  }
+                  derecha={
                     <ActionIcon
-                      variant="subtle" color="red" size="sm"
+                      variant="subtle" color="red"
                       onClick={() => handleEliminar(t.id)} aria-label="Eliminar tarea"
                     >
-                      <IconTrash size={16} />
+                      <IconTrash size={20} />
                     </ActionIcon>
-                  </Group>
-                </Paper>
+                  }
+                />
               );
             })}
-          </Stack>
+          </Lista>
         )}
       </Stack>
 

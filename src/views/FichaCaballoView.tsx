@@ -13,7 +13,6 @@ import {
   Select,
   SimpleGrid,
   Stack,
-  Table,
   Text,
   TextInput,
   Textarea,
@@ -24,6 +23,7 @@ import { notifications } from '@mantine/notifications';
 import { IconArrowLeft, IconPlus } from '@tabler/icons-react';
 import { useCaballos } from '../hooks/useCaballos';
 import { useEventos } from '../hooks/useEventos';
+import ItemLista, { Lista } from '../components/ItemLista';
 import { colorEstado, esCaballoActivo } from '../types';
 import type { EstadoCaballo, TipoEvento } from '../types';
 
@@ -147,7 +147,7 @@ function FichaCaballoView({ caballoId, campoId, onVolver, onBaja }: Props) {
       <Stack gap="md" p="md" maw={860} mx="auto">
         <Group>
           <ActionIcon variant="subtle" onClick={onVolver} aria-label="Volver">
-            <IconArrowLeft size={18} />
+            <IconArrowLeft size={22} />
           </ActionIcon>
           <Title order={3}>{caballo.nombre}</Title>
           <Badge color={colorEstado(caballo.estado)} variant="light">
@@ -156,80 +156,80 @@ function FichaCaballoView({ caballoId, campoId, onVolver, onBaja }: Props) {
         </Group>
 
         <Paper withBorder p="md" radius="md">
-          <Text fw={500} mb="sm">Datos principales</Text>
+          <Text fw={700} size="lg" mb="sm">Datos principales</Text>
           <SimpleGrid cols={{ base: 2, sm: 3 }} spacing="sm">
             <Box>
-              <Text size="xs" c="dimmed">Categoría</Text>
-              <Text size="sm">{caballo.categoria}</Text>
+              <Text size="sm" c="dimmed" fw={500}>Categoría</Text>
+              <Text>{caballo.categoria}</Text>
             </Box>
             <Box>
-              <Text size="xs" c="dimmed">Sexo</Text>
-              <Text size="sm">{caballo.sexo}</Text>
+              <Text size="sm" c="dimmed" fw={500}>Sexo</Text>
+              <Text>{caballo.sexo}</Text>
             </Box>
             <Box>
-              <Text size="xs" c="dimmed">Generación</Text>
-              <Text size="sm">{caballo.generacion ?? '—'}</Text>
+              <Text size="sm" c="dimmed" fw={500}>Generación</Text>
+              <Text>{caballo.generacion ?? '—'}</Text>
             </Box>
             <Box>
-              <Text size="xs" c="dimmed">Fecha de nacimiento</Text>
-              <Text size="sm">
+              <Text size="sm" c="dimmed" fw={500}>Fecha de nacimiento</Text>
+              <Text>
                 {caballo.fecha_nacimiento
                   ? new Date(caballo.fecha_nacimiento + 'T12:00:00').toLocaleDateString('es-AR')
                   : '—'}
               </Text>
             </Box>
             <Box>
-              <Text size="xs" c="dimmed">Pelaje</Text>
-              <Text size="sm">{caballo.pelaje ?? '—'}</Text>
+              <Text size="sm" c="dimmed" fw={500}>Pelaje</Text>
+              <Text>{caballo.pelaje ?? '—'}</Text>
             </Box>
             <Box>
-              <Text size="xs" c="dimmed">Microchip</Text>
-              <Text size="sm">{caballo.microchip ?? '—'}</Text>
+              <Text size="sm" c="dimmed" fw={500}>Microchip</Text>
+              <Text>{caballo.microchip ?? '—'}</Text>
             </Box>
             <Box>
-              <Text size="xs" c="dimmed">Tipo de origen</Text>
-              <Text size="sm">{caballo.tipo_origen}</Text>
+              <Text size="sm" c="dimmed" fw={500}>Tipo de origen</Text>
+              <Text>{caballo.tipo_origen}</Text>
             </Box>
             <Box>
-              <Text size="xs" c="dimmed">Potrero</Text>
-              <Text size="sm">{caballo.potrero?.nombre ?? '—'}</Text>
+              <Text size="sm" c="dimmed" fw={500}>Potrero</Text>
+              <Text>{caballo.potrero?.nombre ?? '—'}</Text>
             </Box>
             {caballo.notas && (
               <Box style={{ gridColumn: 'span 3' }}>
-                <Text size="xs" c="dimmed">Notas</Text>
-                <Text size="sm">{caballo.notas}</Text>
+                <Text size="sm" c="dimmed" fw={500}>Notas</Text>
+                <Text>{caballo.notas}</Text>
               </Box>
             )}
           </SimpleGrid>
         </Paper>
 
         <Paper withBorder p="md" radius="md">
-          <Text fw={500} mb="sm">Genealogía</Text>
+          <Text fw={700} size="lg" mb="sm">Genealogía</Text>
           <SimpleGrid cols={{ base: 2, sm: 4 }} spacing="sm">
             <Box>
-              <Text size="xs" c="dimmed">Padre</Text>
-              <Text size="sm">{caballo.padre?.nombre ?? '—'}</Text>
+              <Text size="sm" c="dimmed" fw={500}>Padre</Text>
+              <Text>{caballo.padre?.nombre ?? '—'}</Text>
             </Box>
             <Box>
-              <Text size="xs" c="dimmed">Madre</Text>
-              <Text size="sm">{caballo.madre?.nombre ?? '—'}</Text>
+              <Text size="sm" c="dimmed" fw={500}>Madre</Text>
+              <Text>{caballo.madre?.nombre ?? '—'}</Text>
             </Box>
             {caballo.tipo_origen === 'EMBRION' && (
               <>
                 <Box>
-                  <Text size="xs" c="dimmed">Receptora</Text>
-                  <Text size="sm">{caballo.receptora?.nombre ?? '—'}</Text>
+                  <Text size="sm" c="dimmed" fw={500}>Receptora</Text>
+                  <Text>{caballo.receptora?.nombre ?? '—'}</Text>
                 </Box>
                 <Box>
-                  <Text size="xs" c="dimmed">Dador</Text>
-                  <Text size="sm">{caballo.dador?.nombre ?? '—'}</Text>
+                  <Text size="sm" c="dimmed" fw={500}>Dador</Text>
+                  <Text>{caballo.dador?.nombre ?? '—'}</Text>
                 </Box>
               </>
             )}
             {caballo.tipo_origen === 'CLON' && (
               <Box>
-                <Text size="xs" c="dimmed">Dador</Text>
-                <Text size="sm">{caballo.dador?.nombre ?? '—'}</Text>
+                <Text size="sm" c="dimmed" fw={500}>Dador</Text>
+                <Text>{caballo.dador?.nombre ?? '—'}</Text>
               </Box>
             )}
           </SimpleGrid>
@@ -237,9 +237,9 @@ function FichaCaballoView({ caballoId, campoId, onVolver, onBaja }: Props) {
 
         <Paper withBorder p="md" radius="md">
           <Group justify="space-between" mb="sm">
-            <Text fw={500}>Historial de eventos</Text>
+            <Text fw={700} size="lg">Historial de eventos</Text>
             {esCaballoActivo(caballo) && (
-              <Button size="xs" leftSection={<IconPlus size={14} />} onClick={openModal}>
+              <Button leftSection={<IconPlus size={18} />} onClick={openModal}>
                 Nuevo evento
               </Button>
             )}
@@ -248,40 +248,25 @@ function FichaCaballoView({ caballoId, campoId, onVolver, onBaja }: Props) {
           {loadingEventos ? (
             <Center py="md"><Loader size="sm" /></Center>
           ) : eventos.length === 0 ? (
-            <Text size="sm" c="dimmed" py="sm">Sin eventos registrados.</Text>
+            <Text c="dimmed" py="sm">Sin eventos registrados.</Text>
           ) : (
-            <Table.ScrollContainer minWidth={600}>
-              <Table striped highlightOnHover withTableBorder withColumnBorders>
-                <Table.Thead>
-                  <Table.Tr>
-                    <Table.Th>Fecha</Table.Th>
-                    <Table.Th>Tipo</Table.Th>
-                    <Table.Th>Descripción</Table.Th>
-                    <Table.Th>Resultado</Table.Th>
-                    <Table.Th>Costo</Table.Th>
-                  </Table.Tr>
-                </Table.Thead>
-                <Table.Tbody>
-                  {eventos.map((ev) => (
-                    <Table.Tr key={ev.id}>
-                      <Table.Td>
-                        {new Date(ev.fecha_evento + 'T12:00:00').toLocaleDateString('es-AR')}
-                      </Table.Td>
-                      <Table.Td>
-                        <Badge color={colorEvento(ev.tipo)} variant="light" size="sm">
-                          {ev.tipo}
-                        </Badge>
-                      </Table.Td>
-                      <Table.Td>{ev.descripcion ?? '—'}</Table.Td>
-                      <Table.Td>{ev.resultado ?? '—'}</Table.Td>
-                      <Table.Td>
-                        {ev.costo ? `$${Number(ev.costo).toLocaleString('es-AR')}` : '—'}
-                      </Table.Td>
-                    </Table.Tr>
-                  ))}
-                </Table.Tbody>
-              </Table>
-            </Table.ScrollContainer>
+            <Lista>
+              {eventos.map((ev) => (
+                <ItemLista
+                  key={ev.id}
+                  primario={new Date(ev.fecha_evento + 'T12:00:00').toLocaleDateString('es-AR')}
+                  badges={
+                    <Badge color={colorEvento(ev.tipo)} variant="light">
+                      {ev.tipo}
+                    </Badge>
+                  }
+                  secundario={ev.descripcion ?? undefined}
+                  terciario={ev.resultado ? `Resultado: ${ev.resultado}` : undefined}
+                  valor={ev.costo ? `$${Number(ev.costo).toLocaleString('es-AR')}` : undefined}
+                  colorValor="red.7"
+                />
+              ))}
+            </Lista>
           )}
         </Paper>
       </Stack>
@@ -361,7 +346,7 @@ function FichaCaballoView({ caballoId, campoId, onVolver, onBaja }: Props) {
           )}
 
           {(eForm.tipo === 'BAJA' || eForm.tipo === 'VENTA') && (
-            <Text size="xs" c="orange">
+            <Text size="sm" c="orange" fw={500}>
               Este evento cambia el estado del animal a{' '}
               {eForm.tipo === 'VENTA' ? 'VENDIDO' : 'ELIMINADO'} y lo retira
               de la hacienda activa.
