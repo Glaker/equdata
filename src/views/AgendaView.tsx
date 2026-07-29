@@ -117,7 +117,7 @@ function AgendaView({ campoId }: Props) {
     setTSaving(false);
 
     if (ok) {
-      notifications.show({ title: 'Tarea creada', color: 'verde' });
+      notifications.show({ message: 'Tarea creada', color: 'verde' });
       closeModal();
       setTForm({
         titulo: '', descripcion: '', fecha_programada: dayjs().format('YYYY-MM-DD'),
@@ -135,7 +135,7 @@ function AgendaView({ campoId }: Props) {
   const handleEliminar = async (id: string) => {
     const ok = await deleteTarea(id);
     if (ok) {
-      notifications.show({ title: 'Tarea eliminada', color: 'verde' });
+      notifications.show({ message: 'Tarea eliminada', color: 'verde' });
       void fetchAgenda(campoId);
     }
   };

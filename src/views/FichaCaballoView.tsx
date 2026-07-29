@@ -24,7 +24,7 @@ import { notifications } from '@mantine/notifications';
 import { IconArrowLeft, IconPlus } from '@tabler/icons-react';
 import { useCaballos } from '../hooks/useCaballos';
 import { useEventos } from '../hooks/useEventos';
-import { esCaballoActivo } from '../types';
+import { colorEstado, esCaballoActivo } from '../types';
 import type { EstadoCaballo, TipoEvento } from '../types';
 
 interface Props {
@@ -46,15 +46,6 @@ function colorEvento(tipo: TipoEvento): string {
   if (['BAJA', 'OTRO'].includes(tipo)) return 'red';
   if (tipo === 'VENTA') return 'orange';
   return 'marino';
-}
-
-function colorEstado(estado: EstadoCaballo): string {
-  return {
-    ACTIVO: 'verde',
-    VENDIDO: 'orange',
-    MUERTO: 'gray',
-    ELIMINADO: 'red',
-  }[estado];
 }
 
 function FichaCaballoView({ caballoId, campoId, onVolver, onBaja }: Props) {
@@ -259,36 +250,38 @@ function FichaCaballoView({ caballoId, campoId, onVolver, onBaja }: Props) {
           ) : eventos.length === 0 ? (
             <Text size="sm" c="dimmed" py="sm">Sin eventos registrados.</Text>
           ) : (
-            <Table striped highlightOnHover withTableBorder withColumnBorders>
-              <Table.Thead>
-                <Table.Tr>
-                  <Table.Th>Fecha</Table.Th>
-                  <Table.Th>Tipo</Table.Th>
-                  <Table.Th>Descripción</Table.Th>
-                  <Table.Th>Resultado</Table.Th>
-                  <Table.Th>Costo</Table.Th>
-                </Table.Tr>
-              </Table.Thead>
-              <Table.Tbody>
-                {eventos.map((ev) => (
-                  <Table.Tr key={ev.id}>
-                    <Table.Td>
-                      {new Date(ev.fecha_evento + 'T12:00:00').toLocaleDateString('es-AR')}
-                    </Table.Td>
-                    <Table.Td>
-                      <Badge color={colorEvento(ev.tipo)} variant="light" size="sm">
-                        {ev.tipo}
-                      </Badge>
-                    </Table.Td>
-                    <Table.Td>{ev.descripcion ?? '—'}</Table.Td>
-                    <Table.Td>{ev.resultado ?? '—'}</Table.Td>
-                    <Table.Td>
-                      {ev.costo ? `$${Number(ev.costo).toLocaleString('es-AR')}` : '—'}
-                    </Table.Td>
+            <Table.ScrollContainer minWidth={600}>
+              <Table striped highlightOnHover withTableBorder withColumnBorders>
+                <Table.Thead>
+                  <Table.Tr>
+                    <Table.Th>Fecha</Table.Th>
+                    <Table.Th>Tipo</Table.Th>
+                    <Table.Th>Descripción</Table.Th>
+                    <Table.Th>Resultado</Table.Th>
+                    <Table.Th>Costo</Table.Th>
                   </Table.Tr>
-                ))}
-              </Table.Tbody>
-            </Table>
+                </Table.Thead>
+                <Table.Tbody>
+                  {eventos.map((ev) => (
+                    <Table.Tr key={ev.id}>
+                      <Table.Td>
+                        {new Date(ev.fecha_evento + 'T12:00:00').toLocaleDateString('es-AR')}
+                      </Table.Td>
+                      <Table.Td>
+                        <Badge color={colorEvento(ev.tipo)} variant="light" size="sm">
+                          {ev.tipo}
+                        </Badge>
+                      </Table.Td>
+                      <Table.Td>{ev.descripcion ?? '—'}</Table.Td>
+                      <Table.Td>{ev.resultado ?? '—'}</Table.Td>
+                      <Table.Td>
+                        {ev.costo ? `$${Number(ev.costo).toLocaleString('es-AR')}` : '—'}
+                      </Table.Td>
+                    </Table.Tr>
+                  ))}
+                </Table.Tbody>
+              </Table>
+            </Table.ScrollContainer>
           )}
         </Paper>
       </Stack>

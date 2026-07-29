@@ -84,7 +84,7 @@ function CajaView({ campoId }: Props) {
     setMSaving(false);
 
     if (ok) {
-      notifications.show({ title: 'Movimiento registrado', color: 'verde' });
+      notifications.show({ message: 'Movimiento registrado', color: 'verde' });
       closeModal();
       setMForm({
         tipo: 'INGRESO', fecha: new Date().toISOString().split('T')[0],
@@ -150,40 +150,42 @@ function CajaView({ campoId }: Props) {
             <Text c="dimmed">Sin movimientos para este período.</Text>
           </Center>
         ) : (
-          <Table striped highlightOnHover withTableBorder withColumnBorders>
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th>Fecha</Table.Th>
-                <Table.Th>Tipo</Table.Th>
-                <Table.Th>Categoría</Table.Th>
-                <Table.Th>Detalle</Table.Th>
-                <Table.Th>Animal</Table.Th>
-                <Table.Th style={{ textAlign: 'right' }}>Monto</Table.Th>
-              </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {filtrados.map((m) => (
-                <Table.Tr key={m.id}>
-                  <Table.Td>
-                    {new Date(m.fecha + 'T12:00:00').toLocaleDateString('es-AR')}
-                  </Table.Td>
-                  <Table.Td>
-                    <Badge color={m.tipo === 'INGRESO' ? 'verde' : 'red'} variant="light" size="sm">
-                      {m.tipo}
-                    </Badge>
-                  </Table.Td>
-                  <Table.Td>{m.categoria}</Table.Td>
-                  <Table.Td>{m.detalle ?? '—'}</Table.Td>
-                  <Table.Td>{m.caballo_nombre_en_momento ?? '—'}</Table.Td>
-                  <Table.Td style={{ textAlign: 'right' }}>
-                    <Text c={m.tipo === 'INGRESO' ? 'verde.7' : 'red.7'} fw={500} span>
-                      {m.tipo === 'INGRESO' ? '+' : '-'}{formatoARS(Number(m.monto))}
-                    </Text>
-                  </Table.Td>
+          <Table.ScrollContainer minWidth={720}>
+            <Table striped highlightOnHover withTableBorder withColumnBorders>
+              <Table.Thead>
+                <Table.Tr>
+                  <Table.Th>Fecha</Table.Th>
+                  <Table.Th>Tipo</Table.Th>
+                  <Table.Th>Categoría</Table.Th>
+                  <Table.Th>Detalle</Table.Th>
+                  <Table.Th>Animal</Table.Th>
+                  <Table.Th style={{ textAlign: 'right' }}>Monto</Table.Th>
                 </Table.Tr>
-              ))}
-            </Table.Tbody>
-          </Table>
+              </Table.Thead>
+              <Table.Tbody>
+                {filtrados.map((m) => (
+                  <Table.Tr key={m.id}>
+                    <Table.Td>
+                      {new Date(m.fecha + 'T12:00:00').toLocaleDateString('es-AR')}
+                    </Table.Td>
+                    <Table.Td>
+                      <Badge color={m.tipo === 'INGRESO' ? 'verde' : 'red'} variant="light" size="sm">
+                        {m.tipo}
+                      </Badge>
+                    </Table.Td>
+                    <Table.Td>{m.categoria}</Table.Td>
+                    <Table.Td>{m.detalle ?? '—'}</Table.Td>
+                    <Table.Td>{m.caballo_nombre_en_momento ?? '—'}</Table.Td>
+                    <Table.Td style={{ textAlign: 'right' }}>
+                      <Text c={m.tipo === 'INGRESO' ? 'verde.7' : 'red.7'} fw={500} span>
+                        {m.tipo === 'INGRESO' ? '+' : '-'}{formatoARS(Number(m.monto))}
+                      </Text>
+                    </Table.Td>
+                  </Table.Tr>
+                ))}
+              </Table.Tbody>
+            </Table>
+          </Table.ScrollContainer>
         )}
       </Stack>
 

@@ -222,7 +222,10 @@ function App() {
           )
         ) : vista === 'potreros' ? (
           campoId ? (
-            <PotrerosView campoId={campoId} />
+            <PotrerosView
+              campoId={campoId}
+              onVerFicha={(id) => { setCaballoId(id); setVista('fichaCaballo'); }}
+            />
           ) : (
             <Center py="xl"><Text c="dimmed">Seleccioná un campo.</Text></Center>
           )

@@ -164,3 +164,13 @@ export const ESTADOS_INACTIVOS: EstadoCaballo[] = [
 // Nunca filtrar por estado a mano en componentes o hooks.
 export const esCaballoActivo = (c: { estado: EstadoCaballo }): boolean =>
   !ESTADOS_INACTIVOS.includes(c.estado);
+
+// Color de badge por estado. Única fuente de verdad — no redefinir
+// este mapeo dentro de vistas.
+export const colorEstado = (estado: EstadoCaballo): string =>
+  ({
+    ACTIVO: 'verde',
+    VENDIDO: 'orange',
+    MUERTO: 'gray',
+    ELIMINADO: 'red',
+  })[estado];
