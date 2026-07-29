@@ -26,7 +26,9 @@ src/
     useAuth.ts             # session, user, loading, signIn/signOut/signUp
     useEstablecimientos.ts # establecimientos, rolesPorCampo, rolActual, campoId
     useCaballos.ts         # caballos, loading, fetchCaballos(establecimientoId)
-    useSuscripcion.ts      # datosSuscripcion, estaVencido, fetchSuscripcion(ownerUserId)
+    useEventos.ts          # eventos, loading, fetchEventos(caballoId), addEvento(payload), updateEstadoCaballo(caballoId, estado, detalle?)
+    useAgenda.ts           # tareas, loading, fetchAgenda(establecimientoId), addTarea, toggleCompletado, deleteTarea
+    useSuscripcion.ts      # verificarLimite(establecimientoId) → { permitido, limite, actual }
   views/             # una vista por sección del navbar
   components/        # componentes reutilizables
   types.ts           # TODOS los tipos del dominio + esCaballoActivo()
@@ -60,14 +62,15 @@ RPCs (SECURITY DEFINER): `aceptar_invitacion(p_token)` y `obtener_miembros_campo
 
 - **Soft-delete:** NUNCA hacer DELETE en `caballos`. Dar de baja = `estado = 'ELIMINADO'` (o VENDIDO/MUERTO) + `detalle_baja`. El historial (eventos, caja) debe sobrevivir.
 - **`esCaballoActivo()`** de `types.ts` es la única forma de saber si un caballo está activo. Nunca filtrar por estado a mano.
+- **Cascada de baja:** `updateEstadoCaballo` (en `useEventos.ts`) borra las tareas pendientes (`completado = false`) del caballo en `agenda` al cambiar su estado. Es best-effort (no bloquea si falla). Cualquier flujo nuevo que cambie el estado de un caballo debe reusar esta función, no reimplementar la cascada.
 - **Generación equina:** texto manual ingresado por el usuario (ej: `P-24`, `P-25`). NO calcularla desde la fecha de nacimiento.
 - **Genealogía self-referencing:** `padre_id` solo puede apuntar a un MACHO, `madre_id` solo a una HEMBRA. Al armar selects de padre/madre en formularios, filtrar las opciones por sexo.
 - **Microchip:** 15 dígitos. Obligatorio en caballos de raza, opcional en criollos.
 - **Caja automática:** si un evento se registra con `costo > 0`, insertar automáticamente un movimiento EGRESO en `caja` (con `caballo_nombre_en_momento` copiado).
 - **Imágenes:** siempre a Supabase Storage; guardar la URL en `imagenes.url`. NUNCA Base64 en la DB.
-- **Suscripción:** el DUEÑO del establecimiento paga; veterinarios y cuidadores acceden por invitación bajo la suscripción del dueño. `useSuscripcion` consulta por el `user_id` del dueño del campo activo, no del usuario logueado.
-- **Límites de suscripción:** verificar `limite_caballos` / `limite_establecimientos` ANTES de crear.
-- **Roles:** `DUENO` (implícito: `establecimientos.user_id`), `VETERINARIO` y `CUIDADOR` (en `campo_miembros`).
+- **Suscripción:** el DUEÑO del establecimiento paga; veterinarios y cuidadores acceden por invitación bajo la suscripción del dueño. `useSuscripcion().verificarLimite(establecimientoId)` consulta contra el `user_id` del dueño del campo, no del usuario logueado, y devuelve `{ permitido, limite, actual }`.
+- **Límites de suscripción:** verificar `limite_caballos` / `limite_establecimientos` ANTES de crear, con `verificarLimite`.
+- **Roles:** `DUENO` (implícito: `establecimientos.user_id`), `VETERINARIO` y `CUIDADOR` (en `campo_miembros`). `useEstablecimientos` ya calcula `rolesPorCampo` y `rolActual` — están disponibles pero **todavía no se usan para gatear nada en la UI** (matriz de permisos pendiente de definir).
 
 ## Patrones de código
 
@@ -86,5 +89,6 @@ RPCs (SECURITY DEFINER): `aceptar_invitacion(p_token)` y `obtener_miembros_campo
 ## Comandos
 
 - `npm run dev` — servidor local
-- `npx tsc --noEmit` — chequeo de tipos
-- `npm run build` — build de producción
+- `npx tsc -p tsconfig.app.json --noEmit` — chequeo de tipos rápido. **No usar `npx tsc --noEmit` a secas**: el `tsconfig.json` raíz es solo un archivo de `references` con `"files": []`, compila cero archivos y sale con código 0 sin chequear nada.
+- `npm run build` — build de producción (usa `tsc -b`, que sí sigue las `references` correctamente — este comando no tiene el problema de arriba)
+- `npm run lint` — ESLint
