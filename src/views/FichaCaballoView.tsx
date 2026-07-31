@@ -20,12 +20,14 @@ import {
 } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import { notifications } from '@mantine/notifications';
-import { IconArrowLeft, IconPlus } from '@tabler/icons-react';
+import { IconArrowLeft, IconPencil, IconPlus } from '@tabler/icons-react';
+import { supabase } from '../supabase';
 import { useCaballos } from '../hooks/useCaballos';
 import { useEventos } from '../hooks/useEventos';
+import CaballoForm from '../components/CaballoForm';
 import ItemLista, { Lista } from '../components/ItemLista';
 import { colorEstado, esCaballoActivo } from '../types';
-import type { EstadoCaballo, TipoEvento } from '../types';
+import type { CaballoPayload, EstadoCaballo, TipoEvento } from '../types';
 
 interface Props {
   caballoId: string;
@@ -54,6 +56,9 @@ function FichaCaballoView({ caballoId, campoId, onVolver, onBaja }: Props) {
     eventos, loading: loadingEventos, fetchEventos, addEvento, updateEstadoCaballo,
   } = useEventos();
   const [modalOpened, { open: openModal, close: closeModal }] = useDisclosure();
+  // La edición reemplaza el contenido de la ficha en lugar de ser una vista
+  // aparte: cancelar y guardar vuelven al mismo lugar sin pasar por App.
+  const [editando, setEditando] = useState(false);
 
   useEffect(() => {
     void fetchCaballos(campoId);
@@ -142,6 +147,38 @@ function FichaCaballoView({ caballoId, campoId, onVolver, onBaja }: Props) {
     );
   }
 
+  // El payload de CaballoForm no incluye `estado` ni `detalle_baja` por
+  // diseño (ver CaballoPayload en types.ts): este UPDATE no puede tocar el
+  // estado del animal ni saltearse la cascada de baja.
+  const handleGuardarEdicion = async (payload: CaballoPayload): Promise<boolean> => {
+    const { error } = await supabase
+      .from('caballos')
+      .update(payload)
+      .eq('id', caballo.id);
+
+    if (error) {
+      notifications.show({ message: error.message, color: 'red' });
+      return false;
+    }
+    notifications.show({ title: 'Datos actualizados', message: '', color: 'verde' });
+    await fetchCaballos(campoId);
+    setEditando(false);
+    return true;
+  };
+
+  if (editando) {
+    return (
+      <CaballoForm
+        campoId={campoId}
+        caballo={caballo}
+        titulo={`Editar ${caballo.nombre}`}
+        textoBoton="Guardar cambios"
+        onVolver={() => setEditando(false)}
+        onGuardar={handleGuardarEdicion}
+      />
+    );
+  }
+
   return (
     <>
       <Stack gap="md" p="md" maw={860} mx="auto">
@@ -153,6 +190,15 @@ function FichaCaballoView({ caballoId, campoId, onVolver, onBaja }: Props) {
           <Badge color={colorEstado(caballo.estado)} variant="light">
             {caballo.estado}
           </Badge>
+          {/* Disponible también para animales dados de baja: corregir un
+              microchip mal cargado sigue siendo válido después de la venta. */}
+          <Button
+            variant="default"
+            leftSection={<IconPencil size={18} />}
+            onClick={() => setEditando(true)}
+          >
+            Editar
+          </Button>
         </Group>
 
         <Paper withBorder p="md" radius="md">
@@ -196,7 +242,7 @@ function FichaCaballoView({ caballoId, campoId, onVolver, onBaja }: Props) {
             </Box>
             {caballo.notas && (
               <Box style={{ gridColumn: 'span 3' }}>
-                <Text size="sm" c="dimmed" fw={500}>Notas</Text>
+                <Text size="sm" c="dimmed" fw={500}>Observaciones</Text>
                 <Text>{caballo.notas}</Text>
               </Box>
             )}

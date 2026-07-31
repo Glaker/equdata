@@ -71,6 +71,31 @@ export interface Caballo {
   potrero?: Pick<Potrero, 'id' | 'nombre'> | null;
 }
 
+// Campos de un caballo que se pueden cargar o corregir desde un formulario.
+// Deliberadamente NO incluye `estado` ni `detalle_baja`: el cambio de estado
+// va exclusivamente por el flujo de eventos BAJA/VENTA (updateEstadoCaballo),
+// que además limpia la agenda pendiente. Tampoco incluye `establecimiento_id`:
+// un caballo no cambia de campo por edición.
+export type CaballoPayload = Required<
+  Pick<
+    Caballo,
+    | 'nombre'
+    | 'sexo'
+    | 'categoria'
+    | 'tipo_origen'
+    | 'fecha_nacimiento'
+    | 'pelaje'
+    | 'generacion'
+    | 'microchip'
+    | 'notas'
+    | 'padre_id'
+    | 'madre_id'
+    | 'receptora_id'
+    | 'dador_id'
+    | 'potrero_id'
+  >
+>;
+
 export interface Evento {
   id: string;
   caballo_id: string;

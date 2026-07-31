@@ -1,4 +1,6 @@
-import { Group, Stack, Text, UnstyledButton } from '@mantine/core';
+import { Drawer, Group, Stack, Text, UnstyledButton } from '@mantine/core';
+import { useDisclosure } from '@mantine/hooks';
+import { IconDotsCircleHorizontal } from '@tabler/icons-react';
 import {
   DESTINOS,
   NAV_ACENTO,
@@ -7,52 +9,115 @@ import {
   NAV_FONDO_ACTIVO,
 } from '../navegacion';
 import type { Vista, VistaKey } from '../navegacion';
+import SidebarNav from './SidebarNav';
 
 interface Props {
   vista: VistaKey;
   onNavegar: (v: Vista) => void;
 }
 
+interface ItemProps {
+  activo: boolean;
+  label: string;
+  labelCorto: string;
+  icono: (typeof DESTINOS)[number][1]['icono'];
+  onClick: () => void;
+  expandido?: boolean;
+}
+
+/** Un ítem de la barra: ícono arriba + label abajo, ≥56px de toque. */
+function ItemBarra({ activo, label, labelCorto, icono: Icono, onClick, expandido }: ItemProps) {
+  return (
+    <UnstyledButton
+      onClick={onClick}
+      aria-label={label}
+      aria-current={activo && expandido === undefined ? 'page' : undefined}
+      aria-expanded={expandido}
+      style={{
+        flex: 1,
+        minHeight: 56,
+        padding: '6px 2px',
+        color: activo ? NAV_COLOR_ACTIVO : NAV_COLOR_INACTIVO,
+        backgroundColor: activo ? NAV_FONDO_ACTIVO : undefined,
+        borderTop: `3px solid ${activo ? NAV_ACENTO : 'transparent'}`,
+      }}
+    >
+      <Stack gap={2} align="center" justify="center" h="100%">
+        <Icono size={24} stroke={activo ? 2 : 1.6} />
+        <Text
+          size="xs"
+          fw={activo ? 700 : 500}
+          ta="center"
+          style={{ color: 'inherit', lineHeight: 1.1 }}
+        >
+          {labelCorto}
+        </Text>
+      </Stack>
+    </UnstyledButton>
+  );
+}
+
 /**
  * Navegación principal de mobile: barra fija abajo, siempre visible.
  * Reemplaza al Burger + navbar colapsable (mala tasa de descubrimiento en
  * usuarios que no crecieron con esa convención).
+ *
+ * Solo van directo a la barra los destinos con `primario: true` en
+ * navegacion.ts; el resto vive en el panel "Más", que reusa el SidebarNav
+ * completo de desktop (mismas secciones, mismos ítems).
  */
 function BottomNav({ vista, onNavegar }: Props) {
+  const [masAbierto, { toggle: toggleMas, close: cerrarMas }] = useDisclosure(false);
+
   return (
-    <Group h="100%" gap={0} wrap="nowrap" align="stretch">
-      {DESTINOS.map(([clave, v]) => {
-        const activo = vista === clave;
-        return (
-          <UnstyledButton
-            key={clave}
-            onClick={() => onNavegar(clave)}
-            aria-label={v.label}
-            aria-current={activo ? 'page' : undefined}
-            style={{
-              flex: 1,
-              minHeight: 56,
-              padding: '6px 2px',
-              color: activo ? NAV_COLOR_ACTIVO : NAV_COLOR_INACTIVO,
-              backgroundColor: activo ? NAV_FONDO_ACTIVO : undefined,
-              borderTop: `3px solid ${activo ? NAV_ACENTO : 'transparent'}`,
-            }}
-          >
-            <Stack gap={2} align="center" justify="center" h="100%">
-              <v.icono size={24} stroke={activo ? 2 : 1.6} />
-              <Text
-                size="xs"
-                fw={activo ? 700 : 500}
-                ta="center"
-                style={{ color: 'inherit', lineHeight: 1.1 }}
-              >
-                {v.labelCorto}
-              </Text>
-            </Stack>
-          </UnstyledButton>
-        );
-      })}
-    </Group>
+    <>
+      <Group h="100%" gap={0} wrap="nowrap" align="stretch">
+        {DESTINOS
+          .filter(([, v]) => v.primario)
+          .map(([clave, v]) => (
+            <ItemBarra
+              key={clave}
+              activo={vista === clave}
+              label={v.label}
+              labelCorto={v.labelCorto}
+              icono={v.icono}
+              onClick={() => onNavegar(clave)}
+            />
+          ))}
+
+        <ItemBarra
+          activo={masAbierto}
+          label="Más secciones"
+          labelCorto="Más"
+          icono={IconDotsCircleHorizontal}
+          onClick={toggleMas}
+          expandido={masAbierto}
+        />
+      </Group>
+
+      <Drawer
+        opened={masAbierto}
+        onClose={cerrarMas}
+        position="right"
+        size={300}
+        title="Secciones"
+        padding="sm"
+        styles={{
+          content: { backgroundColor: 'var(--mantine-color-marino-7)' },
+          header: { backgroundColor: 'var(--mantine-color-marino-7)' },
+          title: { color: 'white', fontWeight: 700 },
+          close: { color: 'white' },
+        }}
+      >
+        <SidebarNav
+          vista={vista}
+          onNavegar={(v) => {
+            onNavegar(v);
+            cerrarMas();
+          }}
+        />
+      </Drawer>
+    </>
   );
 }
 
