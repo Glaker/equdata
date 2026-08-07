@@ -40,6 +40,19 @@ interface Props {
   onGuardar: (payload: CaballoPayload) => Promise<boolean>;
 }
 
+// Regla del CLAUDE.md: Criollo y Mestizo son las únicas razas que no
+// obligan a cargar microchip. Comparación insensible a mayúsculas/tilde.
+const RAZAS_SIN_MICROCHIP_OBLIGATORIO = ['criollo', 'mestizo'];
+
+const microchipObligatorioPorRaza = (raza: string): boolean => {
+  const razaNormalizada = raza
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+  return razaNormalizada !== '' && !RAZAS_SIN_MICROCHIP_OBLIGATORIO.includes(razaNormalizada);
+};
+
 const CATEGORIAS: { value: CategoriaCaballo; label: string }[] = [
   { value: 'PADRILLO', label: 'Padrillo' },
   { value: 'CAPADO', label: 'Capado' },
@@ -78,6 +91,7 @@ function CaballoForm({ campoId, caballo, titulo, textoBoton, onVolver, onGuardar
     tipo_origen: (caballo?.tipo_origen ?? 'NATURAL') as OrigenCaballo,
     fecha_nacimiento: caballo?.fecha_nacimiento ?? '',
     pelaje: caballo?.pelaje ?? '',
+    raza: caballo?.raza ?? '',
     generacion: caballo?.generacion ?? '',
     microchip: caballo?.microchip ?? '',
     notas: caballo?.notas ?? '',
@@ -143,6 +157,13 @@ function CaballoForm({ campoId, caballo, titulo, textoBoton, onVolver, onGuardar
       notifications.show({ message: 'El microchip debe tener 15 dígitos.', color: 'red' });
       return false;
     }
+    if (microchipObligatorioPorRaza(form.raza) && form.microchip.trim() === '') {
+      notifications.show({
+        message: 'El microchip es obligatorio para esta raza (solo Criollo y Mestizo quedan exceptuados).',
+        color: 'red',
+      });
+      return false;
+    }
     return true;
   };
 
@@ -157,6 +178,7 @@ function CaballoForm({ campoId, caballo, titulo, textoBoton, onVolver, onGuardar
       tipo_origen: form.tipo_origen,
       fecha_nacimiento: form.fecha_nacimiento || null,
       pelaje: form.pelaje.trim() || null,
+      raza: form.raza.trim() || null,
       generacion: form.generacion.trim() || null,
       microchip: form.microchip.trim() || null,
       notas: form.notas.trim() || null,
@@ -225,6 +247,17 @@ function CaballoForm({ campoId, caballo, titulo, textoBoton, onVolver, onGuardar
             placeholder="Alazán"
             value={form.pelaje}
             onChange={(e) => set('pelaje')(e.currentTarget.value)}
+          />
+          <TextInput
+            label="Raza"
+            placeholder="Árabe"
+            description={
+              microchipObligatorioPorRaza(form.raza)
+                ? 'Microchip obligatorio para esta raza.'
+                : undefined
+            }
+            value={form.raza}
+            onChange={(e) => set('raza')(e.currentTarget.value)}
           />
           <TextInput
             label="Microchip"

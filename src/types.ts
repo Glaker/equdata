@@ -49,6 +49,7 @@ export interface Caballo {
   sexo: SexoCaballo;
   categoria: CategoriaCaballo;
   pelaje?: string | null;
+  raza?: string | null;
   tipo_origen: OrigenCaballo;
   padre_id?: string | null;
   madre_id?: string | null;
@@ -85,6 +86,7 @@ export type CaballoPayload = Required<
     | 'tipo_origen'
     | 'fecha_nacimiento'
     | 'pelaje'
+    | 'raza'
     | 'generacion'
     | 'microchip'
     | 'notas'

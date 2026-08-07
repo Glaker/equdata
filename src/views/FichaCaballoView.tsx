@@ -229,6 +229,10 @@ function FichaCaballoView({ caballoId, campoId, onVolver, onBaja }: Props) {
               <Text>{caballo.pelaje ?? '—'}</Text>
             </Box>
             <Box>
+              <Text size="sm" c="dimmed" fw={500}>Raza</Text>
+              <Text>{caballo.raza ?? '—'}</Text>
+            </Box>
+            <Box>
               <Text size="sm" c="dimmed" fw={500}>Microchip</Text>
               <Text>{caballo.microchip ?? '—'}</Text>
             </Box>
