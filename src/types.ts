@@ -144,11 +144,13 @@ export interface AgendaItem {
   caballos?: Pick<Caballo, 'id' | 'nombre'> | null;
 }
 
+export type TipoMovimientoCaja = 'INGRESO' | 'EGRESO';
+
 export interface MovimientoCaja {
   id: string;
   establecimiento_id: string;
   fecha: string;
-  tipo: 'INGRESO' | 'EGRESO';
+  tipo: TipoMovimientoCaja;
   categoria: string;
   detalle?: string | null;
   monto: number;
@@ -202,6 +204,27 @@ export const colorEstado = (estado: EstadoCaballo): string =>
     MUERTO: 'gray',
     ELIMINADO: 'red',
   })[estado];
+
+// ---------------------------------------------------------------------------
+// Eventos que mueven plata
+// ---------------------------------------------------------------------------
+// Un evento con importe genera un movimiento automático en `caja`. Este mapa
+// es la única fuente de verdad de hacia qué lado cae.
+//
+// VENTA es el único tipo por el que ENTRA plata: en la ficha se carga un
+// precio de venta, no un costo. Todo el resto sale — incluida la BAJA, que
+// puede tener costo de disposición.
+//
+// Antes esto estaba escrito como 'EGRESO' fijo dentro de useEventos, así que
+// vender un caballo en $2.000.000 registraba un GASTO de $2.000.000 y dejaba
+// el balance del mes mal por el doble. Si algún día aparece otro evento por
+// el que entre plata (un alquiler de padrillo, por ejemplo), se agrega acá y
+// en ningún otro lado.
+
+export const EVENTOS_QUE_INGRESAN: TipoEvento[] = ['VENTA'];
+
+export const tipoMovimientoDeEvento = (tipo: TipoEvento): TipoMovimientoCaja =>
+  EVENTOS_QUE_INGRESAN.includes(tipo) ? 'INGRESO' : 'EGRESO';
 
 // ---------------------------------------------------------------------------
 // Notificaciones

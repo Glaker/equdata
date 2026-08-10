@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { notifications } from '@mantine/notifications';
 import { supabase } from '../supabase';
+import { tipoMovimientoDeEvento } from '../types';
 import type { EstadoCaballo, Evento, TipoEvento } from '../types';
 
 interface AddEventoPayload {
@@ -50,11 +51,14 @@ export function useEventos() {
       return false;
     }
 
+    // El importe se guarda siempre en `eventos.costo` (así se llama la columna),
+    // pero de qué lado cae en caja lo decide el TIPO de evento, no el signo del
+    // número: en una VENTA ese importe es el precio de venta y entra.
     if (payload.costo && payload.costo > 0) {
       const { error: cajaError } = await supabase.from('caja').insert({
         establecimiento_id: payload.establecimiento_id,
         fecha: payload.fecha_evento,
-        tipo: 'EGRESO',
+        tipo: tipoMovimientoDeEvento(payload.tipo),
         categoria: payload.tipo,
         detalle: payload.descripcion || payload.tipo,
         monto: payload.costo,

@@ -20,6 +20,23 @@
   6 ítems. Se centralizó el semáforo de la agenda en `types.ts` y `formatoARS`
   en `formato.ts` (estaban duplicados en 3 vistas).
 
+## Hecho — rama `correccion-venta`
+
+- **La venta de un caballo se registraba como EGRESO.** `addEvento` insertaba el
+  movimiento con `'EGRESO'` fijo sin mirar el tipo de evento, así que vender en
+  $2.000.000 dejaba el balance mal por $4.000.000. Ahora el lado lo decide
+  `tipoMovimientoDeEvento()` en `types.ts`.
+- El campo del importe pasa a llamarse **"Precio de venta"** cuando el evento es
+  una venta, y aclara a dónde va la plata. Con la etiqueta "Costo" fija el
+  usuario cargaba el precio ahí igual: era el único campo numérico del modal.
+- En el historial de la ficha, una venta se muestra en **verde con "+"**, no en
+  rojo como un gasto más.
+- Migración `005_corregir_ventas_en_caja.sql` para las ventas ya cargadas mal.
+  **Hay que correrla a mano en Supabase** — trae arriba la consulta para ver el
+  impacto antes de aplicar.
+- Script nuevo `scripts/verificar-caja.ts` (18 chequeos, recorre los 14 tipos
+  de evento).
+
 ## A confirmar / decidir
 
 - **Plazos de sanidad** (`PLAZOS_SANIDAD` en `src/sanidad.ts`): hoy vacunación 365
