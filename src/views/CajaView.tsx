@@ -22,6 +22,8 @@ import { IconPlus } from '@tabler/icons-react';
 import { useCaja } from '../hooks/useCaja';
 import ItemLista, { Lista } from '../components/ItemLista';
 import { formatoARS } from '../formato';
+import { esquemaMovimiento, sinError, validar } from '../validaciones';
+import type { ErroresCampo } from '../validaciones';
 
 interface Props {
   campoId: string;
@@ -59,25 +61,31 @@ function CajaView({ campoId }: Props) {
     monto: '' as string,
   });
   const [mSaving, setMSaving] = useState(false);
+  const [mErrores, setMErrores] = useState<ErroresCampo>({});
+
+  // Editar un campo borra su error mientras el usuario lo está corrigiendo.
+  const setCampo = <K extends keyof typeof mForm>(key: K, val: (typeof mForm)[K]) => {
+    setMForm((p) => ({ ...p, [key]: val }));
+    setMErrores((prev) => sinError(prev, key as string));
+  };
 
   const handleGuardarMovimiento = async () => {
-    if (mForm.categoria.trim() === '') {
-      notifications.show({ message: 'La categoría es obligatoria.', color: 'red' });
-      return;
-    }
-    if (mForm.monto === '' || Number(mForm.monto) <= 0) {
-      notifications.show({ message: 'El monto debe ser mayor a 0.', color: 'red' });
+    const resultado = validar(esquemaMovimiento, mForm);
+    if (!resultado.ok) {
+      setMErrores(resultado.errores);
+      notifications.show({ message: 'Revisá los campos marcados.', color: 'red' });
       return;
     }
 
+    setMErrores({});
     setMSaving(true);
     const ok = await addMovimiento({
       establecimiento_id: campoId,
-      fecha: mForm.fecha,
-      tipo: mForm.tipo,
-      categoria: mForm.categoria.trim(),
-      detalle: mForm.detalle.trim() || undefined,
-      monto: Number(mForm.monto),
+      fecha: resultado.datos.fecha,
+      tipo: resultado.datos.tipo,
+      categoria: resultado.datos.categoria,
+      detalle: resultado.datos.detalle ?? undefined,
+      monto: resultado.datos.monto,
     });
     setMSaving(false);
 
@@ -184,28 +192,25 @@ function CajaView({ campoId }: Props) {
               { value: 'EGRESO', label: 'Egreso' },
             ]}
             value={mForm.tipo}
-            onChange={(v) => v && setMForm((p) => ({ ...p, tipo: v as 'INGRESO' | 'EGRESO' }))}
+            onChange={(v) => v && setCampo('tipo', v as 'INGRESO' | 'EGRESO')}
             allowDeselect={false}
+            error={mErrores.tipo}
           />
           <TextInput
             label="Fecha"
             required
             type="date"
             value={mForm.fecha}
-            onChange={(e) => {
-              const fecha = e.currentTarget.value;
-              setMForm((p) => ({ ...p, fecha }));
-            }}
+            onChange={(e) => setCampo('fecha', e.currentTarget.value)}
+            error={mErrores.fecha}
           />
           <TextInput
             label="Categoría"
             required
             placeholder="Alimento, Insumos, Venta de servicios..."
             value={mForm.categoria}
-            onChange={(e) => {
-              const categoria = e.currentTarget.value;
-              setMForm((p) => ({ ...p, categoria }));
-            }}
+            onChange={(e) => setCampo('categoria', e.currentTarget.value)}
+            error={mErrores.categoria}
           />
           <Textarea
             label="Detalle"
@@ -213,10 +218,8 @@ function CajaView({ campoId }: Props) {
             minRows={2}
             autosize
             value={mForm.detalle}
-            onChange={(e) => {
-              const detalle = e.currentTarget.value;
-              setMForm((p) => ({ ...p, detalle }));
-            }}
+            onChange={(e) => setCampo('detalle', e.currentTarget.value)}
+            error={mErrores.detalle}
           />
           <NumberInput
             label="Monto"
@@ -227,7 +230,8 @@ function CajaView({ campoId }: Props) {
             thousandSeparator="."
             decimalSeparator=","
             value={mForm.monto === '' ? '' : Number(mForm.monto)}
-            onChange={(v) => setMForm((p) => ({ ...p, monto: v === '' ? '' : String(v) }))}
+            onChange={(v) => setCampo('monto', v === '' ? '' : String(v))}
+            error={mErrores.monto}
           />
           <Group justify="flex-end" mt="xs">
             <Button variant="default" onClick={closeModal} disabled={mSaving}>Cancelar</Button>

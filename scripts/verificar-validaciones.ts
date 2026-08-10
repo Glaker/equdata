@@ -1,0 +1,264 @@
+// Ejercita los esquemas de src/validaciones.ts sobre datos ficticios.
+// No levanta React ni toca Supabase.
+//
+// Correr:
+//   npx esbuild scripts/verificar-validaciones.ts --bundle --platform=node \
+//     --format=esm --outfile=tmp.mjs && node tmp.mjs
+import {
+  CATEGORIAS_POR_SEXO,
+  erroresDuplicados,
+  erroresGenealogia,
+  esquemaCaballo,
+  esquemaCredenciales,
+  esquemaEstablecimiento,
+  esquemaEvento,
+  esquemaMovimiento,
+  esquemaTarea,
+  validar,
+} from '../src/validaciones';
+
+let fallos = 0;
+function chequear(nombre: string, condicion: boolean, extra: unknown = '') {
+  if (condicion) {
+    console.log(`  ok    ${nombre}`);
+  } else {
+    fallos++;
+    console.log(`  FALLA ${nombre}`, extra);
+  }
+}
+
+const caballoBase = {
+  nombre: '  Trueno  ',
+  sexo: 'MACHO',
+  categoria: 'PADRILLO',
+  tipo_origen: 'NATURAL',
+  fecha_nacimiento: '',
+  pelaje: '',
+  raza: '',
+  generacion: '',
+  microchip: '',
+  notas: '',
+  padre_id: null,
+  madre_id: null,
+  receptora_id: null,
+  dador_id: null,
+  potrero_id: null,
+};
+
+console.log('\nCaballo — camino feliz');
+{
+  const r = validar(esquemaCaballo, caballoBase);
+  chequear('un caballo mínimo válido pasa', r.ok, r.ok ? '' : r.errores);
+  if (r.ok) {
+    chequear('recorta el nombre', r.datos.nombre === 'Trueno', r.datos.nombre);
+    chequear('los opcionales vacíos van como null', r.datos.pelaje === null);
+    chequear('fecha vacía va como null', r.datos.fecha_nacimiento === null);
+  }
+}
+
+console.log('\nCaballo — obligatorios');
+{
+  const r = validar(esquemaCaballo, { ...caballoBase, nombre: '   ', sexo: '', categoria: '' });
+  chequear('falla', !r.ok);
+  if (!r.ok) {
+    chequear('devuelve LOS TRES errores de una', Object.keys(r.errores).length === 3, r.errores);
+    chequear('indexa por nombre de campo', r.errores.sexo === 'El sexo es obligatorio.', r.errores);
+    chequear('distingue "falta" de "inválido"', r.errores.nombre === 'El nombre es obligatorio.');
+  }
+}
+{
+  const r = validar(esquemaCaballo, { ...caballoBase, categoria: 'DRAGON' });
+  chequear('una categoría inexistente se rechaza', !r.ok);
+}
+
+console.log('\nCaballo — microchip');
+{
+  const r = validar(esquemaCaballo, { ...caballoBase, microchip: '12345678901234' });
+  chequear('14 dígitos se rechaza', !r.ok, r.ok ? '' : r.errores);
+}
+{
+  const r = validar(esquemaCaballo, { ...caballoBase, microchip: '123-456.789 012345' });
+  chequear('acepta separadores', r.ok, r.ok ? '' : r.errores);
+  if (r.ok) {
+    chequear('y guarda sólo los dígitos', r.datos.microchip === '123456789012345', r.datos.microchip);
+  }
+}
+{
+  const r = validar(esquemaCaballo, { ...caballoBase, raza: 'Árabe', microchip: '' });
+  chequear('raza de sangre sin microchip se rechaza', !r.ok);
+  if (!r.ok) {
+    chequear('el error se cuelga del campo microchip', 'microchip' in r.errores, r.errores);
+  }
+}
+{
+  const r = validar(esquemaCaballo, { ...caballoBase, raza: 'Criollo', microchip: '' });
+  chequear('Criollo sin microchip pasa', r.ok, r.ok ? '' : r.errores);
+}
+{
+  const r = validar(esquemaCaballo, { ...caballoBase, raza: '  MESTIZO ', microchip: '' });
+  chequear('la excepción ignora mayúsculas y espacios', r.ok, r.ok ? '' : r.errores);
+}
+
+console.log('\nCaballo — categoría según sexo');
+{
+  // Las seis categorías del dominio tienen que estar repartidas entre los dos
+  // sexos, sin faltantes ni superposición.
+  const todas = [...CATEGORIAS_POR_SEXO.MACHO, ...CATEGORIAS_POR_SEXO.HEMBRA];
+  chequear('la tabla cubre las 6 categorías sin repetir',
+    todas.length === 6 && new Set(todas).size === 6, todas);
+
+  for (const cat of CATEGORIAS_POR_SEXO.MACHO) {
+    chequear(`MACHO + ${cat} pasa`,
+      validar(esquemaCaballo, { ...caballoBase, sexo: 'MACHO', categoria: cat }).ok);
+    const r = validar(esquemaCaballo, { ...caballoBase, sexo: 'HEMBRA', categoria: cat });
+    chequear(`HEMBRA + ${cat} se rechaza`, !r.ok);
+    if (!r.ok) chequear(`  y el error va al campo categoria`, 'categoria' in r.errores);
+  }
+  for (const cat of CATEGORIAS_POR_SEXO.HEMBRA) {
+    chequear(`HEMBRA + ${cat} pasa`,
+      validar(esquemaCaballo, { ...caballoBase, sexo: 'HEMBRA', categoria: cat }).ok);
+    chequear(`MACHO + ${cat} se rechaza`,
+      !validar(esquemaCaballo, { ...caballoBase, sexo: 'MACHO', categoria: cat }).ok);
+  }
+}
+
+console.log('\nCaballo — fechas');
+{
+  const anioActual = new Date().getFullYear();
+  const enAnio = (a: number) => `${a}-03-15`;
+
+  chequear('nacimiento del año pasado pasa',
+    validar(esquemaCaballo, { ...caballoBase, fecha_nacimiento: enAnio(anioActual - 1) }).ok);
+  chequear('nacimiento de hace 20 años pasa (borde)',
+    validar(esquemaCaballo, { ...caballoBase, fecha_nacimiento: enAnio(anioActual - 20) }).ok);
+  chequear('nacimiento de hace 21 años se rechaza',
+    !validar(esquemaCaballo, { ...caballoBase, fecha_nacimiento: enAnio(anioActual - 21) }).ok);
+  chequear('nacimiento en el futuro se rechaza',
+    !validar(esquemaCaballo, { ...caballoBase, fecha_nacimiento: enAnio(anioActual + 1) }).ok);
+  chequear('el dedazo del año (3025) se atrapa',
+    !validar(esquemaCaballo, { ...caballoBase, fecha_nacimiento: '3025-03-15' }).ok);
+  chequear('formato no ISO se rechaza',
+    !validar(esquemaCaballo, { ...caballoBase, fecha_nacimiento: '15/03/2020' }).ok);
+}
+
+console.log('\nDuplicados en el mismo campo');
+{
+  const existentes = [
+    { id: 'c1', nombre: 'Relámpago', microchip: '111222333444555', estado: 'ACTIVO' as const },
+    { id: 'c2', nombre: 'Vendido', microchip: '999888777666555', estado: 'VENDIDO' as const },
+    { id: 'c3', nombre: 'Sin chip', microchip: null, estado: 'ACTIVO' as const },
+  ];
+
+  chequear('nombre libre pasa',
+    Object.keys(erroresDuplicados({ nombre: 'Trueno', microchip: null }, existentes)).length === 0);
+  chequear('nombre repetido de un ACTIVO se rechaza',
+    erroresDuplicados({ nombre: 'Relámpago', microchip: null }, existentes).nombre !== undefined);
+  chequear('la comparación ignora tildes y mayúsculas',
+    erroresDuplicados({ nombre: '  RELAMPAGO ', microchip: null }, existentes).nombre !== undefined);
+  chequear('nombre de un animal DADO DE BAJA se puede reusar',
+    erroresDuplicados({ nombre: 'Vendido', microchip: null }, existentes).nombre === undefined);
+  chequear('editando el propio animal no choca consigo mismo',
+    erroresDuplicados({ nombre: 'Relámpago', microchip: null }, existentes, 'c1').nombre === undefined);
+
+  chequear('microchip repetido se rechaza',
+    erroresDuplicados({ nombre: 'X', microchip: '111222333444555' }, existentes).microchip !== undefined);
+  chequear('el microchip SÍ choca contra un animal dado de baja',
+    erroresDuplicados({ nombre: 'X', microchip: '999888777666555' }, existentes).microchip !== undefined);
+  chequear('compara microchips por dígitos, ignorando puntuación',
+    erroresDuplicados({ nombre: 'X', microchip: '111222333444555' },
+      [{ id: 'z', nombre: 'Y', microchip: '111.222.333-444 555', estado: 'ACTIVO' }]).microchip !== undefined);
+  chequear('sin microchip no inventa choque',
+    erroresDuplicados({ nombre: 'X', microchip: null }, existentes).microchip === undefined);
+}
+
+console.log('\nGenealogía (fuera de Zod: necesita la lista de caballos)');
+{
+  const caballos = [
+    { id: 'm1', sexo: 'MACHO' as const },
+    { id: 'h1', sexo: 'HEMBRA' as const },
+  ];
+  chequear('padre macho + madre hembra pasa',
+    Object.keys(erroresGenealogia({ padre_id: 'm1', madre_id: 'h1' }, caballos)).length === 0);
+  chequear('padre hembra se rechaza',
+    erroresGenealogia({ padre_id: 'h1', madre_id: null }, caballos).padre_id !== undefined);
+  chequear('madre macho se rechaza',
+    erroresGenealogia({ padre_id: null, madre_id: 'm1' }, caballos).madre_id !== undefined);
+  chequear('sin genealogía no inventa errores',
+    Object.keys(erroresGenealogia({ padre_id: null, madre_id: null }, caballos)).length === 0);
+}
+
+console.log('\nEvento');
+{
+  const base = {
+    tipo: 'VACUNACION', fecha_evento: '2026-08-10',
+    descripcion: '', resultado: '', costo: '', detalle_baja: '',
+  };
+  const r = validar(esquemaEvento, base);
+  chequear('evento sin costo pasa', r.ok, r.ok ? '' : r.errores);
+  if (r.ok) chequear('costo vacío va como null', r.datos.costo === null);
+
+  const cero = validar(esquemaEvento, { ...base, costo: '0' });
+  chequear('costo 0 va como null (no dispara caja por $0)',
+    cero.ok && cero.datos.costo === null);
+
+  const neg = validar(esquemaEvento, { ...base, costo: '-5' });
+  chequear('costo negativo se rechaza', !neg.ok);
+
+  const conCosto = validar(esquemaEvento, { ...base, costo: '1500' });
+  chequear('costo válido queda como número', conCosto.ok && conCosto.datos.costo === 1500);
+
+  chequear('tipo vacío se rechaza', !validar(esquemaEvento, { ...base, tipo: '' }).ok);
+}
+
+console.log('\nTarea de agenda');
+{
+  const base = {
+    titulo: 'Vacunar', fecha_programada: '2026-09-01', tipo: '',
+    descripcion: '', caballo_id: null, dias_anticipacion: '3',
+  };
+  chequear('tarea válida pasa', validar(esquemaTarea, base).ok);
+  chequear('título vacío se rechaza', !validar(esquemaTarea, { ...base, titulo: '' }).ok);
+  chequear('anticipación negativa se rechaza',
+    !validar(esquemaTarea, { ...base, dias_anticipacion: '-1' }).ok);
+  chequear('anticipación decimal se rechaza',
+    !validar(esquemaTarea, { ...base, dias_anticipacion: '2.5' }).ok);
+  const ok = validar(esquemaTarea, { ...base, dias_anticipacion: '7' });
+  chequear('anticipación llega como número', ok.ok && ok.datos.dias_anticipacion === 7);
+}
+
+console.log('\nMovimiento de caja');
+{
+  const base = { tipo: 'INGRESO', fecha: '2026-08-10', categoria: 'Venta', detalle: '', monto: '5000' };
+  chequear('movimiento válido pasa', validar(esquemaMovimiento, base).ok);
+  chequear('monto 0 se rechaza', !validar(esquemaMovimiento, { ...base, monto: '0' }).ok);
+  chequear('monto negativo se rechaza', !validar(esquemaMovimiento, { ...base, monto: '-3' }).ok);
+  chequear('monto vacío se rechaza', !validar(esquemaMovimiento, { ...base, monto: '' }).ok);
+  chequear('categoría vacía se rechaza', !validar(esquemaMovimiento, { ...base, categoria: '  ' }).ok);
+  chequear('tipo inventado se rechaza', !validar(esquemaMovimiento, { ...base, tipo: 'REGALO' }).ok);
+}
+
+console.log('\nEstablecimiento');
+{
+  chequear('nombre obligatorio', !validar(esquemaEstablecimiento, { nombre: '', renspa: '' }).ok);
+  const r = validar(esquemaEstablecimiento, { nombre: 'Haras El Ombú', renspa: '' });
+  chequear('RENSPA vacío pasa y va como null', r.ok && r.datos.renspa === null);
+  chequear('RENSPA con cualquier formato pasa (decisión pendiente)',
+    validar(esquemaEstablecimiento, { nombre: 'X', renspa: '11.222.3.33333/44' }).ok);
+}
+
+console.log('\nCredenciales');
+{
+  chequear('email válido pasa',
+    validar(esquemaCredenciales, { email: 'a@b.com', password: '123456' }).ok);
+  chequear('email sin arroba se rechaza',
+    !validar(esquemaCredenciales, { email: 'ab.com', password: '123456' }).ok);
+  chequear('email vacío da "obligatorio", no "inválido"', (() => {
+    const r = validar(esquemaCredenciales, { email: '', password: '123456' });
+    return !r.ok && r.errores.email === 'El email es obligatorio.';
+  })());
+  chequear('contraseña de 5 se rechaza (mínimo de Supabase)',
+    !validar(esquemaCredenciales, { email: 'a@b.com', password: '12345' }).ok);
+}
+
+console.log(fallos === 0 ? '\nTodo OK\n' : `\n${fallos} fallas\n`);
+process.exit(fallos === 0 ? 0 : 1);

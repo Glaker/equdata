@@ -13,6 +13,8 @@ import {
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { IconHorse } from '@tabler/icons-react';
+import { esquemaCredenciales, sinError, validar } from '../validaciones';
+import type { ErroresCampo } from '../validaciones';
 
 interface Props {
   signIn: (email: string, password: string) => Promise<{ error: Error | null }>;
@@ -24,10 +26,17 @@ function LoginView({ signIn, signUp }: Props) {
   const [password, setPassword] = useState('');
   const [modo, setModo] = useState<'login' | 'registro'>('login');
   const [loading, setLoading] = useState(false);
+  const [errores, setErrores] = useState<ErroresCampo>({});
 
   const handleSubmit = async () => {
-    if (!email || !password) return;
+    // Antes con el campo vacío el botón no hacía nada y no explicaba por qué.
+    const resultado = validar(esquemaCredenciales, { email, password });
+    if (!resultado.ok) {
+      setErrores(resultado.errores);
+      return;
+    }
 
+    setErrores({});
     setLoading(true);
     const { error } = modo === 'login'
       ? await signIn(email, password)
@@ -74,15 +83,23 @@ function LoginView({ signIn, signUp }: Props) {
             label="Email"
             placeholder="nombre@ejemplo.com"
             value={email}
-            onChange={(e) => setEmail(e.currentTarget.value)}
+            onChange={(e) => {
+              setEmail(e.currentTarget.value);
+              setErrores((prev) => sinError(prev, 'email'));
+            }}
+            error={errores.email}
           />
 
           <PasswordInput
             label="Contraseña"
             placeholder="••••••••"
             value={password}
-            onChange={(e) => setPassword(e.currentTarget.value)}
+            onChange={(e) => {
+              setPassword(e.currentTarget.value);
+              setErrores((prev) => sinError(prev, 'password'));
+            }}
             onKeyDown={(e) => { if (e.key === 'Enter') handleSubmit(); }}
+            error={errores.password}
           />
 
           <Button fullWidth mt="xs" loading={loading} onClick={handleSubmit}>

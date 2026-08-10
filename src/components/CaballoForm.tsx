@@ -17,6 +17,15 @@ import { IconArrowLeft } from '@tabler/icons-react';
 import { useCaballos } from '../hooks/useCaballos';
 import { usePotreros } from '../hooks/usePotreros';
 import { esCaballoActivo } from '../types';
+import {
+  erroresDuplicados,
+  erroresGenealogia,
+  esquemaCaballo,
+  microchipObligatorioPorRaza,
+  sinError,
+  validar,
+} from '../validaciones';
+import type { ErroresCampo } from '../validaciones';
 import type {
   Caballo,
   CaballoPayload,
@@ -39,19 +48,6 @@ interface Props {
    */
   onGuardar: (payload: CaballoPayload) => Promise<boolean>;
 }
-
-// Regla del CLAUDE.md: Criollo y Mestizo son las únicas razas que no
-// obligan a cargar microchip. Comparación insensible a mayúsculas/tilde.
-const RAZAS_SIN_MICROCHIP_OBLIGATORIO = ['criollo', 'mestizo'];
-
-const microchipObligatorioPorRaza = (raza: string): boolean => {
-  const razaNormalizada = raza
-    .trim()
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '');
-  return razaNormalizada !== '' && !RAZAS_SIN_MICROCHIP_OBLIGATORIO.includes(razaNormalizada);
-};
 
 const CATEGORIAS: { value: CategoriaCaballo; label: string }[] = [
   { value: 'PADRILLO', label: 'Padrillo' },
@@ -102,9 +98,14 @@ function CaballoForm({ campoId, caballo, titulo, textoBoton, onVolver, onGuardar
     potrero_id: caballo?.potrero_id ?? null,
   }));
   const [submitting, setSubmitting] = useState(false);
+  const [errores, setErrores] = useState<ErroresCampo>({});
 
-  const set = <K extends keyof typeof form>(key: K) => (val: (typeof form)[K]) =>
+  // Editar un campo borra su error: dejar el rojo puesto mientras el usuario
+  // ya lo está corrigiendo hace pensar que no se arregla con nada.
+  const set = <K extends keyof typeof form>(key: K) => (val: (typeof form)[K]) => {
     setForm((prev) => ({ ...prev, [key]: val }));
+    setErrores((prev) => sinError(prev, key as string));
+  };
 
   /**
    * Opciones de genealogía para un sexo dado. Excluye al propio caballo que se
@@ -140,54 +141,36 @@ function CaballoForm({ campoId, caballo, titulo, textoBoton, onVolver, onGuardar
           },
     );
 
-  const validar = (): boolean => {
-    if (form.nombre.trim() === '') {
-      notifications.show({ message: 'El nombre es obligatorio.', color: 'red' });
-      return false;
-    }
-    if (form.sexo === '') {
-      notifications.show({ message: 'El sexo es obligatorio.', color: 'red' });
-      return false;
-    }
-    if (form.categoria === '') {
-      notifications.show({ message: 'La categoría es obligatoria.', color: 'red' });
-      return false;
-    }
-    if (form.microchip.trim() !== '' && form.microchip.replace(/\D/g, '').length !== 15) {
-      notifications.show({ message: 'El microchip debe tener 15 dígitos.', color: 'red' });
-      return false;
-    }
-    if (microchipObligatorioPorRaza(form.raza) && form.microchip.trim() === '') {
-      notifications.show({
-        message: 'El microchip es obligatorio para esta raza (solo Criollo y Mestizo quedan exceptuados).',
-        color: 'red',
-      });
-      return false;
-    }
-    return true;
-  };
-
   const handleGuardar = async () => {
-    if (!validar()) return;
+    const resultado = validar(esquemaCaballo, form);
 
+    // Genealogía y duplicados se validan aparte porque necesitan la lista de
+    // caballos del campo, que el esquema no tiene ni debería tener. Los tres
+    // mapas de error se muestran juntos: el usuario ve TODO lo que tiene que
+    // corregir de una sola pasada.
+    const deGenealogia = erroresGenealogia(form, caballos);
+    // Los duplicados se chequean contra el microchip YA normalizado a dígitos,
+    // no contra lo que quedó tipeado: "123.456" y "123456" son el mismo chip.
+    const deDuplicados = erroresDuplicados(
+      { nombre: form.nombre, microchip: resultado.ok ? resultado.datos.microchip : null },
+      caballos,
+      caballo?.id,
+    );
+
+    const extra = { ...deGenealogia, ...deDuplicados };
+    if (!resultado.ok || Object.keys(extra).length > 0) {
+      setErrores({ ...(resultado.ok ? {} : resultado.errores), ...extra });
+      // El campo ya queda marcado en rojo; el aviso es para el que no llegó a
+      // ver el rojo porque el campo con problema quedó fuera de pantalla.
+      notifications.show({ message: 'Revisá los campos marcados.', color: 'red' });
+      return;
+    }
+
+    setErrores({});
     setSubmitting(true);
-    await onGuardar({
-      nombre: form.nombre.trim(),
-      sexo: form.sexo as SexoCaballo,
-      categoria: form.categoria as CategoriaCaballo,
-      tipo_origen: form.tipo_origen,
-      fecha_nacimiento: form.fecha_nacimiento || null,
-      pelaje: form.pelaje.trim() || null,
-      raza: form.raza.trim() || null,
-      generacion: form.generacion.trim() || null,
-      microchip: form.microchip.trim() || null,
-      notas: form.notas.trim() || null,
-      padre_id: form.padre_id,
-      madre_id: form.madre_id,
-      receptora_id: form.receptora_id,
-      dador_id: form.dador_id,
-      potrero_id: form.potrero_id,
-    });
+    // resultado.datos ya viene recortado, con los vacíos en null y el
+    // microchip normalizado a dígitos: no hace falta rearmar el payload.
+    await onGuardar(resultado.datos);
     setSubmitting(false);
   };
 
@@ -209,6 +192,7 @@ function CaballoForm({ campoId, caballo, titulo, textoBoton, onVolver, onGuardar
             placeholder="Trueno"
             value={form.nombre}
             onChange={(e) => set('nombre')(e.currentTarget.value)}
+            error={errores.nombre}
           />
           <Select
             label="Sexo"
@@ -220,6 +204,7 @@ function CaballoForm({ campoId, caballo, titulo, textoBoton, onVolver, onGuardar
             ]}
             value={form.sexo || null}
             onChange={(v) => set('sexo')((v ?? '') as SexoCaballo | '')}
+            error={errores.sexo}
           />
           <Select
             label="Categoría"
@@ -228,12 +213,14 @@ function CaballoForm({ campoId, caballo, titulo, textoBoton, onVolver, onGuardar
             data={CATEGORIAS}
             value={form.categoria || null}
             onChange={(v) => set('categoria')((v ?? '') as CategoriaCaballo | '')}
+            error={errores.categoria}
           />
           <TextInput
             label="Fecha de nacimiento"
             type="date"
             value={form.fecha_nacimiento}
             onChange={(e) => set('fecha_nacimiento')(e.currentTarget.value)}
+            error={errores.fecha_nacimiento}
           />
           <TextInput
             label="Generación"
@@ -241,12 +228,14 @@ function CaballoForm({ campoId, caballo, titulo, textoBoton, onVolver, onGuardar
             description="Texto libre — no se calcula automáticamente."
             value={form.generacion}
             onChange={(e) => set('generacion')(e.currentTarget.value)}
+            error={errores.generacion}
           />
           <TextInput
             label="Pelaje"
             placeholder="Alazán"
             value={form.pelaje}
             onChange={(e) => set('pelaje')(e.currentTarget.value)}
+            error={errores.pelaje}
           />
           <TextInput
             label="Raza"
@@ -258,6 +247,7 @@ function CaballoForm({ campoId, caballo, titulo, textoBoton, onVolver, onGuardar
             }
             value={form.raza}
             onChange={(e) => set('raza')(e.currentTarget.value)}
+            error={errores.raza}
           />
           <TextInput
             label="Microchip"
@@ -265,6 +255,7 @@ function CaballoForm({ campoId, caballo, titulo, textoBoton, onVolver, onGuardar
             description="15 dígitos."
             value={form.microchip}
             onChange={(e) => set('microchip')(e.currentTarget.value)}
+            error={errores.microchip}
           />
           <Select
             label="Potrero"
@@ -273,6 +264,7 @@ function CaballoForm({ campoId, caballo, titulo, textoBoton, onVolver, onGuardar
             data={potreros.map((p) => ({ value: p.id, label: p.nombre }))}
             value={form.potrero_id}
             onChange={set('potrero_id')}
+            error={errores.potrero_id}
           />
         </SimpleGrid>
       </Paper>
@@ -302,6 +294,7 @@ function CaballoForm({ campoId, caballo, titulo, textoBoton, onVolver, onGuardar
                 data={opciones('MACHO', form.padre_id)}
                 value={form.padre_id}
                 onChange={set('padre_id')}
+            error={errores.padre_id}
               />
               <Select
                 label="Madre"
@@ -310,6 +303,7 @@ function CaballoForm({ campoId, caballo, titulo, textoBoton, onVolver, onGuardar
                 data={opciones('HEMBRA', form.madre_id)}
                 value={form.madre_id}
                 onChange={set('madre_id')}
+            error={errores.madre_id}
               />
             </>
           )}
@@ -323,6 +317,7 @@ function CaballoForm({ campoId, caballo, titulo, textoBoton, onVolver, onGuardar
                 data={opciones('HEMBRA', form.receptora_id)}
                 value={form.receptora_id}
                 onChange={set('receptora_id')}
+            error={errores.receptora_id}
               />
               <Select
                 label="Dador"
@@ -331,6 +326,7 @@ function CaballoForm({ campoId, caballo, titulo, textoBoton, onVolver, onGuardar
                 data={opciones('MACHO', form.dador_id)}
                 value={form.dador_id}
                 onChange={set('dador_id')}
+            error={errores.dador_id}
               />
             </>
           )}
@@ -343,6 +339,7 @@ function CaballoForm({ campoId, caballo, titulo, textoBoton, onVolver, onGuardar
               data={opciones('MACHO', form.dador_id)}
               value={form.dador_id}
               onChange={set('dador_id')}
+            error={errores.dador_id}
             />
           )}
         </SimpleGrid>
@@ -356,6 +353,7 @@ function CaballoForm({ campoId, caballo, titulo, textoBoton, onVolver, onGuardar
           autosize
           value={form.notas}
           onChange={(e) => set('notas')(e.currentTarget.value)}
+            error={errores.notas}
         />
       </Paper>
 

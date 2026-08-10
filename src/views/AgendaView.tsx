@@ -23,6 +23,8 @@ import { IconPlus, IconTrash } from '@tabler/icons-react';
 import { useAgenda } from '../hooks/useAgenda';
 import { useCaballos } from '../hooks/useCaballos';
 import ItemLista, { Lista } from '../components/ItemLista';
+import { esquemaTarea, sinError, validar } from '../validaciones';
+import type { ErroresCampo } from '../validaciones';
 import {
   colorUrgencia,
   esCaballoActivo,
@@ -76,26 +78,34 @@ function AgendaView({ campoId, abrirNuevaTarea }: Props) {
     dias_anticipacion: '3' as string,
   });
   const [tSaving, setTSaving] = useState(false);
+  const [tErrores, setTErrores] = useState<ErroresCampo>({});
+
+  // Editar un campo borra su error: dejarlo en rojo mientras el usuario lo
+  // corrige hace pensar que no se arregla con nada.
+  const setCampo = <K extends keyof typeof tForm>(key: K, val: (typeof tForm)[K]) => {
+    setTForm((p) => ({ ...p, [key]: val }));
+    setTErrores((prev) => sinError(prev, key as string));
+  };
 
   const handleGuardarTarea = async () => {
-    if (tForm.titulo.trim() === '') {
-      notifications.show({ message: 'El título es obligatorio.', color: 'red' });
-      return;
-    }
-    if (tForm.fecha_programada === '') {
-      notifications.show({ message: 'La fecha es obligatoria.', color: 'red' });
+    const resultado = validar(esquemaTarea, tForm);
+    if (!resultado.ok) {
+      setTErrores(resultado.errores);
+      notifications.show({ message: 'Revisá los campos marcados.', color: 'red' });
       return;
     }
 
+    setTErrores({});
     setTSaving(true);
+    // Los datos ya vienen recortados y con los vacíos en null.
     const ok = await addTarea({
       establecimiento_id: campoId,
-      titulo: tForm.titulo.trim(),
-      descripcion: tForm.descripcion.trim() || undefined,
-      fecha_programada: tForm.fecha_programada,
-      tipo: tForm.tipo.trim() || undefined,
-      caballo_id: tForm.caballo_id,
-      dias_anticipacion: Number(tForm.dias_anticipacion) || 3,
+      titulo: resultado.datos.titulo,
+      descripcion: resultado.datos.descripcion ?? undefined,
+      fecha_programada: resultado.datos.fecha_programada,
+      tipo: resultado.datos.tipo ?? undefined,
+      caballo_id: resultado.datos.caballo_id,
+      dias_anticipacion: resultado.datos.dias_anticipacion,
     });
     setTSaving(false);
 
@@ -208,27 +218,21 @@ function AgendaView({ campoId, abrirNuevaTarea }: Props) {
           <TextInput
             label="Título" required placeholder="Control veterinario"
             value={tForm.titulo}
-            onChange={(e) => {
-              const titulo = e.currentTarget.value;
-              setTForm((p) => ({ ...p, titulo }));
-            }}
+            onChange={(e) => setCampo('titulo', e.currentTarget.value)}
+            error={tErrores.titulo}
           />
           <TextInput
             label="Fecha programada" required type="date"
             value={tForm.fecha_programada}
-            onChange={(e) => {
-              const fecha_programada = e.currentTarget.value;
-              setTForm((p) => ({ ...p, fecha_programada }));
-            }}
+            onChange={(e) => setCampo('fecha_programada', e.currentTarget.value)}
+            error={tErrores.fecha_programada}
           />
           <TextInput
             label="Tipo"
             placeholder="Vacunación, Herrado, Control..."
             value={tForm.tipo}
-            onChange={(e) => {
-              const tipo = e.currentTarget.value;
-              setTForm((p) => ({ ...p, tipo }));
-            }}
+            onChange={(e) => setCampo('tipo', e.currentTarget.value)}
+            error={tErrores.tipo}
           />
           <Select
             label="Animal (opcional)"
@@ -236,24 +240,24 @@ function AgendaView({ campoId, abrirNuevaTarea }: Props) {
             clearable
             data={caballos.filter(esCaballoActivo).map((c) => ({ value: c.id, label: c.nombre }))}
             value={tForm.caballo_id}
-            onChange={(v) => setTForm((p) => ({ ...p, caballo_id: v }))}
+            onChange={(v) => setCampo('caballo_id', v)}
+            error={tErrores.caballo_id}
           />
           <NumberInput
             label="Aviso previo (días)"
             description="Cuántos días antes de la fecha programada la tarea se resalta en naranja para avisarte con anticipación."
             min={0}
             value={Number(tForm.dias_anticipacion)}
-            onChange={(v) => setTForm((p) => ({ ...p, dias_anticipacion: String(v ?? 3) }))}
+            onChange={(v) => setCampo('dias_anticipacion', String(v ?? 3))}
+            error={tErrores.dias_anticipacion}
           />
           <Textarea
             label="Descripción"
             placeholder="Notas adicionales..."
             minRows={2} autosize
             value={tForm.descripcion}
-            onChange={(e) => {
-              const descripcion = e.currentTarget.value;
-              setTForm((p) => ({ ...p, descripcion }));
-            }}
+            onChange={(e) => setCampo('descripcion', e.currentTarget.value)}
+            error={tErrores.descripcion}
           />
           <Group justify="flex-end" mt="xs">
             <Button variant="default" onClick={closeModal} disabled={tSaving}>Cancelar</Button>

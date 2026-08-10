@@ -8,6 +8,7 @@ SaaS de gestión veterinaria para establecimientos equinos (haras, cabañas, cam
 - Mantine UI v7 (`@mantine/core`, `hooks`, `notifications`, `dates`, `charts`)
 - Supabase (auth, Postgres con RLS, storage) — Project ID: `badjjdcftdfjzigwnblg`, región `sa-east-1`
 - `@tabler/icons-react`, `recharts`, `dayjs`
+- `zod` v4 — validación de formularios (ver `src/validaciones.ts`)
 
 ## Arquitectura (no negociable)
 
@@ -22,7 +23,8 @@ SaaS de gestión veterinaria para establecimientos equinos (haras, cabañas, cam
 supabase/
   migrations/        # SQL versionado: 001 schema, 002 RLS, 003 RPCs
 scripts/
-  verificar-sanidad.ts   # ejercita la lógica pura de src/sanidad.ts (ver Comandos)
+  verificar-sanidad.ts       # ejercita la lógica pura de src/sanidad.ts (ver Comandos)
+  verificar-validaciones.ts  # ejercita src/validaciones.ts (ver Comandos)
 src/
   hooks/
     useAuth.ts             # session, user, loading, signIn/signOut/signUp
@@ -42,6 +44,7 @@ src/
   types.ts           # TODOS los tipos del dominio + esCaballoActivo()
   formato.ts         # formateo de presentación (formatoARS)
   sanidad.ts         # lógica pura de sanidad vencida + PLAZOS_SANIDAD
+  validaciones.ts    # esquemas Zod de TODOS los formularios + validar()
   supabase.ts        # cliente único de Supabase — NO TOCAR
   App.tsx            # coordinador liviano
   main.tsx           # MantineProvider + Notifications + estilos
@@ -79,7 +82,10 @@ RPCs (SECURITY DEFINER): `aceptar_invitacion(p_token)` y `obtener_miembros_campo
 - **Cascada de baja:** `updateEstadoCaballo` (en `useEventos.ts`) borra las tareas pendientes (`completado = false`) del caballo en `agenda` al cambiar su estado. Es best-effort (no bloquea si falla). Cualquier flujo nuevo que cambie el estado de un caballo debe reusar esta función, no reimplementar la cascada.
 - **Generación equina:** texto manual ingresado por el usuario (ej: `P-24`, `P-25`). NO calcularla desde la fecha de nacimiento.
 - **Genealogía self-referencing:** `padre_id` solo puede apuntar a un MACHO, `madre_id` solo a una HEMBRA. Al armar selects de padre/madre en formularios, filtrar las opciones por sexo.
-- **Microchip:** 15 dígitos. Obligatorio en caballos de raza, opcional en criollos.
+- **Microchip:** 15 dígitos. Obligatorio en caballos de raza, opcional en Criollo y Mestizo (comparación sin tildes ni mayúsculas). **Se guarda normalizado a dígitos**: el usuario puede tipearlo con puntos o guiones, pero a la base va sólo el número — si no, el mismo chip cargado con distinta puntuación queda como dos chips distintos y el control de duplicados no sirve.
+- **Categoría según sexo:** `CATEGORIAS_POR_SEXO` en `validaciones.ts`. MACHO → PADRILLO / CAPADO / POTRILLO; HEMBRA → YEGUA / POTRILLA / YEGUA_RECEPTORA. Las seis categorías están repartidas sin superposición: si alguna vez se agrega una neutra, esa tabla es lo primero a revisar.
+- **Fecha de nacimiento:** ventana de los últimos 20 años (`ANIOS_HACIA_ATRAS` en `validaciones.ts`), sin fechas futuras. **Riesgo conocido:** una yegua madre de 22 años no va a poder cargar su fecha real; si aparece el caso, subir esa constante. El resto de las fechas (evento, agenda, caja) usa un rango ancho 1900-2100 que sólo atrapa dedazos de año — la agenda NO puede llevar la ventana de nacimiento porque programar a futuro es justamente para lo que sirve.
+- **Duplicados dentro del campo:** el **microchip** se compara contra TODOS los animales, incluidos los dados de baja (es un identificador físico único: repetido significa que un registro está mal). El **nombre**, sólo contra la hacienda activa (reusar el nombre de un animal vendido diez años después es normal).
 - **Caja automática:** si un evento se registra con `costo > 0`, insertar automáticamente un movimiento EGRESO en `caja` (con `caballo_nombre_en_momento` copiado).
 - **Imágenes:** siempre a Supabase Storage; guardar la URL en `imagenes.url`. NUNCA Base64 en la DB.
 - **Suscripción:** el DUEÑO del establecimiento paga; veterinarios y cuidadores acceden por invitación bajo la suscripción del dueño. `useSuscripcion().verificarLimite(establecimientoId)` consulta contra el `user_id` del dueño del campo, no del usuario logueado, y devuelve `{ permitido, limite, actual }`.
@@ -99,11 +105,17 @@ RPCs (SECURITY DEFINER): `aceptar_invitacion(p_token)` y `obtener_miembros_campo
 - **Lienzo gris, tarjetas blancas.** `AppShell.Main` va en `gray.0`. Sin eso las tarjetas blancas no tienen contra qué recortarse y todo se lee como una sola hoja. Vale para TODAS las vistas — el contraste tarjeta/fondo tiene que ser el mismo en toda la app.
 - **`c="dimmed"` sólo sobre blanco.** Gris 6 sobre un fondo teñido (`*-0`) queda por debajo del piso de 4.5:1. Sobre tinte usar `gray.7`; sobre marino, `rgba(255,255,255,0.82)` (nunca `dimmed`, nunca opacidad).
 - **Fondo teñido = significado, no decoración.** Un bloque con fondo `{color}-0` + borde izquierdo `{color}-6` toma el color del estado semántico (rojo/naranja = requiere acción, verde = al día, marino = no sabemos), igual que `colorEstado()` o `colorUrgencia()`. No teñir "porque queda lindo".
-- Header de desktop: `EquData` + barra separadora dorada + nombre del campo en negrita al 82% de blanco (o el selector si hay más de uno). El dorado se usa como filo o separador, nunca como fondo de botón. La separadora se alinea con el borde derecho del sidebar usando `ANCHO_NAVBAR` de `navegacion.ts` — ese número no se escribe suelto en ningún lado.
+- **La marca vive en `components/LogoEquData.tsx`**, hoy un `IconHorse` de tabler en dorado como PLACEHOLDER. Para poner el logo real se cambia SOLO ese archivo — ningún otro importa el ícono de marca. Que el caballo se repita con el destino "Hacienda Activa" del nav es decisión tomada, no un descuido.
+- Header de desktop: logo + `EquData` + barra separadora dorada + nombre del campo en negrita al 82% de blanco (o el selector si hay más de uno). El dorado se usa como filo o separador, nunca como fondo de botón. La separadora se alinea con el borde derecho del sidebar usando `ANCHO_NAVBAR` de `navegacion.ts` — ese número no se escribe suelto en ningún lado.
 - Modales con `useDisclosure()` de `@mantine/hooks`.
 - Feedback con `notifications` de `@mantine/notifications`, nunca `alert()`.
 - Fechas locales: NUNCA `new Date().toISOString()` para inputs de fecha (corre el día por timezone). Usar `dayjs().format('YYYY-MM-DD')`.
 - Tipos del dominio (los que representan algo que vive en la base) siempre en `src/types.ts`. Los tipos **derivados** —resultados calculados, no persistidos— viven en el módulo que los produce: `ActividadItem` en `useActividad.ts`, `EstadoSanidad` en `sanidad.ts`. `Notificacion` está en `types.ts` aunque hoy sea derivado, porque el día que exista la tabla va a ser una entidad real.
+- **Validación de formularios: SIEMPRE con un esquema de `src/validaciones.ts`.** Nada de `if` sueltos dentro de un componente. El patrón es `const r = validar(esquema, form)`; si `!r.ok`, `setErrores(r.errores)` y colgar cada mensaje del prop `error` del input correspondiente. `r.datos` ya viene recortado, con los vacíos en `null` y los números convertidos: **no rearmar el payload a mano**.
+- **Los errores se muestran EN el campo, no en un toast.** El toast queda sólo como resumen ("Revisá los campos marcados") para el caso de que el campo con problema haya quedado fuera de pantalla. El motivo: antes se cortaba en el primer error y el usuario tenía que mandar-leer-corregir-mandar por cada campo.
+- **Editar un campo borra su error** (`sinError()`): dejar el rojo puesto mientras el usuario ya lo está corrigiendo hace pensar que no se arregla con nada.
+- **Reglas que necesitan datos externos no van en el esquema.** Genealogía (`erroresGenealogia`) y duplicados (`erroresDuplicados`) necesitan la lista de caballos del campo: van como funciones puras aparte y su mapa de errores se fusiona con el de Zod antes de mostrarlo.
+- **`superRefine` corre aunque los campos de adentro hayan fallado.** Cualquier validación cruzada tiene que asumir que los valores pueden llegar vacíos o inválidos y protegerse (ver el guard de `CATEGORIAS_POR_SEXO`).
 
 ## NO tocar
 
@@ -116,8 +128,9 @@ RPCs (SECURITY DEFINER): `aceptar_invitacion(p_token)` y `obtener_miembros_campo
 - `npm run dev` — servidor local
 - `npx tsc -p tsconfig.app.json --noEmit` — chequeo de tipos rápido. **No usar `npx tsc --noEmit` a secas**: el `tsconfig.json` raíz es solo un archivo de `references` con `"files": []`, compila cero archivos y sale con código 0 sin chequear nada.
 - `npm run build` — build de producción (usa `tsc -b`, que sí sigue las `references` correctamente — este comando no tiene el problema de arriba)
-- `npm run lint` — ESLint. **Ojo:** hoy falla con 2 errores preexistentes de `no-explicit-any` (`types.ts` en `datos_extra` y `useActividad.ts`). Si agregás algo, mirá que no sumen errores nuevos; los `exhaustive-deps` son warnings y están en todo el repo.
-- Verificar la lógica pura de sanidad (sin levantar la UI ni tocar Supabase):
+- `npm run lint` — ESLint. **Ojo:** hoy falla con 2 errores preexistentes de `no-explicit-any` (`types.ts` en `datos_extra` y `useActividad.ts`). Al agregar código, chequear que no sumen errores nuevos; los `exhaustive-deps` son warnings y están en todo el repo.
+- Verificar la lógica pura, sin levantar la UI ni tocar Supabase. Toda regla nueva se agrega al script que corresponda, con su caso borde:
   ```
-  npx esbuild scripts/verificar-sanidad.ts --bundle --platform=node --format=esm --outfile=tmp.mjs && node tmp.mjs
+  npx esbuild scripts/verificar-sanidad.ts      --bundle --platform=node --format=esm --outfile=tmp.mjs && node tmp.mjs
+  npx esbuild scripts/verificar-validaciones.ts --bundle --platform=node --format=esm --outfile=tmp.mjs && node tmp.mjs
   ```
