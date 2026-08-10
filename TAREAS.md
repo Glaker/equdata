@@ -35,6 +35,9 @@
 - La campana va sin texto al lado, siguiendo el precedente del ícono de cuenta.
   La skill de diseño (regla 1.1) pide ícono + label: revisar si se respeta.
 - `scripts/` es carpeta nueva. Ya quedó documentada en CLAUDE.md.
+- **Logo real de EquData**: hoy `components/LogoEquData.tsx` es un placeholder
+  (`IconHorseshoe` de tabler, en dorado). Cuando esté el logo de verdad se
+  reemplaza ese archivo y listo — nadie más importa el ícono de marca.
 
 ## Tareas listas para arrancar
 
