@@ -15,6 +15,7 @@ import { useAuth } from './hooks/useAuth';
 import { useEstablecimientos } from './hooks/useEstablecimientos';
 import LoginView from './views/LoginView';
 import CrearEstablecimientoView from './views/CrearEstablecimientoView';
+import InicioView from './views/InicioView';
 import HaciendaView from './views/HaciendaView';
 import AltaCaballoView from './views/AltaCaballoView';
 import FichaCaballoView from './views/FichaCaballoView';
@@ -24,11 +25,24 @@ import AgendaView from './views/AgendaView';
 import ActividadView from './views/ActividadView';
 import SidebarNav from './components/SidebarNav';
 import BottomNav from './components/BottomNav';
+import CampanaNotificaciones from './components/CampanaNotificaciones';
 // Estado de UI puro: qué vista está activa. Los datos viven en hooks.
 // El catálogo de destinos vive en ./navegacion (fuente única para sidebar
 // de desktop y bottom nav de mobile).
-import { VISTAS } from './navegacion';
-import type { VistaKey } from './navegacion';
+import {
+  ANCHO_NAVBAR,
+  NAV_ACENTO,
+  NAV_COLOR_INACTIVO,
+  VISTAS,
+} from './navegacion';
+import type { Vista, VistaKey } from './navegacion';
+
+/**
+ * El `px="md"` del header, en píxeles (Mantine: md = 1rem = 16px).
+ * Hace falta como número para alinear la barra separadora con el borde del
+ * navbar: si cambia el padding del header, cambia acá también.
+ */
+const PADDING_HEADER = 16;
 
 function App() {
   const { session, user, loading: authLoading, signIn, signUp, signOut } = useAuth();
@@ -36,9 +50,17 @@ function App() {
     establecimientos, campoId, setCampoId,
     loadEstablecimientos, loading: estLoading,
   } = useEstablecimientos();
-  const [vista, setVista] = useState<VistaKey>('hacienda');
+  const [vista, setVista] = useState<VistaKey>('inicio');
   const [refreshKey, setRefreshKey] = useState(0);
   const [caballoId, setCaballoId] = useState<string | null>(null);
+  // Atajo "Nueva tarea" de Inicio: la agenda se monta con el modal abierto.
+  // Se limpia al navegar por la barra para que no reaparezca solo.
+  const [agendaConModal, setAgendaConModal] = useState(false);
+
+  const navegar = (v: Vista) => {
+    setAgendaConModal(false);
+    setVista(v);
+  };
 
   useEffect(() => {
     if (user?.id) void loadEstablecimientos(user.id);
@@ -91,7 +113,7 @@ function App() {
     <AppShell
       header={{ height: 64 }}
       navbar={{
-        width: 300,
+        width: ANCHO_NAVBAR,
         breakpoint: 'sm',
         // Nunca colapsable: en desktop siempre visible, en mobile la
         // navegación vive en el bottom nav.
@@ -102,14 +124,53 @@ function App() {
     >
       <AppShell.Header bg="marino.6">
         <Group h="100%" px="md" justify="space-between" wrap="nowrap" gap="sm">
-          {/* Desktop: marca + campo actual */}
-          <Group wrap="nowrap" visibleFrom="sm" gap="md" style={{ minWidth: 0 }}>
-            <Title order={4} c="white">EquData</Title>
+          {/* Desktop: marca | campo actual.
+              La marca ocupa exactamente el ancho del sidebar menos el padding
+              del header, así la barra separadora cae justo sobre el borde
+              derecho del navbar y las dos columnas se leen alineadas.
+              Va dibujada como elemento y no como el carácter "|": la posición
+              de un glifo dentro de su caja depende de la fuente y no se puede
+              clavar al pixel. */}
+          <Group wrap="nowrap" visibleFrom="sm" gap={0} style={{ minWidth: 0 }}>
+            <div style={{ width: ANCHO_NAVBAR - PADDING_HEADER, flexShrink: 0 }}>
+              <Title order={4} c="white">EquData</Title>
+            </div>
+
+            <div
+              aria-hidden
+              style={{
+                width: 2,
+                height: 32,
+                flexShrink: 0,
+                backgroundColor: NAV_ACENTO,
+                borderRadius: 1,
+              }}
+            />
+
             {variosCampos ? (
-              <div style={{ minWidth: 220 }}>{selectorCampo}</div>
+              <div style={{ minWidth: 220, marginLeft: PADDING_HEADER }}>
+                {selectorCampo}
+              </div>
             ) : (
-              <Text c="white" size="md" fw={500}>
-                {establecimientos[0]?.nombre}
+              // Blanco al 82%: se lee un escalón por debajo de la marca sin
+              // bajar del piso de contraste que fija la skill. No usar un
+              // valor menor.
+              <Text
+                c={NAV_COLOR_INACTIVO}
+                size="lg"
+                fw={700}
+                style={{
+                  marginLeft: PADDING_HEADER,
+                  // Sin esto el flex item no encoge y el nombre largo empuja
+                  // el ícono de cuenta fuera del header en vez de recortarse.
+                  minWidth: 0,
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {establecimientos.find((e) => e.id === campoId)?.nombre
+                  ?? establecimientos[0]?.nombre}
               </Text>
             )}
           </Group>
@@ -135,36 +196,51 @@ function App() {
             )}
           </Group>
 
-          <Menu shadow="md" width={220} position="bottom-end">
-            <Menu.Target>
-              <ActionIcon variant="subtle" aria-label="Cuenta">
-                <IconUserCircle size={28} color="white" stroke={1.5} />
-              </ActionIcon>
-            </Menu.Target>
-            <Menu.Dropdown>
-              <Menu.Label>{user?.email}</Menu.Label>
-              <Menu.Divider />
-              <Menu.Item
-                color="red"
-                leftSection={<IconLogout size={18} />}
-                onClick={() => void signOut()}
-              >
-                Cerrar sesión
-              </Menu.Item>
-            </Menu.Dropdown>
-          </Menu>
+          <Group wrap="nowrap" gap={4}>
+            {campoId && user && (
+              <CampanaNotificaciones
+                key={campoId}
+                campoId={campoId}
+                userId={user.id}
+                onNavegar={navegar}
+              />
+            )}
+
+            <Menu shadow="md" width={220} position="bottom-end">
+              <Menu.Target>
+                <ActionIcon variant="subtle" aria-label="Cuenta">
+                  <IconUserCircle size={28} color="white" stroke={1.5} />
+                </ActionIcon>
+              </Menu.Target>
+              <Menu.Dropdown>
+                <Menu.Label>{user?.email}</Menu.Label>
+                <Menu.Divider />
+                <Menu.Item
+                  color="red"
+                  leftSection={<IconLogout size={18} />}
+                  onClick={() => void signOut()}
+                >
+                  Cerrar sesión
+                </Menu.Item>
+              </Menu.Dropdown>
+            </Menu>
+          </Group>
         </Group>
       </AppShell.Header>
 
       <AppShell.Navbar p="sm" bg="marino.7">
-        <SidebarNav vista={vista} onNavegar={setVista} />
+        <SidebarNav vista={vista} onNavegar={navegar} />
       </AppShell.Navbar>
 
       <AppShell.Footer hiddenFrom="sm" bg="marino.7" withBorder={false}>
-        <BottomNav vista={vista} onNavegar={setVista} />
+        <BottomNav vista={vista} onNavegar={navegar} />
       </AppShell.Footer>
 
-      <AppShell.Main>
+      {/* Lienzo apenas gris: sin esto las tarjetas blancas no tienen contra
+          qué recortarse y todo se lee como una sola hoja. Afecta a todas las
+          vistas a propósito — el contraste tarjeta/fondo tiene que ser igual
+          en toda la app. */}
+      <AppShell.Main bg="gray.0">
         {vista === 'fichaCaballo' && caballoId ? (
           <FichaCaballoView
             caballoId={caballoId}
@@ -184,6 +260,22 @@ function App() {
               setVista('hacienda');
             }}
           />
+        ) : vista === 'inicio' ? (
+          campoId ? (
+            <InicioView
+              key={`${campoId}-${refreshKey}`}
+              campoId={campoId}
+              nombreCampo={
+                establecimientos.find((e) => e.id === campoId)?.nombre ?? ''
+              }
+              onNavegar={navegar}
+              onNuevoAnimal={() => setVista('altaCaballo')}
+              onNuevaTarea={() => { setAgendaConModal(true); setVista('agenda'); }}
+              onVerFicha={(id) => { setCaballoId(id); setVista('fichaCaballo'); }}
+            />
+          ) : (
+            <Center py="xl"><Text c="dimmed">Seleccioná un campo.</Text></Center>
+          )
         ) : vista === 'hacienda' ? (
           campoId ? (
             <HaciendaView
@@ -212,7 +304,7 @@ function App() {
           )
         ) : vista === 'agenda' ? (
           campoId ? (
-            <AgendaView campoId={campoId} />
+            <AgendaView campoId={campoId} abrirNuevaTarea={agendaConModal} />
           ) : (
             <Center py="xl"><Text c="dimmed">Seleccioná un campo.</Text></Center>
           )

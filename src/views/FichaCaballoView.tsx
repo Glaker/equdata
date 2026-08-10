@@ -26,6 +26,7 @@ import { useCaballos } from '../hooks/useCaballos';
 import { useEventos } from '../hooks/useEventos';
 import CaballoForm from '../components/CaballoForm';
 import ItemLista, { Lista } from '../components/ItemLista';
+import { formatoARS } from '../formato';
 import { colorEstado, esCaballoActivo } from '../types';
 import type { CaballoPayload, EstadoCaballo, TipoEvento } from '../types';
 
@@ -312,7 +313,7 @@ function FichaCaballoView({ caballoId, campoId, onVolver, onBaja }: Props) {
                   }
                   secundario={ev.descripcion ?? undefined}
                   terciario={ev.resultado ? `Resultado: ${ev.resultado}` : undefined}
-                  valor={ev.costo ? `$${Number(ev.costo).toLocaleString('es-AR')}` : undefined}
+                  valor={ev.costo ? formatoARS(Number(ev.costo)) : undefined}
                   colorValor="red.7"
                 />
               ))}

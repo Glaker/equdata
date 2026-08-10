@@ -4,12 +4,19 @@
 import {
   IconCalendarEvent,
   IconCash,
+  IconHome,
   IconHorse,
   IconMap,
   IconReportAnalytics,
 } from '@tabler/icons-react';
 
-export type Vista = 'hacienda' | 'agenda' | 'potreros' | 'caja' | 'actividad';
+export type Vista =
+  | 'inicio'
+  | 'hacienda'
+  | 'agenda'
+  | 'potreros'
+  | 'caja'
+  | 'actividad';
 export type VistaKey = Vista | 'altaCaballo' | 'fichaCaballo';
 
 export interface DestinoNav {
@@ -28,6 +35,10 @@ export interface DestinoNav {
 }
 
 export const VISTAS: Record<Vista, DestinoNav> = {
+  inicio: {
+    label: 'Inicio', labelCorto: 'Inicio',
+    seccion: 'GENERAL', icono: IconHome, primario: true,
+  },
   hacienda: {
     label: 'Hacienda Activa', labelCorto: 'Hacienda',
     seccion: 'EQUINOS', icono: IconHorse, primario: true,
@@ -44,15 +55,26 @@ export const VISTAS: Record<Vista, DestinoNav> = {
     label: 'Caja / Economía', labelCorto: 'Caja',
     seccion: 'ESTABLECIMIENTO', icono: IconCash, primario: false,
   },
+  // Baja a secundario al entrar Inicio: la barra de mobile no banca 6 ítems
+  // sin comerse el ancho de los labels. Lo urgente de Actividad (lo último
+  // que pasó en el campo) ya se ve resumido en Inicio; el listado completo
+  // con filtros queda a un toque, en "Más".
   actividad: {
     label: 'Registro de Actividad', labelCorto: 'Actividad',
-    seccion: 'REPORTES', icono: IconReportAnalytics, primario: true,
+    seccion: 'REPORTES', icono: IconReportAnalytics, primario: false,
   },
 };
 
-export const SECCIONES = ['EQUINOS', 'ESTABLECIMIENTO', 'REPORTES'];
+export const SECCIONES = ['GENERAL', 'EQUINOS', 'ESTABLECIMIENTO', 'REPORTES'];
 
 export const DESTINOS = Object.entries(VISTAS) as [Vista, DestinoNav][];
+
+/**
+ * Ancho del sidebar de desktop. Lo consumen el AppShell y el header, que
+ * alinea su barra separadora justo sobre este borde — si el número viviera
+ * suelto en dos lados, se desincronizarían al primer ajuste.
+ */
+export const ANCHO_NAVBAR = 300;
 
 // Lenguaje visual compartido por sidebar y bottom nav sobre fondo marino.
 // Nunca diferenciar activo/inactivo por opacidad: baja el contraste, que es

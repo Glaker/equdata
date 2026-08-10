@@ -7,14 +7,44 @@
 - el fecha_vencimiento cuando hagamos la parte de planes
 - los roles
 
+## Hecho (rama archivo-env)
+
+- **Pantalla de Inicio/dashboard.** `InicioView` es la vista por defecto. Seis bloques:
+  saludo, tareas que necesitan atención, sanidad vencida, accesos rápidos
+  (nuevo animal / nueva tarea), hacienda activa y última actividad.
+- **Campana de notificaciones** en el header, a la izquierda del perfil.
+  Avisos derivados (agenda, sanidad, límite del plan) — sin tabla en la base.
+- **Sanidad vencida** derivada del historial de eventos (`src/sanidad.ts`).
+- De paso: `navegacion.ts` ganó el destino `inicio` y la sección `GENERAL`;
+  `actividad` bajó a `primario: false` para que la barra de mobile no quede con
+  6 ítems. Se centralizó el semáforo de la agenda en `types.ts` y `formatoARS`
+  en `formato.ts` (estaban duplicados en 3 vistas).
+
+## A confirmar / decidir
+
+- **Plazos de sanidad** (`PLAZOS_SANIDAD` en `src/sanidad.ts`): hoy vacunación 365
+  días y desparasitación 120, puestos por Claude como supuesto. Confirmar con
+  quien sepa, o volverlos configurables por establecimiento.
+- **Estado de leído de las notificaciones**: hoy en `localStorage`, o sea por
+  dispositivo. Si molesta, hace falta tabla `notificaciones` (coordinar con Gero).
+- **Fecha de servicio para "próximos partos"**: no está modelada. `datos_extra`
+  (JSONB) existe desde la migración 001 pero **nadie lo escribe ni lo lee**.
+  Decidir si la fecha de servicio va ahí o en columnas propias antes de arrancar
+  el bloque — proyectar desde `fecha_evento` de un `PREÑEZ` da la fecha del
+  diagnóstico, no la de la monta, y se corre.
+- La campana va sin texto al lado, siguiendo el precedente del ícono de cuenta.
+  La skill de diseño (regla 1.1) pide ícono + label: revisar si se respeta.
+- `scripts/` es carpeta nueva. Ya quedó documentada en CLAUDE.md.
+
 ## Tareas listas para arrancar
 
+- Próximos partos en el dashboard (ver "a confirmar" arriba — necesita la fecha de servicio)
 - Mapa de potreros (usar `imagen_mapa_url`, hoy PotrerosView es solo cards)
-- Pantalla de Inicio/dashboard (hoy no existe)
 - Pasada de estética general (seguir skill equdata-diseno-y-estructura)
     mejorar (sigan el estilo de la pagina) los disenios por seccion para no hacer un pr grande 
 - Banner de instalación PWA en pc y movil
 - Trigger creado_por server-side en eventos (coordinar migración con Gero)
+- Limpiar los 2 errores de `no-explicit-any` que tienen roto `npm run lint`
 
 ## Reglas para tomar una tarea
 
