@@ -26,6 +26,7 @@ import ActividadView from './views/ActividadView';
 import SidebarNav from './components/SidebarNav';
 import BottomNav from './components/BottomNav';
 import CampanaNotificaciones from './components/CampanaNotificaciones';
+import LogoEquData from './components/LogoEquData';
 // Estado de UI puro: qué vista está activa. Los datos viven en hooks.
 // El catálogo de destinos vive en ./navegacion (fuente única para sidebar
 // de desktop y bottom nav de mobile).
@@ -132,9 +133,13 @@ function App() {
               de un glifo dentro de su caja depende de la fuente y no se puede
               clavar al pixel. */}
           <Group wrap="nowrap" visibleFrom="sm" gap={0} style={{ minWidth: 0 }}>
-            <div style={{ width: ANCHO_NAVBAR - PADDING_HEADER, flexShrink: 0 }}>
+            <Group
+              wrap="nowrap" gap="xs"
+              style={{ width: ANCHO_NAVBAR - PADDING_HEADER, flexShrink: 0 }}
+            >
+              <LogoEquData />
               <Title order={4} c="white">EquData</Title>
-            </div>
+            </Group>
 
             <div
               aria-hidden

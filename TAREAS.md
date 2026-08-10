@@ -43,6 +43,9 @@
 - **NO se implementaron a pedido**: edad mínima para ser padre/madre, y tope
   máximo de monto en caja.
 - `scripts/` es carpeta nueva. Ya quedó documentada en CLAUDE.md.
+- **Logo real de EquData**: hoy `components/LogoEquData.tsx` es un placeholder
+  (`IconHorse` de tabler, en dorado). Cuando esté el logo de verdad se
+  reemplaza ese archivo y listo — nadie más importa el ícono de marca.
 - **Pendiente del mismo tipo**: `CajaView` (líneas ~60 y ~103) todavía usa
   `new Date().toISOString()` para el default de fecha, que después de las 21hs
   precarga el día siguiente. Ya se arregló en el modal de eventos de
