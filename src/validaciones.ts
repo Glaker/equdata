@@ -1,0 +1,428 @@
+// Validación de formularios con Zod.
+//
+// Todas las reglas de acá salen de una de tres fuentes, nunca de intuición:
+//   1. Los CHECK / NOT NULL de supabase/migrations/001_schema_inicial.sql
+//   2. Las "Reglas críticas de negocio" de CLAUDE.md
+//   3. Lo que ya validaban los formularios a mano antes de este archivo
+//
+// Criterio ante la duda: PERMISIVO. Una validación de más bloquea una carga
+// legítima y el usuario no la puede saltear —termina en una llamada desde el
+// campo—; una de menos sólo deja pasar un dato feo que después se corrige.
+// Las decisiones que quedaron abiertas están marcadas con "DECISIÓN PENDIENTE".
+import { z } from 'zod';
+import { esCaballoActivo } from './types';
+import type {
+  CategoriaCaballo,
+  EstadoCaballo,
+  OrigenCaballo,
+  SexoCaballo,
+  TipoEvento,
+} from './types';
+
+// ---------------------------------------------------------------------------
+// Valores de dominio, atados a los tipos de types.ts
+// ---------------------------------------------------------------------------
+// El objeto exhaustivo no es adorno: si mañana `SexoCaballo` o `TipoEvento`
+// gana un valor nuevo en types.ts, TypeScript rompe ACÁ y no se puede olvidar
+// de sumarlo a la validación.
+const valoresDe = <T extends string>(mapa: Record<T, true>): T[] =>
+  Object.keys(mapa) as T[];
+
+export const SEXOS = valoresDe<SexoCaballo>({ MACHO: true, HEMBRA: true });
+
+export const CATEGORIAS = valoresDe<CategoriaCaballo>({
+  PADRILLO: true, CAPADO: true, YEGUA: true,
+  POTRILLO: true, POTRILLA: true, YEGUA_RECEPTORA: true,
+});
+
+export const ORIGENES = valoresDe<OrigenCaballo>({
+  NATURAL: true, EMBRION: true, CLON: true,
+});
+
+export const TIPOS_EVENTO = valoresDe<TipoEvento>({
+  VACUNACION: true, DESPARASITACION: true, ECOGRAFIA: true, TACTO: true,
+  'PREÑEZ': true, PARTO: true, DESTETE: true, DOMA: true, TRATAMIENTO: true,
+  HERRADO: true, DENTADO: true, OTRO: true, BAJA: true, VENTA: true,
+});
+
+// ---------------------------------------------------------------------------
+// Piezas reutilizables
+// ---------------------------------------------------------------------------
+
+/**
+ * Select obligatorio. Se arma con `.min(1)` + `.refine()` en vez de `z.enum()`
+ * para poder dar dos mensajes distintos: "falta elegir" no es lo mismo que
+ * "elegiste algo que no existe", y el usuario ve el que le sirve.
+ */
+const opcionEntre = <T extends string>(valores: T[], falta: string) =>
+  z.string()
+    .min(1, falta)
+    .refine((v): v is T => (valores as string[]).includes(v), 'Valor inválido.');
+
+const textoObligatorio = (falta: string, max: number) =>
+  z.string().trim().min(1, falta).max(max, `Máximo ${max} caracteres.`);
+
+/** Texto libre: se recorta y el vacío se guarda como NULL, no como "". */
+const textoOpcional = (max: number) =>
+  z.string().trim().max(max, `Máximo ${max} caracteres.`)
+    .transform((v) => (v === '' ? null : v));
+
+const FORMATO_FECHA = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * Guarda de cordura para CUALQUIER fecha: atrapa el dedazo clásico de tipear
+ * 3025 en vez de 2025, que hoy entra a la base sin que nadie lo note. No
+ * bloquea nada legítimo.
+ *
+ * OJO: este rango ancho es el que va en eventos, agenda y caja. La agenda en
+ * particular NO puede llevar la ventana de nacimiento de abajo — programar una
+ * tarea para el año que viene es exactamente para lo que sirve.
+ */
+const ANIO_MIN = 1900;
+const ANIO_MAX = 2100;
+
+const anioSensato = (v: string) => {
+  const anio = Number(v.slice(0, 4));
+  return anio >= ANIO_MIN && anio <= ANIO_MAX;
+};
+
+/**
+ * Ventana de la FECHA DE NACIMIENTO: desde hace 20 años hasta hoy.
+ * No se aceptan fechas futuras (no se carga un animal que todavía no nació).
+ *
+ * RIESGO CONOCIDO: una yegua madre de 22 años queda fuera y no se va a poder
+ * cargar su fecha real. Si aparece el caso, subir ANIOS_HACIA_ATRAS — es una
+ * sola constante.
+ */
+const ANIOS_HACIA_ATRAS = 20;
+const ANIO_ACTUAL = new Date().getFullYear();
+const NACIMIENTO_DESDE = ANIO_ACTUAL - ANIOS_HACIA_ATRAS;
+
+const anioDeNacimiento = (v: string) => {
+  const anio = Number(v.slice(0, 4));
+  return anio >= NACIMIENTO_DESDE && anio <= ANIO_ACTUAL;
+};
+
+const fechaObligatoria = (falta: string) =>
+  z.string()
+    .min(1, falta)
+    .regex(FORMATO_FECHA, 'Fecha inválida.')
+    .refine(anioSensato, `El año tiene que estar entre ${ANIO_MIN} y ${ANIO_MAX}.`);
+
+/** Fecha de nacimiento, opcional pero acotada a la ventana de arriba. */
+const fechaNacimiento = () =>
+  z.union([
+    z.literal(''),
+    z.string()
+      .regex(FORMATO_FECHA, 'Fecha inválida.')
+      .refine(
+        anioDeNacimiento,
+        `El año de nacimiento tiene que estar entre ${NACIMIENTO_DESDE} y ${ANIO_ACTUAL}.`,
+      ),
+  ]).transform((v) => (v === '' ? null : v));
+
+const idOpcional = () => z.uuid('Selección inválida.').nullable();
+
+// ---------------------------------------------------------------------------
+// Caballo
+// ---------------------------------------------------------------------------
+
+export const MICROCHIP_DIGITOS = 15;
+
+/**
+ * Razas exceptuadas de microchip obligatorio (regla de CLAUDE.md).
+ * La comparación ignora mayúsculas y tildes — venía así del formulario.
+ */
+const RAZAS_SIN_MICROCHIP_OBLIGATORIO = ['criollo', 'mestizo'];
+
+// Marcas diacríticas Unicode, escritas con escapes ASCII a propósito: el
+// rango literal se corrompe en cuanto un editor reescribe el archivo.
+const TILDES = new RegExp('[\\u0300-\\u036f]', 'g');
+
+/** Sin espacios de sobra, sin mayúsculas y sin tildes: para comparar textos
+ *  que el usuario tipeó a mano y no tienen por qué coincidir carácter a
+ *  carácter ("Criollo" vs " criollo", "Relámpago" vs "relampago"). */
+const normalizarTexto = (texto: string): string =>
+  texto.trim().toLowerCase().normalize('NFD').replace(TILDES, '');
+
+const soloDigitos = (texto: string): string => texto.replace(/\D/g, '');
+
+export const microchipObligatorioPorRaza = (raza: string): boolean => {
+  const normalizada = normalizarTexto(raza);
+  return normalizada !== '' && !RAZAS_SIN_MICROCHIP_OBLIGATORIO.includes(normalizada);
+};
+
+/**
+ * Microchip: se guardan SÓLO los dígitos. El usuario puede tipearlo con
+ * puntos o guiones (el formulario ya lo aceptaba así), pero a la base va
+ * normalizado — si no, dos cargas del mismo chip con distinta puntuación
+ * quedan como dos chips distintos y no hay forma de detectar el duplicado.
+ */
+const microchip = z.string()
+  .transform(soloDigitos)
+  .refine(
+    (v) => v === '' || v.length === MICROCHIP_DIGITOS,
+    `El microchip debe tener ${MICROCHIP_DIGITOS} dígitos.`,
+  )
+  .transform((v) => (v === '' ? null : v));
+
+export const esquemaCaballo = z.object({
+  nombre: textoObligatorio('El nombre es obligatorio.', 80),
+  sexo: opcionEntre(SEXOS, 'El sexo es obligatorio.'),
+  categoria: opcionEntre(CATEGORIAS, 'La categoría es obligatoria.'),
+  tipo_origen: opcionEntre(ORIGENES, 'El tipo de origen es obligatorio.'),
+  fecha_nacimiento: fechaNacimiento(),
+  pelaje: textoOpcional(60),
+  raza: textoOpcional(60),
+  generacion: textoOpcional(20),
+  microchip,
+  notas: textoOpcional(2000),
+  padre_id: idOpcional(),
+  madre_id: idOpcional(),
+  receptora_id: idOpcional(),
+  dador_id: idOpcional(),
+  potrero_id: idOpcional(),
+})
+  // Cross-field: depende de dos campos a la vez, por eso va acá y no en el
+  // campo suelto. El error se cuelga de `microchip`, que es el input que el
+  // usuario tiene que ir a completar.
+  .superRefine((valores, ctx) => {
+    if (valores.raza && microchipObligatorioPorRaza(valores.raza) && !valores.microchip) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['microchip'],
+        message: 'El microchip es obligatorio para esta raza (sólo Criollo y Mestizo quedan exceptuados).',
+      });
+    }
+
+    // Coherencia categoría/sexo. Va acá y no en el campo suelto porque
+    // depende de los dos a la vez.
+    //
+    // OJO: Zod corre este bloque AUNQUE la validación de los campos de adentro
+    // haya fallado, así que `sexo` puede llegar vacío. Sin este guard,
+    // CATEGORIAS_POR_SEXO[''] es undefined y revienta antes de que el usuario
+    // llegue a ver el error de "el sexo es obligatorio".
+    const categoriasDelSexo = CATEGORIAS_POR_SEXO[valores.sexo];
+    if (categoriasDelSexo && valores.categoria
+        && !categoriasDelSexo.includes(valores.categoria)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['categoria'],
+        message: valores.sexo === 'MACHO'
+          ? 'Un macho puede ser Padrillo, Capado o Potrillo.'
+          : 'Una hembra puede ser Yegua, Potrilla o Yegua receptora.',
+      });
+    }
+  });
+
+/**
+ * Qué categorías corresponden a cada sexo.
+ *
+ * Las seis categorías del dominio están repartidas entre los dos sexos sin
+ * superposición: si alguna vez se agrega una categoría neutra, esta tabla es
+ * lo primero que hay que revisar. El script de verificación recorre las seis.
+ */
+export const CATEGORIAS_POR_SEXO: Record<SexoCaballo, CategoriaCaballo[]> = {
+  MACHO: ['PADRILLO', 'CAPADO', 'POTRILLO'],
+  HEMBRA: ['YEGUA', 'POTRILLA', 'YEGUA_RECEPTORA'],
+};
+
+/**
+ * Nombre y microchip repetidos dentro del mismo campo.
+ *
+ * Va como función y no en el esquema porque necesita la lista de caballos.
+ * Dos criterios distintos a propósito:
+ *
+ * - **Microchip**: se compara contra TODOS los animales, incluidos los dados
+ *   de baja. Un chip es un identificador físico único; si aparece repetido,
+ *   uno de los dos registros está mal cargado, esté el animal activo o no.
+ * - **Nombre**: sólo contra la hacienda ACTIVA. Que dentro de diez años se
+ *   reuse el nombre de un animal vendido es normal y no debería trabar nada;
+ *   dos animales con el mismo nombre al mismo tiempo, en cambio, hace que
+ *   nadie sepa cuál es cuál en los selects.
+ */
+export function erroresDuplicados(
+  valores: { nombre: string; microchip: string | null },
+  caballos: { id: string; nombre: string; microchip?: string | null; estado: EstadoCaballo }[],
+  idActual?: string,
+): ErroresCampo {
+  const errores: ErroresCampo = {};
+  const otros = caballos.filter((c) => c.id !== idActual);
+
+  const nombreNormalizado = normalizarTexto(valores.nombre);
+  if (nombreNormalizado !== '') {
+    const chocaNombre = otros.some(
+      (c) => esCaballoActivo(c) && normalizarTexto(c.nombre) === nombreNormalizado,
+    );
+    if (chocaNombre) {
+      errores.nombre = 'Ya hay un animal activo con ese nombre en este campo.';
+    }
+  }
+
+  if (valores.microchip) {
+    const chocaChip = otros.some(
+      (c) => c.microchip && soloDigitos(c.microchip) === soloDigitos(valores.microchip!),
+    );
+    if (chocaChip) {
+      errores.microchip = 'Ese microchip ya está cargado en otro animal de este campo.';
+    }
+  }
+
+  return errores;
+}
+
+/**
+ * Genealogía: `padre_id` sólo puede apuntar a un MACHO y `madre_id` sólo a una
+ * HEMBRA (regla crítica de CLAUDE.md).
+ *
+ * Va como función y NO como parte del esquema Zod a propósito: necesita la
+ * lista de caballos del campo, que el esquema no tiene ni debería tener. Los
+ * Selects del formulario ya filtran por sexo, así que esto es el segundo
+ * cinturón —cubre el caso de que un id llegue de otro lado.
+ */
+export function erroresGenealogia(
+  valores: { padre_id: string | null; madre_id: string | null },
+  caballos: { id: string; sexo: SexoCaballo }[],
+): ErroresCampo {
+  const errores: ErroresCampo = {};
+  const sexoDe = (id: string) => caballos.find((c) => c.id === id)?.sexo;
+
+  if (valores.padre_id && sexoDe(valores.padre_id) === 'HEMBRA') {
+    errores.padre_id = 'El padre tiene que ser un macho.';
+  }
+  if (valores.madre_id && sexoDe(valores.madre_id) === 'MACHO') {
+    errores.madre_id = 'La madre tiene que ser una hembra.';
+  }
+  return errores;
+}
+
+// ---------------------------------------------------------------------------
+// Evento
+// ---------------------------------------------------------------------------
+
+export const esquemaEvento = z.object({
+  tipo: opcionEntre(TIPOS_EVENTO, 'Seleccioná un tipo de evento.'),
+  fecha_evento: fechaObligatoria('La fecha es obligatoria.'),
+  descripcion: textoOpcional(2000),
+  resultado: textoOpcional(2000),
+  // Un costo de 0 es lo mismo que no cargar costo: se guarda NULL para no
+  // disparar el movimiento automático de caja por $0.
+  costo: z.union([
+    z.literal(''),
+    z.coerce.number().nonnegative('El costo no puede ser negativo.'),
+  ]).transform((v) => (v === '' || Number(v) === 0 ? null : Number(v))),
+  // Sólo se usa cuando el evento es BAJA o VENTA; en el resto viaja vacío.
+  // Va en el mismo esquema para que el formulario se valide de una sola vez.
+  detalle_baja: textoOpcional(2000),
+});
+
+// ---------------------------------------------------------------------------
+// Agenda
+// ---------------------------------------------------------------------------
+
+/** Tope de aviso previo. Un año ya es absurdo para una tarea de campo. */
+const MAX_ANTICIPACION = 365;
+
+export const esquemaTarea = z.object({
+  titulo: textoObligatorio('El título es obligatorio.', 120),
+  fecha_programada: fechaObligatoria('La fecha es obligatoria.'),
+  tipo: textoOpcional(60),
+  descripcion: textoOpcional(2000),
+  caballo_id: idOpcional(),
+  dias_anticipacion: z.coerce
+    .number('Tiene que ser un número.')
+    .int('Tiene que ser un número entero.')
+    .min(0, 'No puede ser negativo.')
+    .max(MAX_ANTICIPACION, `Máximo ${MAX_ANTICIPACION} días.`),
+});
+
+// ---------------------------------------------------------------------------
+// Caja
+// ---------------------------------------------------------------------------
+
+export const esquemaMovimiento = z.object({
+  tipo: opcionEntre(['INGRESO', 'EGRESO'], 'El tipo es obligatorio.'),
+  fecha: fechaObligatoria('La fecha es obligatoria.'),
+  categoria: textoObligatorio('La categoría es obligatoria.', 60),
+  detalle: textoOpcional(2000),
+  monto: z.coerce
+    .number('Tiene que ser un número.')
+    .positive('El monto debe ser mayor a 0.'),
+});
+
+// ---------------------------------------------------------------------------
+// Establecimiento
+// ---------------------------------------------------------------------------
+
+export const esquemaEstablecimiento = z.object({
+  nombre: textoObligatorio('El nombre del campo es obligatorio.', 80),
+  // DECISIÓN PENDIENTE: el RENSPA argentino tiene formato conocido
+  // (NN.NNN.N.NNNNN/NN, que es justo el placeholder del formulario). Queda
+  // como texto libre hasta confirmar que TODOS los campos lo tienen así —
+  // si se valida el formato y hay una variante, se traba el alta.
+  renspa: textoOpcional(30),
+});
+
+// ---------------------------------------------------------------------------
+// Login
+// ---------------------------------------------------------------------------
+
+/** Mínimo de Supabase Auth. Menos que esto lo rechaza el servidor igual. */
+const PASSWORD_MIN = 6;
+
+export const esquemaCredenciales = z.object({
+  email: z.string().min(1, 'El email es obligatorio.').pipe(
+    z.email('Ingresá un email válido.'),
+  ),
+  password: z.string()
+    .min(1, 'La contraseña es obligatoria.')
+    .min(PASSWORD_MIN, `La contraseña tiene que tener al menos ${PASSWORD_MIN} caracteres.`),
+});
+
+// ---------------------------------------------------------------------------
+// Puente entre Zod y los inputs de Mantine
+// ---------------------------------------------------------------------------
+
+/** Mensaje de error por nombre de campo, listo para el prop `error`. */
+export type ErroresCampo = Record<string, string>;
+
+export type Resultado<T> =
+  | { ok: true; datos: T }
+  | { ok: false; errores: ErroresCampo };
+
+/**
+ * Los mismos errores sin el campo indicado.
+ *
+ * Se usa al editar un input: dejar el campo en rojo mientras el usuario ya lo
+ * está corrigiendo hace pensar que no se arregla con nada. Devuelve el mismo
+ * objeto si no había nada que borrar, para no re-renderizar de gusto.
+ */
+export const sinError = (errores: ErroresCampo, campo: string): ErroresCampo => {
+  if (!(campo in errores)) return errores;
+  const resto = { ...errores };
+  delete resto[campo];
+  return resto;
+};
+
+/**
+ * Valida y devuelve TODOS los errores de una, indexados por campo — el
+ * formulario los cuelga de cada input en vez de tirar un toast con el primero.
+ * Antes había que mandar, leer el toast, corregir, mandar de nuevo.
+ *
+ * Si un mismo campo junta varios problemas se muestra sólo el primero: tres
+ * mensajes en el mismo input marean más de lo que ayudan.
+ */
+export function validar<E extends z.ZodType>(
+  esquema: E,
+  valores: unknown,
+): Resultado<z.infer<E>> {
+  const resultado = esquema.safeParse(valores);
+  if (resultado.success) return { ok: true, datos: resultado.data };
+
+  const errores: ErroresCampo = {};
+  for (const issue of resultado.error.issues) {
+    const campo = issue.path.join('.') || '_general';
+    if (!(campo in errores)) errores[campo] = issue.message;
+  }
+  return { ok: false, errores };
+}

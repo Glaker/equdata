@@ -34,7 +34,33 @@
   diagnóstico, no la de la monta, y se corre.
 - La campana va sin texto al lado, siguiendo el precedente del ícono de cuenta.
   La skill de diseño (regla 1.1) pide ícono + label: revisar si se respeta.
+- **RENSPA**: quedó como texto libre. El placeholder del formulario sugiere
+  `11.222.3.33333/44`. Falta confirmar si TODOS los campos lo tienen así antes
+  de validar el formato — si hay una variante, se traba el alta.
+- **Ventana de 20 años del nacimiento** (`ANIOS_HACIA_ATRAS` en
+  `validaciones.ts`): una yegua madre de más de 20 años no va a poder cargar su
+  fecha real. Si aparece el caso, es subir una constante.
+- **NO se implementaron a pedido**: edad mínima para ser padre/madre, y tope
+  máximo de monto en caja.
 - `scripts/` es carpeta nueva. Ya quedó documentada en CLAUDE.md.
+- **Pendiente del mismo tipo**: `CajaView` (líneas ~60 y ~103) todavía usa
+  `new Date().toISOString()` para el default de fecha, que después de las 21hs
+  precarga el día siguiente. Ya se arregló en el modal de eventos de
+  `FichaCaballoView`; falta este.
+
+## Hecho — rama `validaciones`
+
+- **Validación con Zod en los 6 formularios**: alta/edición de caballo, evento,
+  tarea de agenda, movimiento de caja, crear establecimiento y login.
+  Esquemas en `src/validaciones.ts`, verificados por
+  `scripts/verificar-validaciones.ts` (78 chequeos, corre sin levantar la UI).
+- Los errores ahora salen **todos juntos y marcados en cada campo**, no de a uno
+  en un toast. Login y Crear establecimiento antes fallaban en silencio
+  (`if (...) return;` sin decir nada).
+- Reglas nuevas confirmadas por Tomás: coherencia categoría/sexo, nombre y
+  microchip sin duplicar dentro del campo, y fecha de nacimiento acotada a los
+  últimos 20 años sin futuras.
+- Zod suma ~14 KB gzip al bundle (210 → 224 KB).
 
 ## Tareas listas para arrancar
 

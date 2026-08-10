@@ -21,7 +21,10 @@ import {
 import { useDisclosure } from '@mantine/hooks';
 import { notifications } from '@mantine/notifications';
 import { IconArrowLeft, IconPencil, IconPlus } from '@tabler/icons-react';
+import dayjs from 'dayjs';
 import { supabase } from '../supabase';
+import { esquemaEvento, sinError, validar } from '../validaciones';
+import type { ErroresCampo } from '../validaciones';
 import { useCaballos } from '../hooks/useCaballos';
 import { useEventos } from '../hooks/useEventos';
 import CaballoForm from '../components/CaballoForm';
@@ -73,43 +76,53 @@ function FichaCaballoView({ caballoId, campoId, onVolver, onBaja }: Props) {
 
   const [eForm, setEForm] = useState({
     tipo: '' as TipoEvento | '',
-    fecha_evento: new Date().toISOString().split('T')[0],
+    // dayjs y no toISOString(): con toISOString() el default se corre al día
+    // siguiente para cualquiera que cargue un evento después de las 21hs
+    // (regla de fechas locales de CLAUDE.md).
+    fecha_evento: dayjs().format('YYYY-MM-DD'),
     descripcion: '',
     resultado: '',
     costo: '' as string,
     detalle_baja: '',
   });
   const [eSaving, setESaving] = useState(false);
+  const [eErrores, setEErrores] = useState<ErroresCampo>({});
+
+  // Editar un campo borra su error mientras el usuario lo está corrigiendo.
+  const setCampoEvento = <K extends keyof typeof eForm>(key: K, val: (typeof eForm)[K]) => {
+    setEForm((p) => ({ ...p, [key]: val }));
+    setEErrores((prev) => sinError(prev, key as string));
+  };
 
   const handleGuardarEvento = async () => {
     if (!caballo) return;
 
-    if (eForm.tipo === '') {
-      notifications.show({ message: 'Seleccioná un tipo de evento.', color: 'red' });
+    const resultado = validar(esquemaEvento, eForm);
+    if (!resultado.ok) {
+      setEErrores(resultado.errores);
+      notifications.show({ message: 'Revisá los campos marcados.', color: 'red' });
       return;
     }
-    if (eForm.fecha_evento === '') {
-      notifications.show({ message: 'La fecha es obligatoria.', color: 'red' });
-      return;
-    }
+    const datos = resultado.datos;
 
-    const costo = eForm.costo !== '' ? Number(eForm.costo) : undefined;
-
+    setEErrores({});
     setESaving(true);
     const ok = await addEvento({
       caballo_id: caballo.id,
       establecimiento_id: campoId,
-      tipo: eForm.tipo as TipoEvento,
-      fecha_evento: eForm.fecha_evento,
-      descripcion: eForm.descripcion || undefined,
-      resultado: eForm.resultado || undefined,
-      costo,
+      tipo: datos.tipo,
+      fecha_evento: datos.fecha_evento,
+      descripcion: datos.descripcion ?? undefined,
+      resultado: datos.resultado ?? undefined,
+      // null cuando no se cargó o se cargó 0: así no se dispara el movimiento
+      // automático de caja por $0.
+      costo: datos.costo ?? undefined,
       caballo_nombre: caballo.nombre,
     });
 
-    if (ok && (eForm.tipo === 'BAJA' || eForm.tipo === 'VENTA')) {
-      const estado: EstadoCaballo = eForm.tipo === 'VENTA' ? 'VENDIDO' : 'ELIMINADO';
-      await updateEstadoCaballo(caballo.id, estado, eForm.detalle_baja || undefined);
+    if (ok && (datos.tipo === 'BAJA' || datos.tipo === 'VENTA')) {
+      const estado: EstadoCaballo = datos.tipo === 'VENTA' ? 'VENDIDO' : 'ELIMINADO';
+      await updateEstadoCaballo(caballo.id, estado, datos.detalle_baja ?? undefined);
       setESaving(false);
       closeModal();
       notifications.show({
@@ -126,7 +139,7 @@ function FichaCaballoView({ caballoId, campoId, onVolver, onBaja }: Props) {
       notifications.show({ title: 'Evento registrado', message: '', color: 'verde' });
       closeModal();
       setEForm({
-        tipo: '', fecha_evento: new Date().toISOString().split('T')[0],
+        tipo: '', fecha_evento: dayjs().format('YYYY-MM-DD'),
         descripcion: '', resultado: '', costo: '', detalle_baja: '',
       });
       void fetchEventos(caballoId);
@@ -335,17 +348,16 @@ function FichaCaballoView({ caballoId, campoId, onVolver, onBaja }: Props) {
             placeholder="Seleccioná"
             data={TIPOS_EVENTO}
             value={eForm.tipo || null}
-            onChange={(v) => setEForm((p) => ({ ...p, tipo: (v ?? '') as TipoEvento | '' }))}
+            onChange={(v) => setCampoEvento('tipo', (v ?? '') as TipoEvento | '')}
+            error={eErrores.tipo}
           />
           <TextInput
             label="Fecha"
             required
             type="date"
             value={eForm.fecha_evento}
-            onChange={(e) => {
-              const fecha_evento = e.currentTarget.value;
-              setEForm((p) => ({ ...p, fecha_evento }));
-            }}
+            onChange={(e) => setCampoEvento('fecha_evento', e.currentTarget.value)}
+            error={eErrores.fecha_evento}
           />
           <Textarea
             label="Descripción"
@@ -353,10 +365,8 @@ function FichaCaballoView({ caballoId, campoId, onVolver, onBaja }: Props) {
             minRows={2}
             autosize
             value={eForm.descripcion}
-            onChange={(e) => {
-              const descripcion = e.currentTarget.value;
-              setEForm((p) => ({ ...p, descripcion }));
-            }}
+            onChange={(e) => setCampoEvento('descripcion', e.currentTarget.value)}
+            error={eErrores.descripcion}
           />
           <Textarea
             label="Resultado"
@@ -364,10 +374,8 @@ function FichaCaballoView({ caballoId, campoId, onVolver, onBaja }: Props) {
             minRows={2}
             autosize
             value={eForm.resultado}
-            onChange={(e) => {
-              const resultado = e.currentTarget.value;
-              setEForm((p) => ({ ...p, resultado }));
-            }}
+            onChange={(e) => setCampoEvento('resultado', e.currentTarget.value)}
+            error={eErrores.resultado}
           />
           <NumberInput
             label="Costo"
@@ -377,7 +385,8 @@ function FichaCaballoView({ caballoId, campoId, onVolver, onBaja }: Props) {
             decimalSeparator=","
             min={0}
             value={eForm.costo === '' ? '' : Number(eForm.costo)}
-            onChange={(v) => setEForm((p) => ({ ...p, costo: v === '' ? '' : String(v) }))}
+            onChange={(v) => setCampoEvento('costo', v === '' ? '' : String(v))}
+            error={eErrores.costo}
           />
 
           {(eForm.tipo === 'BAJA' || eForm.tipo === 'VENTA') && (
@@ -389,10 +398,8 @@ function FichaCaballoView({ caballoId, campoId, onVolver, onBaja }: Props) {
               minRows={2}
               autosize
               value={eForm.detalle_baja}
-              onChange={(e) => {
-                const detalle_baja = e.currentTarget.value;
-                setEForm((p) => ({ ...p, detalle_baja }));
-              }}
+              onChange={(e) => setCampoEvento('detalle_baja', e.currentTarget.value)}
+              error={eErrores.detalle_baja}
             />
           )}
 
