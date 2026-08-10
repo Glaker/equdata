@@ -1,6 +1,7 @@
 // EquData — tipos del dominio.
 // TODA interface o tipo compartido vive acá. No definir tipos de dominio
 // dentro de componentes ni hooks.
+import dayjs from 'dayjs';
 
 export type SexoCaballo = 'MACHO' | 'HEMBRA';
 
@@ -201,3 +202,81 @@ export const colorEstado = (estado: EstadoCaballo): string =>
     MUERTO: 'gray',
     ELIMINADO: 'red',
   })[estado];
+
+// ---------------------------------------------------------------------------
+// Notificaciones
+// ---------------------------------------------------------------------------
+// No hay tabla `notificaciones` en la base: hoy se DERIVAN de datos que ya
+// existen (agenda pendiente, límite del plan). Por eso `id` es determinístico
+// —se recalcula igual en cada carga— y el estado de leído vive en el
+// navegador, no en el servidor. Si algún día hay avisos que el servidor
+// tiene que empujar (un miembro nuevo, un pago rechazado), ahí sí hace falta
+// la tabla y este tipo se mantiene igual.
+
+export type OrigenNotificacion = 'AGENDA' | 'SANIDAD' | 'SUSCRIPCION';
+
+export type SeveridadNotificacion = 'alta' | 'media' | 'baja';
+
+export interface Notificacion {
+  /** Determinístico y estable mientras el motivo del aviso no cambie. */
+  id: string;
+  origen: OrigenNotificacion;
+  severidad: SeveridadNotificacion;
+  titulo: string;
+  detalle?: string | null;
+  /** Fecha que origina el aviso (YYYY-MM-DD), para ordenar. */
+  fecha: string;
+}
+
+export const colorSeveridad: Record<SeveridadNotificacion, string> = {
+  alta: 'red',
+  media: 'orange',
+  baja: 'marino',
+};
+
+// ---------------------------------------------------------------------------
+// Semáforo de la agenda
+// ---------------------------------------------------------------------------
+// Única fuente de verdad de "qué tan urgente es una tarea". Lo consumen
+// AgendaView (listado completo) e InicioView (lo que necesita atención hoy):
+// no recalcular días ni redefinir estos colores dentro de una vista.
+
+export type UrgenciaTarea = 'vencida' | 'proxima' | 'futura';
+
+export const colorUrgencia: Record<UrgenciaTarea, string> = {
+  vencida: 'red',
+  proxima: 'orange',
+  futura: 'marino',
+};
+
+export const labelUrgencia: Record<UrgenciaTarea, string> = {
+  vencida: 'Vencida',
+  proxima: 'Próxima',
+  futura: 'Programada',
+};
+
+/** Días hasta la fecha programada: negativo si ya venció, 0 si es hoy. */
+export const diasHastaTarea = (t: Pick<AgendaItem, 'fecha_programada'>): number =>
+  dayjs(t.fecha_programada + 'T00:00:00').diff(dayjs().startOf('day'), 'day');
+
+/**
+ * Una tarea pasa a 'proxima' cuando entra en su ventana de aviso previo
+ * (`dias_anticipacion`), que el usuario define tarea por tarea.
+ */
+export const urgenciaTarea = (
+  t: Pick<AgendaItem, 'fecha_programada' | 'dias_anticipacion'>,
+): UrgenciaTarea => {
+  const dias = diasHastaTarea(t);
+  if (dias < 0) return 'vencida';
+  if (dias <= t.dias_anticipacion) return 'proxima';
+  return 'futura';
+};
+
+/** Texto en criollo del countdown, para no obligar a restar fechas de cabeza. */
+export const textoCountdown = (t: Pick<AgendaItem, 'fecha_programada'>): string => {
+  const dias = diasHastaTarea(t);
+  if (dias === 0) return 'Vence hoy';
+  if (dias > 0) return `Vence en ${dias} día${dias === 1 ? '' : 's'}`;
+  const atraso = Math.abs(dias);
+  return `Vencida hace ${atraso} día${atraso === 1 ? '' : 's'}`;
+};

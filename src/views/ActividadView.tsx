@@ -15,6 +15,7 @@ import { IconCash, IconHorse, IconStethoscope } from '@tabler/icons-react';
 import { useActividad } from '../hooks/useActividad';
 import { useCaballos } from '../hooks/useCaballos';
 import ItemLista, { Lista } from '../components/ItemLista';
+import { formatoARS } from '../formato';
 
 interface Props {
   campoId: string;
@@ -117,7 +118,7 @@ function ActividadView({ campoId }: Props) {
                   </Badge>
                 }
                 valor={i.monto != null
-                  ? `${i.tipoCaja === 'EGRESO' ? '-' : ''}$${Number(i.monto).toLocaleString('es-AR')}`
+                  ? `${i.tipoCaja === 'EGRESO' ? '-' : ''}${formatoARS(Number(i.monto))}`
                   : undefined}
                 colorValor={i.tipoCaja === 'EGRESO' ? 'red.7' : 'verde.7'}
               />

@@ -21,6 +21,8 @@ SaaS de gestión veterinaria para establecimientos equinos (haras, cabañas, cam
 ```
 supabase/
   migrations/        # SQL versionado: 001 schema, 002 RLS, 003 RPCs
+scripts/
+  verificar-sanidad.ts   # ejercita la lógica pura de src/sanidad.ts (ver Comandos)
 src/
   hooks/
     useAuth.ts             # session, user, loading, signIn/signOut/signUp
@@ -28,14 +30,26 @@ src/
     useCaballos.ts         # caballos, loading, fetchCaballos(establecimientoId)
     useEventos.ts          # eventos, loading, fetchEventos(caballoId), addEvento(payload), updateEstadoCaballo(caballoId, estado, detalle?)
     useAgenda.ts           # tareas, loading, fetchAgenda(establecimientoId), addTarea, toggleCompletado, deleteTarea
+    useCaja.ts             # movimientos, loading, fetchMovimientos(establecimientoId), addMovimiento
+    useActividad.ts        # items, loading, fetchActividad(establecimientoId) — altas + eventos + caja unificados
+    usePotreros.ts         # potreros, loading, fetchPotreros(establecimientoId)
+    useSanidad.ts          # eventosSanidad, fetchSanidad(establecimientoId) — sólo los eventos, NO los caballos
+    useNotificaciones.ts   # avisos, noLeidas, fetchNotificaciones(campoId, userId), marcarTodasLeidas
     useSuscripcion.ts      # verificarLimite(establecimientoId) → { permitido, limite, actual }
   views/             # una vista por sección del navbar
   components/        # componentes reutilizables
+  navegacion.ts      # VISTAS, DESTINOS, SECCIONES + colores de nav — fuente única
   types.ts           # TODOS los tipos del dominio + esCaballoActivo()
+  formato.ts         # formateo de presentación (formatoARS)
+  sanidad.ts         # lógica pura de sanidad vencida + PLAZOS_SANIDAD
   supabase.ts        # cliente único de Supabase — NO TOCAR
   App.tsx            # coordinador liviano
   main.tsx           # MantineProvider + Notifications + estilos
 ```
+
+`InicioView` es el dashboard (vista por defecto). No trae datos propios: compone
+`useAgenda`, `useCaballos`, `useActividad` y `useSanidad` con un único
+`Promise.all` y un solo gate de carga.
 
 ## Base de datos
 
@@ -71,14 +85,25 @@ RPCs (SECURITY DEFINER): `aceptar_invitacion(p_token)` y `obtener_miembros_campo
 - **Suscripción:** el DUEÑO del establecimiento paga; veterinarios y cuidadores acceden por invitación bajo la suscripción del dueño. `useSuscripcion().verificarLimite(establecimientoId)` consulta contra el `user_id` del dueño del campo, no del usuario logueado, y devuelve `{ permitido, limite, actual }`.
 - **Límites de suscripción:** verificar `limite_caballos` / `limite_establecimientos` ANTES de crear, con `verificarLimite`.
 - **Roles:** `DUENO` (implícito: `establecimientos.user_id`), `VETERINARIO` y `CUIDADOR` (en `campo_miembros`). `useEstablecimientos` ya calcula `rolesPorCampo` y `rolActual` — están disponibles pero **todavía no se usan para gatear nada en la UI** (matriz de permisos pendiente de definir).
+- **Urgencia de tareas:** `urgenciaTarea()`, `colorUrgencia`, `labelUrgencia` y `textoCountdown` de `types.ts` son la única fuente del semáforo de la agenda. Una tarea pasa a `proxima` cuando entra en su ventana `dias_anticipacion` (la define el usuario tarea por tarea). No recalcular días dentro de una vista.
+- **Sanidad vencida:** se DERIVA del historial de `eventos` (`VACUNACION` / `DESPARASITACION`), no de la agenda — la agenda muestra lo que alguien se acordó de cargar; esto muestra lo que nadie se acordó. Lógica pura en `sanidad.ts`. **Nunca contar "sin registro" como "vencida"**: un campo que recién empieza no tiene historial y decirle que tiene 80 prácticas vencidas es falso. Los dos estados se muestran por separado y, si nadie tiene nada cargado, el título es "Sin historial sanitario" (neutro), no "Sanidad al día" (verde).
+- **Plazos de sanidad — SUPUESTO A CONFIRMAR:** `PLAZOS_SANIDAD` en `sanidad.ts` (vacunación 365 días, desparasitación 120). Elegidos hacia el extremo largo del rango a propósito: una lista que grita todos los días se deja de mirar. Varía por establecimiento y por vacuna; el día que se vuelva configurable por campo, esa constante es lo que se reemplaza.
+- **Notificaciones:** hoy **no hay tabla** `notificaciones`. Los avisos de la campana se derivan de datos que ya existen (agenda pendiente, sanidad vencida, límite del plan), por eso el `id` es determinístico y **el estado de leído vive en `localStorage`, por dispositivo y no por cuenta**. El id de un aviso de agenda incluye la urgencia (`agenda-{id}-vencida`): cuando una tarea próxima pasa a vencida cambia de id y vuelve a aparecer sin leer, a propósito. Sanidad entra como **un aviso agregado**, no uno por animal, para no tapar las tareas del día. Si algún día hacen falta avisos que el servidor empuje (miembro nuevo, pago rechazado), ahí sí hace falta la tabla y cambia sólo `useNotificaciones`.
 
 ## Patrones de código
 
 - Mantine v7 siempre antes que HTML nativo (`Button`, `TextInput`, `Select`, `Table`, …).
+- Listas: `ItemLista` / `Lista` de `components/ItemLista.tsx`. No crear otra implementación de fila — si falta algo, se le agrega un prop.
+- Navegación: agregar un destino es tocar SOLO `navegacion.ts`. `primario: true` lo pone en la barra de mobile; el resto vive en el panel "Más". La barra no banca más de 4 primarios + "Más" sin comerse el ancho de los labels.
+- Lógica de agregación o parseo: función pura exportada en su propio módulo (`sanidad.ts`), ejercitada por un script de `scripts/`. No enterrarla en el render.
+- **Lienzo gris, tarjetas blancas.** `AppShell.Main` va en `gray.0`. Sin eso las tarjetas blancas no tienen contra qué recortarse y todo se lee como una sola hoja. Vale para TODAS las vistas — el contraste tarjeta/fondo tiene que ser el mismo en toda la app.
+- **`c="dimmed"` sólo sobre blanco.** Gris 6 sobre un fondo teñido (`*-0`) queda por debajo del piso de 4.5:1. Sobre tinte usar `gray.7`; sobre marino, `rgba(255,255,255,0.82)` (nunca `dimmed`, nunca opacidad).
+- **Fondo teñido = significado, no decoración.** Un bloque con fondo `{color}-0` + borde izquierdo `{color}-6` toma el color del estado semántico (rojo/naranja = requiere acción, verde = al día, marino = no sabemos), igual que `colorEstado()` o `colorUrgencia()`. No teñir "porque queda lindo".
+- Header de desktop: `EquData` + barra separadora dorada + nombre del campo en negrita al 82% de blanco (o el selector si hay más de uno). El dorado se usa como filo o separador, nunca como fondo de botón. La separadora se alinea con el borde derecho del sidebar usando `ANCHO_NAVBAR` de `navegacion.ts` — ese número no se escribe suelto en ningún lado.
 - Modales con `useDisclosure()` de `@mantine/hooks`.
 - Feedback con `notifications` de `@mantine/notifications`, nunca `alert()`.
 - Fechas locales: NUNCA `new Date().toISOString()` para inputs de fecha (corre el día por timezone). Usar `dayjs().format('YYYY-MM-DD')`.
-- Tipos siempre importados de `src/types.ts`.
+- Tipos del dominio (los que representan algo que vive en la base) siempre en `src/types.ts`. Los tipos **derivados** —resultados calculados, no persistidos— viven en el módulo que los produce: `ActividadItem` en `useActividad.ts`, `EstadoSanidad` en `sanidad.ts`. `Notificacion` está en `types.ts` aunque hoy sea derivado, porque el día que exista la tabla va a ser una entidad real.
 
 ## NO tocar
 
@@ -91,4 +116,8 @@ RPCs (SECURITY DEFINER): `aceptar_invitacion(p_token)` y `obtener_miembros_campo
 - `npm run dev` — servidor local
 - `npx tsc -p tsconfig.app.json --noEmit` — chequeo de tipos rápido. **No usar `npx tsc --noEmit` a secas**: el `tsconfig.json` raíz es solo un archivo de `references` con `"files": []`, compila cero archivos y sale con código 0 sin chequear nada.
 - `npm run build` — build de producción (usa `tsc -b`, que sí sigue las `references` correctamente — este comando no tiene el problema de arriba)
-- `npm run lint` — ESLint
+- `npm run lint` — ESLint. **Ojo:** hoy falla con 2 errores preexistentes de `no-explicit-any` (`types.ts` en `datos_extra` y `useActividad.ts`). Si agregás algo, mirá que no sumen errores nuevos; los `exhaustive-deps` son warnings y están en todo el repo.
+- Verificar la lógica pura de sanidad (sin levantar la UI ni tocar Supabase):
+  ```
+  npx esbuild scripts/verificar-sanidad.ts --bundle --platform=node --format=esm --outfile=tmp.mjs && node tmp.mjs
+  ```

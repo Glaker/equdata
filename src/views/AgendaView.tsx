@@ -23,45 +23,22 @@ import { IconPlus, IconTrash } from '@tabler/icons-react';
 import { useAgenda } from '../hooks/useAgenda';
 import { useCaballos } from '../hooks/useCaballos';
 import ItemLista, { Lista } from '../components/ItemLista';
-import { esCaballoActivo } from '../types';
+import {
+  colorUrgencia,
+  esCaballoActivo,
+  labelUrgencia,
+  textoCountdown,
+  urgenciaTarea,
+} from '../types';
 import type { AgendaItem } from '../types';
 
 interface Props {
   campoId: string;
+  /** Abre el modal de alta al montar: atajo "Nueva tarea" desde Inicio. */
+  abrirNuevaTarea?: boolean;
 }
 
-type Urgencia = 'vencida' | 'proxima' | 'futura';
-
-const colorUrgencia: Record<Urgencia, string> = {
-  vencida: 'red',
-  proxima: 'orange',
-  futura: 'marino',
-};
-
-const labelUrgencia: Record<Urgencia, string> = {
-  vencida: 'Vencida',
-  proxima: 'Próxima',
-  futura: 'Programada',
-};
-
-function urgencia(t: AgendaItem): Urgencia {
-  const hoy = dayjs().startOf('day');
-  const fecha = dayjs(t.fecha_programada + 'T00:00:00');
-  const diff = fecha.diff(hoy, 'day');
-  if (diff < 0) return 'vencida';
-  if (diff <= t.dias_anticipacion) return 'proxima';
-  return 'futura';
-}
-
-function textoCountdown(t: AgendaItem): string {
-  const hoy = dayjs().startOf('day');
-  const diff = dayjs(t.fecha_programada + 'T00:00:00').diff(hoy, 'day');
-  if (diff === 0) return 'Vence hoy';
-  if (diff > 0) return `Vence en ${diff} día${diff === 1 ? '' : 's'}`;
-  return `Vencida hace ${Math.abs(diff)} día${Math.abs(diff) === 1 ? '' : 's'}`;
-}
-
-function AgendaView({ campoId }: Props) {
+function AgendaView({ campoId, abrirNuevaTarea }: Props) {
   const { tareas, loading, fetchAgenda, addTarea, toggleCompletado, deleteTarea } = useAgenda();
   const { caballos, fetchCaballos } = useCaballos();
 
@@ -83,6 +60,13 @@ function AgendaView({ campoId }: Props) {
     });
 
   const [modalOpened, { open: openModal, close: closeModal }] = useDisclosure();
+
+  // Solo al montar: si el usuario llegó desde el atajo de Inicio, que ya
+  // aparezca el formulario en vez de obligarlo a buscar el botón.
+  useEffect(() => {
+    if (abrirNuevaTarea) openModal();
+  }, []);
+
   const [tForm, setTForm] = useState({
     titulo: '',
     descripcion: '',
@@ -169,7 +153,7 @@ function AgendaView({ campoId }: Props) {
         ) : (
           <Lista>
             {visibles.map((t) => {
-              const urg = urgencia(t);
+              const urg = urgenciaTarea(t);
               return (
                 <ItemLista
                   key={t.id}

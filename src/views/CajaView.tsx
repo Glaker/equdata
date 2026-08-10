@@ -21,13 +21,11 @@ import { notifications } from '@mantine/notifications';
 import { IconPlus } from '@tabler/icons-react';
 import { useCaja } from '../hooks/useCaja';
 import ItemLista, { Lista } from '../components/ItemLista';
+import { formatoARS } from '../formato';
 
 interface Props {
   campoId: string;
 }
-
-const formatoARS = (n: number) =>
-  `$${n.toLocaleString('es-AR', { minimumFractionDigits: 0 })}`;
 
 function CajaView({ campoId }: Props) {
   const { movimientos, loading, fetchMovimientos, addMovimiento } = useCaja();
