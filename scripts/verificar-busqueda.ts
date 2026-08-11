@@ -56,6 +56,12 @@ const hacienda: Caballo[] = [
     sexo: 'MACHO', categoria: 'CAPADO', generacion: null,
     potrero_id: 'pA', potrero: { id: 'pA', nombre: 'Norte' },
   }),
+  // Nombre de dos palabras: tiene que encontrarse por cualquiera de las dos.
+  caballo({
+    id: '5', nombre: 'Don Trueno', microchip: null,
+    sexo: 'MACHO', categoria: 'PADRILLO', generacion: 'P-25',
+    potrero_id: null, potrero: null,
+  }),
 ];
 
 const ids = (cs: Caballo[]) => cs.map((c) => c.id).sort().join(',');
@@ -63,21 +69,33 @@ const ids = (cs: Caballo[]) => cs.map((c) => c.id).sort().join(',');
 console.log('\nSin criterios');
 {
   const r = filtrarCaballos(hacienda, CRITERIOS_VACIOS);
-  chequear('devuelve la lista entera', r.length === 4, r.length);
+  chequear('devuelve la lista entera', r.length === hacienda.length, r.length);
   chequear('hayAlgoAplicado es false', !hayAlgoAplicado(CRITERIOS_VACIOS));
   chequear('contarFiltros es 0', contarFiltros(CRITERIOS_VACIOS) === 0);
 }
 
-console.log('\nBuscar por nombre');
+console.log('\nBuscar por nombre — tiene que EMPEZAR con lo buscado');
 {
   const buscar = (texto: string) => ids(filtrarCaballos(hacienda, { ...CRITERIOS_VACIOS, texto }));
-  chequear('coincidencia exacta', buscar('Luna') === '2');
+  chequear('nombre completo', buscar('Luna') === '2');
   chequear('ignora mayúsculas', buscar('luna') === '2');
   chequear('ignora tildes: "relampago" encuentra a Relámpago', buscar('relampago') === '1');
   chequear('ignora tildes al revés: "Relámpago" con acento también', buscar('Relámpago') === '1');
-  chequear('coincidencia parcial en el medio', buscar('orment') === '3');
   chequear('espacios de sobra no rompen', buscar('  luna  ') === '2');
   chequear('sin coincidencias devuelve vacío', buscar('Pegaso') === '');
+
+  // El caso que pidió Tomás: la letra del medio NO trae el animal.
+  chequear('"t" trae a Tormenta y a Don Trueno', buscar('t') === '3,5', buscar('t'));
+  chequear('"u" NO trae a Trueno (no empieza con u)',
+    !buscar('u').includes('5'), buscar('u'));
+  chequear('"orment" NO trae a Tormenta (empieza con t)', buscar('orment') === '');
+  chequear('"ayo" NO trae a Rayo', buscar('ayo') === '');
+  chequear('"tor" sí trae a Tormenta', buscar('tor') === '3');
+
+  // Nombres de dos palabras: cualquiera de las dos sirve de entrada.
+  chequear('"don" trae a Don Trueno', buscar('don') === '5');
+  chequear('"trueno" trae a Don Trueno (segunda palabra)', buscar('trueno') === '5');
+  chequear('"rueno" NO lo trae (arranca en el medio)', buscar('rueno') === '');
 }
 
 console.log('\nBuscar por microchip');
@@ -95,9 +113,9 @@ console.log('\nFiltros');
   const f = (c: Partial<typeof CRITERIOS_VACIOS>) =>
     ids(filtrarCaballos(hacienda, { ...CRITERIOS_VACIOS, ...c }));
   chequear('por sexo', f({ sexo: 'HEMBRA' }) === '2,3');
-  chequear('por categoría', f({ categoria: 'PADRILLO' }) === '1');
+  chequear('por categoría', f({ categoria: 'PADRILLO' }) === '1,5');
   chequear('por potrero', f({ potreroId: 'pA' }) === '1,4');
-  chequear('por "sin potrero"', f({ potreroId: SIN_POTRERO }) === '3');
+  chequear('por "sin potrero"', f({ potreroId: SIN_POTRERO }) === '3,5');
   chequear('por generación', f({ generacion: 'P-24' }) === '1,3');
   chequear('dos filtros se acumulan', f({ sexo: 'HEMBRA', generacion: 'P-24' }) === '3');
   chequear('filtro + texto se acumulan', f({ sexo: 'MACHO', texto: 'rayo' }) === '4');

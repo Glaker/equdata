@@ -38,15 +38,30 @@ export const hayAlgoAplicado = (c: CriteriosBusqueda): boolean =>
   c.texto.trim() !== '' || contarFiltros(c) > 0;
 
 /**
- * ¿El texto buscado aparece en el nombre o en el microchip?
+ * El nombre EMPIEZA con lo buscado, no lo contiene.
+ *
+ * Escribir "t" trae a Trueno; escribir "u" no, aunque la "u" esté adentro.
+ * Buscar por el medio de la palabra devuelve coincidencias que el usuario no
+ * pidió y ensucia la lista justo cuando la está achicando.
+ *
+ * Se prueba palabra por palabra para que un animal llamado "Don Trueno"
+ * aparezca tanto con "don" como con "trueno" — pero nunca con "rueno".
+ */
+const empiezaConLoBuscado = (nombre: string, buscado: string): boolean =>
+  nombre.split(/\s+/).some((palabra) => palabra.startsWith(buscado));
+
+/**
+ * ¿El texto buscado corresponde al nombre o al microchip?
  *
  * Son dos comparaciones distintas a propósito:
  *
- * - **Nombre**: sin tildes ni mayúsculas, porque nadie tipea "Relámpago" con
- *   el acento cuando está buscando apurado.
- * - **Microchip**: sólo dígitos de los dos lados, porque el usuario lo lee de
- *   un lector o de una libreta y lo tipea con puntos, guiones o nada. Si un
- *   lado normaliza y el otro no, buscar el chip que tenés en la mano falla.
+ * - **Nombre**: por el comienzo (ver arriba), sin tildes ni mayúsculas, porque
+ *   nadie tipea "Relámpago" con el acento cuando está buscando apurado.
+ * - **Microchip**: por cualquier parte, y sólo dígitos de los dos lados. Acá
+ *   sí conviene buscar por el medio: un chip son 15 dígitos y la gente se
+ *   acuerda de los últimos, o lee un pedazo de la libreta. Además se tipea con
+ *   puntos, guiones o nada, así que si un lado normaliza y el otro no, buscar
+ *   el chip que tenés en la mano falla.
  *
  * Un texto sin dígitos nunca se compara contra el microchip: buscar "yegua"
  * no tiene por qué traer animales por su número.
@@ -55,7 +70,7 @@ export function coincideTexto(caballo: Pick<Caballo, 'nombre' | 'microchip'>, te
   const buscado = normalizarTexto(texto);
   if (buscado === '') return true;
 
-  if (normalizarTexto(caballo.nombre).includes(buscado)) return true;
+  if (empiezaConLoBuscado(normalizarTexto(caballo.nombre), buscado)) return true;
 
   const digitos = soloDigitos(texto);
   if (digitos !== '' && caballo.microchip) {

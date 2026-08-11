@@ -22,9 +22,11 @@
 
 ## Hecho — rama `buscador-hacienda`
 
-- **Buscador en Hacienda** por nombre y microchip. El microchip se compara por
-  dígitos, así que da igual tipearlo con puntos o sin nada; el nombre ignora
-  tildes y mayúsculas.
+- **Buscador en Hacienda** por nombre y microchip. El nombre se busca **por el
+  comienzo** (con "t" aparece Trueno, con "u" no), ignorando tildes y
+  mayúsculas, y palabra por palabra para que "Don Trueno" se encuentre con
+  cualquiera de las dos. El microchip se compara por dígitos y por cualquier
+  parte, porque son 15 números y uno se acuerda de los últimos.
 - **Filtros** por categoría, sexo, potrero y generación, en un panel que se
   despliega. El botón muestra cuántos hay puestos — sin eso el usuario se queda
   con un filtro activo y cree que perdió animales.
