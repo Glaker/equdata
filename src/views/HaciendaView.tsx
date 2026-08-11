@@ -3,19 +3,35 @@ import {
   Badge,
   Button,
   Center,
+  Collapse,
   Group,
   Loader,
   Paper,
   SegmentedControl,
+  Select,
   SimpleGrid,
   Stack,
   Text,
+  TextInput,
   Title,
 } from '@mantine/core';
-import { IconPlus } from '@tabler/icons-react';
+import { useDisclosure } from '@mantine/hooks';
+import { IconFilter, IconPlus, IconSearch, IconX } from '@tabler/icons-react';
 import { useCaballos } from '../hooks/useCaballos';
 import ItemLista, { Lista } from '../components/ItemLista';
+import { LABEL_CATEGORIA } from '../formato';
+import {
+  CRITERIOS_VACIOS,
+  contarFiltros,
+  filtrarCaballos,
+  hayAlgoAplicado,
+  opcionesDeGeneracion,
+  opcionesDePotrero,
+} from '../busqueda';
+import type { CriteriosBusqueda } from '../busqueda';
+import { CATEGORIAS } from '../validaciones';
 import { colorEstado, esCaballoActivo } from '../types';
+import type { CategoriaCaballo, SexoCaballo } from '../types';
 
 interface Props {
   campoId: string;
@@ -28,17 +44,37 @@ type Listado = 'activos' | 'bajas';
 function HaciendaView({ campoId, onNuevo, onVerFicha }: Props) {
   const { caballos, loading, fetchCaballos } = useCaballos();
   const [listado, setListado] = useState<Listado>('activos');
+  const [criterios, setCriterios] = useState<CriteriosBusqueda>(CRITERIOS_VACIOS);
+  const [filtrosAbiertos, { toggle: toggleFiltros }] = useDisclosure(false);
 
   useEffect(() => {
     void fetchCaballos(campoId);
   }, [campoId]);
 
-  // Las métricas se calculan SIEMPRE sobre la hacienda activa,
-  // sin importar qué listado esté visible.
+  // Las métricas se calculan SIEMPRE sobre la hacienda activa completa, sin
+  // importar el listado ni los filtros. Si al filtrar por "Yegua" el número
+  // grande pasara de 42 a 12, el usuario ya no sabría cuántos animales tiene.
   const activos = caballos.filter(esCaballoActivo);
   const bajas = caballos.filter((c) => !esCaballoActivo(c));
 
-  const visibles = listado === 'activos' ? activos : bajas;
+  const delListado = listado === 'activos' ? activos : bajas;
+  const visibles = filtrarCaballos(delListado, criterios);
+
+  // Las opciones salen del listado que se está mirando: no tiene sentido
+  // ofrecer un potrero que sólo tienen animales dados de baja mientras estás
+  // en la hacienda activa.
+  const potreros = opcionesDePotrero(delListado);
+  const generaciones = opcionesDeGeneracion(delListado);
+
+  const filtrosPuestos = contarFiltros(criterios);
+  const algoAplicado = hayAlgoAplicado(criterios);
+
+  const setCriterio = <K extends keyof CriteriosBusqueda>(
+    key: K,
+    val: CriteriosBusqueda[K],
+  ) => setCriterios((prev) => ({ ...prev, [key]: val }));
+
+  const limpiar = () => setCriterios(CRITERIOS_VACIOS);
 
   return (
     <Stack gap="md">
@@ -77,16 +113,117 @@ function HaciendaView({ campoId, onNuevo, onVerFicha }: Props) {
         style={{ alignSelf: 'flex-start' }}
       />
 
+      {/* El buscador queda SIEMPRE visible porque es el 80% del uso; los
+          filtros se despliegan, que en un celular es la diferencia entre ver
+          un animal o no ver ninguno sin scrollear. */}
+      <Group gap="sm" wrap="nowrap" align="flex-start">
+        <TextInput
+          style={{ flex: 1 }}
+          placeholder="Buscar por nombre o microchip"
+          aria-label="Buscar animal por nombre o microchip"
+          leftSection={<IconSearch size={18} />}
+          value={criterios.texto}
+          onChange={(e) => setCriterio('texto', e.currentTarget.value)}
+          rightSection={criterios.texto !== '' ? (
+            <IconX
+              size={18}
+              role="button"
+              aria-label="Borrar búsqueda"
+              style={{ cursor: 'pointer' }}
+              onClick={() => setCriterio('texto', '')}
+            />
+          ) : undefined}
+        />
+        {/* El contador en el botón es lo que evita el bug clásico de este
+            patrón: quedarse con un filtro puesto sin darse cuenta y creer
+            que faltan animales. */}
+        <Button
+          variant={filtrosPuestos > 0 ? 'filled' : 'default'}
+          leftSection={<IconFilter size={18} />}
+          onClick={toggleFiltros}
+          aria-expanded={filtrosAbiertos}
+        >
+          Filtros{filtrosPuestos > 0 ? ` (${filtrosPuestos})` : ''}
+        </Button>
+      </Group>
+
+      <Collapse in={filtrosAbiertos}>
+        <Paper withBorder p="md" radius="md">
+          <SimpleGrid cols={{ base: 1, sm: 2, md: 4 }} spacing="sm">
+            <Select
+              label="Categoría"
+              placeholder="Todas"
+              clearable
+              data={CATEGORIAS.map((c) => ({ value: c, label: LABEL_CATEGORIA[c] }))}
+              value={criterios.categoria}
+              onChange={(v) => setCriterio('categoria', v as CategoriaCaballo | null)}
+            />
+            <Select
+              label="Sexo"
+              placeholder="Todos"
+              clearable
+              data={[
+                { value: 'MACHO', label: 'Macho' },
+                { value: 'HEMBRA', label: 'Hembra' },
+              ]}
+              value={criterios.sexo}
+              onChange={(v) => setCriterio('sexo', v as SexoCaballo | null)}
+            />
+            <Select
+              label="Potrero"
+              placeholder="Todos"
+              clearable
+              disabled={potreros.length === 0}
+              data={potreros}
+              value={criterios.potreroId}
+              onChange={(v) => setCriterio('potreroId', v)}
+            />
+            <Select
+              label="Generación"
+              placeholder="Todas"
+              clearable
+              disabled={generaciones.length === 0}
+              data={generaciones}
+              value={criterios.generacion}
+              onChange={(v) => setCriterio('generacion', v)}
+            />
+          </SimpleGrid>
+
+          {algoAplicado && (
+            <Button variant="subtle" mt="sm" onClick={limpiar}>
+              Limpiar todo
+            </Button>
+          )}
+        </Paper>
+      </Collapse>
+
+      {/* Sólo cuando hay algo aplicado: sin filtros, "42 de 42" es ruido. */}
+      {algoAplicado && !loading && (
+        <Text size="sm" c="dimmed">
+          Mostrando {visibles.length} de {delListado.length}.
+        </Text>
+      )}
+
       {loading ? (
         <Center py="xl"><Loader /></Center>
       ) : visibles.length === 0 ? (
         <Center py="xl">
           <Stack align="center" gap="xs">
-            <Text c="dimmed">
-              {listado === 'activos'
-                ? 'No hay animales registrados todavía.'
-                : 'No hay animales dados de baja.'}
+            {/* "No hay animales" y "ninguno coincide" NO son lo mismo: con el
+                primer mensaje, alguien con un filtro puesto cree que perdió
+                los datos. */}
+            <Text c="dimmed" ta="center">
+              {algoAplicado
+                ? 'Ningún animal coincide con la búsqueda.'
+                : listado === 'activos'
+                  ? 'No hay animales registrados todavía.'
+                  : 'No hay animales dados de baja.'}
             </Text>
+            {algoAplicado && (
+              <Button variant="light" onClick={limpiar}>
+                Limpiar búsqueda
+              </Button>
+            )}
           </Stack>
         </Center>
       ) : (
@@ -102,7 +239,7 @@ function HaciendaView({ campoId, onNuevo, onVerFicha }: Props) {
                   {c.estado}
                 </Badge>
               }
-              secundario={c.categoria}
+              secundario={LABEL_CATEGORIA[c.categoria]}
               terciario={c.potrero?.nombre ? `Potrero: ${c.potrero.nombre}` : undefined}
               onClick={() => onVerFicha(c.id)}
             />

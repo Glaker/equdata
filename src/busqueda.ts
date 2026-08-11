@@ -1,0 +1,129 @@
+// Búsqueda y filtrado de la hacienda.
+//
+// Lógica pura, sin React: se ejercita desde un script con datos ficticios.
+// El filtrado es en memoria a propósito — useCaballos ya trae la lista
+// completa del campo y el plan tope hoy en 20 animales, así que no hay nada
+// que ganar mandándolo a la base y sí algo que perder (una query por tecla).
+import { normalizarTexto, soloDigitos } from './formato';
+import type { Caballo, CategoriaCaballo, SexoCaballo } from './types';
+
+/** Valor centinela del filtro de potrero para "los que no tienen ninguno". */
+export const SIN_POTRERO = 'SIN_POTRERO';
+
+export interface CriteriosBusqueda {
+  /** Se compara contra nombre y microchip a la vez. */
+  texto: string;
+  categoria: CategoriaCaballo | null;
+  sexo: SexoCaballo | null;
+  /** Un id de potrero, o SIN_POTRERO. */
+  potreroId: string | null;
+  generacion: string | null;
+}
+
+export const CRITERIOS_VACIOS: CriteriosBusqueda = {
+  texto: '',
+  categoria: null,
+  sexo: null,
+  potreroId: null,
+  generacion: null,
+};
+
+/** Cuántos filtros hay puestos. El buscador NO cuenta: se ve solo. */
+export function contarFiltros(c: CriteriosBusqueda): number {
+  return [c.categoria, c.sexo, c.potreroId, c.generacion]
+    .filter((v) => v !== null).length;
+}
+
+export const hayAlgoAplicado = (c: CriteriosBusqueda): boolean =>
+  c.texto.trim() !== '' || contarFiltros(c) > 0;
+
+/**
+ * ¿El texto buscado aparece en el nombre o en el microchip?
+ *
+ * Son dos comparaciones distintas a propósito:
+ *
+ * - **Nombre**: sin tildes ni mayúsculas, porque nadie tipea "Relámpago" con
+ *   el acento cuando está buscando apurado.
+ * - **Microchip**: sólo dígitos de los dos lados, porque el usuario lo lee de
+ *   un lector o de una libreta y lo tipea con puntos, guiones o nada. Si un
+ *   lado normaliza y el otro no, buscar el chip que tenés en la mano falla.
+ *
+ * Un texto sin dígitos nunca se compara contra el microchip: buscar "yegua"
+ * no tiene por qué traer animales por su número.
+ */
+export function coincideTexto(caballo: Pick<Caballo, 'nombre' | 'microchip'>, texto: string): boolean {
+  const buscado = normalizarTexto(texto);
+  if (buscado === '') return true;
+
+  if (normalizarTexto(caballo.nombre).includes(buscado)) return true;
+
+  const digitos = soloDigitos(texto);
+  if (digitos !== '' && caballo.microchip) {
+    return soloDigitos(caballo.microchip).includes(digitos);
+  }
+  return false;
+}
+
+/**
+ * Aplica todos los criterios. Un criterio en null no filtra nada — así el
+ * caso "sin filtros" devuelve la lista entera sin ningún caso especial.
+ */
+export function filtrarCaballos(
+  caballos: Caballo[],
+  criterios: CriteriosBusqueda,
+): Caballo[] {
+  return caballos.filter((c) => {
+    if (!coincideTexto(c, criterios.texto)) return false;
+    if (criterios.categoria && c.categoria !== criterios.categoria) return false;
+    if (criterios.sexo && c.sexo !== criterios.sexo) return false;
+
+    if (criterios.potreroId === SIN_POTRERO) {
+      if (c.potrero_id) return false;
+    } else if (criterios.potreroId && c.potrero_id !== criterios.potreroId) {
+      return false;
+    }
+
+    if (criterios.generacion && c.generacion !== criterios.generacion) return false;
+
+    return true;
+  });
+}
+
+/**
+ * Potreros que realmente tienen animales en la lista dada.
+ *
+ * Se derivan de los caballos y no se piden a la base: además de ahorrar una
+ * query, evita ofrecer un filtro que no devuelve nada. Si hay algún animal
+ * sin potrero, se agrega la opción "Sin potrero" al final.
+ */
+export function opcionesDePotrero(
+  caballos: Caballo[],
+): { value: string; label: string }[] {
+  const porId = new Map<string, string>();
+  let haySinPotrero = false;
+
+  for (const c of caballos) {
+    if (c.potrero_id && c.potrero?.nombre) porId.set(c.potrero_id, c.potrero.nombre);
+    else if (!c.potrero_id) haySinPotrero = true;
+  }
+
+  const opciones = [...porId.entries()]
+    .map(([value, label]) => ({ value, label }))
+    .sort((a, b) => a.label.localeCompare(b.label, 'es'));
+
+  if (haySinPotrero) opciones.push({ value: SIN_POTRERO, label: 'Sin potrero' });
+  return opciones;
+}
+
+/**
+ * Generaciones cargadas, ordenadas. Es texto libre (`P-24`, `P-25`), así que
+ * la única forma de listarlas es mirando qué hay cargado.
+ */
+export function opcionesDeGeneracion(caballos: Caballo[]): string[] {
+  const vistas = new Set<string>();
+  for (const c of caballos) {
+    const g = c.generacion?.trim();
+    if (g) vistas.add(g);
+  }
+  return [...vistas].sort((a, b) => a.localeCompare(b, 'es'));
+}

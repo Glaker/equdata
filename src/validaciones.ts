@@ -10,6 +10,7 @@
 // campo—; una de menos sólo deja pasar un dato feo que después se corrige.
 // Las decisiones que quedaron abiertas están marcadas con "DECISIÓN PENDIENTE".
 import { z } from 'zod';
+import { normalizarTexto, soloDigitos } from './formato';
 import { esCaballoActivo } from './types';
 import type {
   CategoriaCaballo,
@@ -134,18 +135,6 @@ export const MICROCHIP_DIGITOS = 15;
  * La comparación ignora mayúsculas y tildes — venía así del formulario.
  */
 const RAZAS_SIN_MICROCHIP_OBLIGATORIO = ['criollo', 'mestizo'];
-
-// Marcas diacríticas Unicode, escritas con escapes ASCII a propósito: el
-// rango literal se corrompe en cuanto un editor reescribe el archivo.
-const TILDES = new RegExp('[\\u0300-\\u036f]', 'g');
-
-/** Sin espacios de sobra, sin mayúsculas y sin tildes: para comparar textos
- *  que el usuario tipeó a mano y no tienen por qué coincidir carácter a
- *  carácter ("Criollo" vs " criollo", "Relámpago" vs "relampago"). */
-const normalizarTexto = (texto: string): string =>
-  texto.trim().toLowerCase().normalize('NFD').replace(TILDES, '');
-
-const soloDigitos = (texto: string): string => texto.replace(/\D/g, '');
 
 export const microchipObligatorioPorRaza = (raza: string): boolean => {
   const normalizada = normalizarTexto(raza);

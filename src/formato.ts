@@ -1,7 +1,40 @@
-// Formateo para mostrar en pantalla. Vive acá y no en types.ts porque no es
-// dominio: es presentación. Extraído al aparecer el segundo consumidor real
-// (CajaView e InicioView), no antes.
+// Presentación y normalización de texto: cómo se muestra un dato y cómo se
+// compara uno que el usuario tipeó a mano. Vive acá y no en types.ts porque
+// no es dominio.
+import type { CategoriaCaballo } from './types';
 
 /** Monto en pesos, sin decimales cuando son enteros. */
 export const formatoARS = (n: number): string =>
   `$${n.toLocaleString('es-AR', { minimumFractionDigits: 0 })}`;
+
+// Marcas diacríticas Unicode, escritas con escapes ASCII a propósito: el
+// rango literal se corrompe en cuanto un editor reescribe el archivo.
+const TILDES = new RegExp('[\\u0300-\\u036f]', 'g');
+
+/**
+ * Sin espacios de sobra, sin mayúsculas y sin tildes.
+ *
+ * Para comparar textos que el usuario tipeó a mano y no tienen por qué
+ * coincidir carácter a carácter: "Criollo" vs " criollo", "Relámpago" vs
+ * "relampago". Lo usan el control de duplicados y el buscador de Hacienda —
+ * si los dos no normalizan igual, buscar un animal por su nombre falla
+ * justo cuando el nombre tiene tilde.
+ */
+export const normalizarTexto = (texto: string): string =>
+  texto.trim().toLowerCase().normalize('NFD').replace(TILDES, '');
+
+/** Sólo los dígitos: el microchip se tipea con puntos, guiones o nada. */
+export const soloDigitos = (texto: string): string => texto.replace(/\D/g, '');
+
+/**
+ * Nombre legible de cada categoría. Única fuente: lo consumen el formulario
+ * de alta/edición y el filtro de Hacienda, y tienen que decir lo mismo.
+ */
+export const LABEL_CATEGORIA: Record<CategoriaCaballo, string> = {
+  PADRILLO: 'Padrillo',
+  CAPADO: 'Capado',
+  YEGUA: 'Yegua',
+  POTRILLO: 'Potrillo',
+  POTRILLA: 'Potrilla',
+  YEGUA_RECEPTORA: 'Yegua receptora',
+};

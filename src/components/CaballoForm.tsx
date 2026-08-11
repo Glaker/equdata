@@ -17,7 +17,9 @@ import { IconArrowLeft } from '@tabler/icons-react';
 import { useCaballos } from '../hooks/useCaballos';
 import { usePotreros } from '../hooks/usePotreros';
 import { esCaballoActivo } from '../types';
+import { LABEL_CATEGORIA } from '../formato';
 import {
+  CATEGORIAS,
   erroresDuplicados,
   erroresGenealogia,
   esquemaCaballo,
@@ -49,14 +51,13 @@ interface Props {
   onGuardar: (payload: CaballoPayload) => Promise<boolean>;
 }
 
-const CATEGORIAS: { value: CategoriaCaballo; label: string }[] = [
-  { value: 'PADRILLO', label: 'Padrillo' },
-  { value: 'CAPADO', label: 'Capado' },
-  { value: 'YEGUA', label: 'Yegua' },
-  { value: 'POTRILLO', label: 'Potrillo' },
-  { value: 'POTRILLA', label: 'Potrilla' },
-  { value: 'YEGUA_RECEPTORA', label: 'Yegua receptora' },
-];
+// Las opciones salen de la lista de categorías del dominio y del mapa de
+// etiquetas compartido con Hacienda: si mañana se agrega una categoría, el
+// Select la ofrece solo y no hay dos listas que puedan decir cosas distintas.
+const OPCIONES_CATEGORIA = CATEGORIAS.map((c) => ({
+  value: c,
+  label: LABEL_CATEGORIA[c],
+}));
 
 /**
  * Formulario de datos de un caballo, compartido por el alta y la edición.
@@ -210,7 +211,7 @@ function CaballoForm({ campoId, caballo, titulo, textoBoton, onVolver, onGuardar
             label="Categoría"
             required
             placeholder="Seleccioná"
-            data={CATEGORIAS}
+            data={OPCIONES_CATEGORIA}
             value={form.categoria || null}
             onChange={(v) => set('categoria')((v ?? '') as CategoriaCaballo | '')}
             error={errores.categoria}

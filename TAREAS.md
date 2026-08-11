@@ -20,6 +20,24 @@
   6 ítems. Se centralizó el semáforo de la agenda en `types.ts` y `formatoARS`
   en `formato.ts` (estaban duplicados en 3 vistas).
 
+## Hecho — rama `buscador-hacienda`
+
+- **Buscador en Hacienda** por nombre y microchip. El microchip se compara por
+  dígitos, así que da igual tipearlo con puntos o sin nada; el nombre ignora
+  tildes y mayúsculas.
+- **Filtros** por categoría, sexo, potrero y generación, en un panel que se
+  despliega. El botón muestra cuántos hay puestos — sin eso el usuario se queda
+  con un filtro activo y cree que perdió animales.
+- Las tarjetas de conteo NO cambian con el filtro, y aparece un
+  "Mostrando 3 de 42" cuando hay algo aplicado.
+- El vacío distingue "ningún animal coincide" de "no hay animales registrados",
+  con un botón para limpiar.
+- Lógica pura en `src/busqueda.ts`, verificada por `scripts/verificar-busqueda.ts`
+  (35 chequeos).
+- De paso: `normalizarTexto` y `soloDigitos` salieron de `validaciones.ts` a
+  `formato.ts` (los usan duplicados y buscador), y las etiquetas de categoría
+  dejaron de estar duplicadas entre `CaballoForm` y Hacienda.
+
 ## Hecho — rama `correccion-venta`
 
 - **La venta de un caballo se registraba como EGRESO.** `addEvento` insertaba el
