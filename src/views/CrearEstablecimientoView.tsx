@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { Button, Center, Paper, Stack, Text, TextInput, Title } from '@mantine/core';
-import { notifications } from '@mantine/notifications';
-import { supabase } from '../supabase';
-import { esquemaEstablecimiento, sinError, validar } from '../validaciones';
+import { Button, Center, Paper, Stack, Text, Title } from '@mantine/core';
+import CamposEstablecimiento from '../components/CamposEstablecimiento';
+import type { FormEstablecimiento } from '../components/CamposEstablecimiento';
+import { useEstablecimientos } from '../hooks/useEstablecimientos';
+import { esquemaEstablecimiento, validar } from '../validaciones';
 import type { ErroresCampo } from '../validaciones';
 
 interface Props {
@@ -10,9 +11,18 @@ interface Props {
   onCreado: () => void;
 }
 
+/**
+ * Onboarding: primer campo del usuario. El alta en sí (y la creación de la
+ * fila de suscripción si todavía no tiene) vive en `crearEstablecimiento` del
+ * hook, compartida con "Mis Establecimientos" — acá no se reimplementa.
+ *
+ * Es el único alta que NO verifica el límite del plan: sin fila en
+ * `suscripciones` no hay límite contra el cual comparar, y bloquear el primer
+ * campo dejaría al usuario sin poder entrar a la app.
+ */
 function CrearEstablecimientoView({ userId, onCreado }: Props) {
-  const [nombre, setNombre] = useState('');
-  const [renspa, setRenspa] = useState('');
+  const { crearEstablecimiento } = useEstablecimientos();
+  const [form, setForm] = useState<FormEstablecimiento>({ nombre: '', renspa: '' });
   const [loading, setLoading] = useState(false);
   const [errores, setErrores] = useState<ErroresCampo>({});
 
@@ -20,7 +30,7 @@ function CrearEstablecimientoView({ userId, onCreado }: Props) {
     // Antes esto era `if (nombre.trim() === '') return;`: el botón no hacía
     // nada y no decía por qué. En la primera pantalla de la app, eso se lee
     // como que el sistema está roto.
-    const resultado = validar(esquemaEstablecimiento, { nombre, renspa });
+    const resultado = validar(esquemaEstablecimiento, form);
     if (!resultado.ok) {
       setErrores(resultado.errores);
       return;
@@ -28,29 +38,10 @@ function CrearEstablecimientoView({ userId, onCreado }: Props) {
 
     setErrores({});
     setLoading(true);
-    const { error } = await supabase
-      .from('establecimientos')
-      .insert({
-        nombre: resultado.datos.nombre,
-        renspa: resultado.datos.renspa,
-        user_id: userId,
-      });
-
-    if (error) {
-      notifications.show({ title: 'Error', message: error.message, color: 'red' });
-      setLoading(false);
-      return;
-    }
-
-    const { error: errorSuscripcion } = await supabase
-      .from('suscripciones')
-      .insert({ user_id: userId });
-    if (errorSuscripcion) {
-      console.warn(errorSuscripcion);
-    }
-
+    const ok = await crearEstablecimiento(userId, resultado.datos);
     setLoading(false);
-    onCreado();
+
+    if (ok) onCreado();
   };
 
   return (
@@ -61,27 +52,11 @@ function CrearEstablecimientoView({ userId, onCreado }: Props) {
           <Text c="dimmed" size="sm">
             Ingresá los datos de tu establecimiento para comenzar.
           </Text>
-          <TextInput
-            label="Nombre del campo"
-            placeholder="Haras El Ombú"
-            value={nombre}
-            onChange={(e) => {
-              setNombre(e.currentTarget.value);
-              setErrores((prev) => sinError(prev, 'nombre'));
-            }}
-            required
-            error={errores.nombre}
-          />
-          <TextInput
-            label="RENSPA"
-            placeholder="11.222.3.33333/44"
-            description="Opcional — podés completarlo después."
-            value={renspa}
-            onChange={(e) => {
-              setRenspa(e.currentTarget.value);
-              setErrores((prev) => sinError(prev, 'renspa'));
-            }}
-            error={errores.renspa}
+          <CamposEstablecimiento
+            valores={form}
+            setValores={setForm}
+            errores={errores}
+            setErrores={setErrores}
           />
           <Button fullWidth mt="xs" loading={loading} onClick={handleCrear}>
             Crear campo

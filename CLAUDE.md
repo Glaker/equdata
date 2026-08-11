@@ -23,7 +23,8 @@ SaaS de gestión veterinaria para establecimientos equinos (haras, cabañas, cam
 ```
 supabase/
   migrations/        # SQL versionado: 001 schema, 002 RLS, 003 RPCs,
-                     # 004 raza, 005 corrección de ventas en caja
+                     # 004 raza, 005 corrección de ventas en caja,
+                     # 006 eliminar_establecimiento
 scripts/
   verificar-busqueda.ts      # ejercita src/busqueda.ts (ver Comandos)
   verificar-informes.ts      # ejercita src/informes.ts (ver Comandos)
@@ -33,7 +34,11 @@ scripts/
 src/
   hooks/
     useAuth.ts             # session, user, loading, signIn/signOut/signUp
-    useEstablecimientos.ts # establecimientos, rolesPorCampo, rolActual, campoId
+    useEstablecimientos.ts # establecimientos, rolesPorCampo, rolActual, campoId,
+                           # crearEstablecimiento(userId, datos) — ÚNICA implementación
+                           # del alta (crea la suscripción si falta),
+                           # updateEstablecimiento, contarDependencias,
+                           # eliminarEstablecimiento (RPC, nunca .delete())
     useCaballos.ts         # caballos, loading, fetchCaballos(establecimientoId)
     useEventos.ts          # eventos, loading, fetchEventos(caballoId), addEvento(payload), updateEstadoCaballo(caballoId, estado, detalle?)
     useAgenda.ts           # tareas, loading, fetchAgenda(establecimientoId), addTarea, toggleCompletado, deleteTarea
@@ -43,6 +48,8 @@ src/
     useSanidad.ts          # eventosSanidad, fetchSanidad(establecimientoId) — sólo los eventos, NO los caballos
     useNotificaciones.ts   # avisos, noLeidas, fetchNotificaciones(campoId, userId), marcarTodasLeidas
     useSuscripcion.ts      # verificarLimite(establecimientoId) → { permitido, limite, actual }
+                           # verificarLimiteEstablecimientos(userId) → mismo shape,
+                           # contra los campos PROPIOS del usuario
   views/             # una vista por sección del navbar
   components/        # componentes reutilizables
   navegacion.ts      # VISTAS, DESTINOS, SECCIONES + colores de nav — fuente única
@@ -82,7 +89,16 @@ true si el usuario es dueño del establecimiento o miembro en `campo_miembros`.
 | `campo_miembros` | rol (VETERINARIO/CUIDADOR), apodo, invitado_por; UNIQUE(establecimiento, user) | establecimiento_id, user_id |
 | `campo_invitaciones` | rol, token único, usado, expires_at (7 días) | establecimiento_id, creado_por |
 
-RPCs (SECURITY DEFINER): `aceptar_invitacion(p_token)` y `obtener_miembros_campo(p_campo_id)`.
+RPCs (SECURITY DEFINER): `aceptar_invitacion(p_token)`, `obtener_miembros_campo(p_campo_id)`
+y `eliminar_establecimiento(p_establecimiento_id)`.
+
+**Borrar un establecimiento va SIEMPRE por `eliminar_establecimiento`**, nunca por un
+`.delete()` desde el cliente: la función verifica en el servidor que `auth.uid()` sea el
+dueño (la UI esconde el botón, pero eso no es una garantía) y borra todo en una sola
+transacción. Las ocho FK que apuntan a `establecimientos` son `ON DELETE CASCADE`
+(caballos, potreros, eventos, imágenes, agenda, caja, campo_miembros, campo_invitaciones),
+así que un único DELETE arrastra el campo entero; `suscripciones` no cuelga del
+establecimiento sino del usuario y sobrevive a propósito.
 
 ## Reglas críticas de negocio
 

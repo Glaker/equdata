@@ -2,6 +2,7 @@
 // La consumen el sidebar de desktop y el bottom nav de mobile — no duplicar
 // esta lista en ningún componente.
 import {
+  IconBuildingWarehouse,
   IconCalendarEvent,
   IconCash,
   IconHome,
@@ -16,7 +17,8 @@ export type Vista =
   | 'agenda'
   | 'potreros'
   | 'caja'
-  | 'actividad';
+  | 'actividad'
+  | 'misEstablecimientos';
 export type VistaKey = Vista | 'altaCaballo' | 'fichaCaballo';
 
 export interface DestinoNav {
@@ -63,9 +65,23 @@ export const VISTAS: Record<Vista, DestinoNav> = {
     label: 'Registro de Actividad', labelCorto: 'Actividad',
     seccion: 'REPORTES', icono: IconReportAnalytics, primario: false,
   },
+  // Sección propia, separada de ESTABLECIMIENTO: aquella habla de lo que hay
+  // adentro del campo activo (potreros, caja), ésta administra los campos en
+  // sí. Secundaria a propósito — se entra a crear o corregir un campo cada
+  // muerte de obispo, no todos los días.
+  misEstablecimientos: {
+    label: 'Mis Establecimientos', labelCorto: 'Campos',
+    seccion: 'MI CUENTA', icono: IconBuildingWarehouse, primario: false,
+  },
 };
 
-export const SECCIONES = ['GENERAL', 'EQUINOS', 'ESTABLECIMIENTO', 'REPORTES'];
+export const SECCIONES = [
+  'GENERAL',
+  'EQUINOS',
+  'ESTABLECIMIENTO',
+  'REPORTES',
+  'MI CUENTA',
+];
 
 export const DESTINOS = Object.entries(VISTAS) as [Vista, DestinoNav][];
 

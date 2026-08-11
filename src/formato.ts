@@ -1,7 +1,7 @@
 // Presentación y normalización de texto: cómo se muestra un dato y cómo se
 // compara uno que el usuario tipeó a mano. Vive acá y no en types.ts porque
 // no es dominio.
-import type { CategoriaCaballo, EstadoCaballo } from './types';
+import type { CategoriaCaballo, EstadoCaballo, RolCampo } from './types';
 
 /** Monto en pesos, sin decimales cuando son enteros. */
 export const formatoARS = (n: number): string =>
@@ -45,4 +45,12 @@ export const LABEL_ESTADO: Record<EstadoCaballo, string> = {
   VENDIDO: 'Vendido',
   MUERTO: 'Muerto',
   ELIMINADO: 'Eliminado',
+};
+
+/** Nombre legible del rol del usuario en un campo. "DUENO" no se muestra
+ *  crudo: en pantalla se lee "Dueño". */
+export const LABEL_ROL: Record<RolCampo, string> = {
+  DUENO: 'Dueño',
+  VETERINARIO: 'Veterinario',
+  CUIDADOR: 'Cuidador',
 };

@@ -23,6 +23,7 @@ import PotrerosView from './views/PotrerosView';
 import CajaView from './views/CajaView';
 import AgendaView from './views/AgendaView';
 import ActividadView from './views/ActividadView';
+import MisEstablecimientosView from './views/MisEstablecimientosView';
 import SidebarNav from './components/SidebarNav';
 import BottomNav from './components/BottomNav';
 import CampanaNotificaciones from './components/CampanaNotificaciones';
@@ -48,7 +49,7 @@ const PADDING_HEADER = 16;
 function App() {
   const { session, user, loading: authLoading, signIn, signUp, signOut } = useAuth();
   const {
-    establecimientos, campoId, setCampoId,
+    establecimientos, rolesPorCampo, campoId, setCampoId,
     loadEstablecimientos, loading: estLoading,
   } = useEstablecimientos();
   const [vista, setVista] = useState<VistaKey>('inicio');
@@ -316,6 +317,16 @@ function App() {
           ) : (
             <Center py="xl"><Text c="dimmed">Seleccioná un campo.</Text></Center>
           )
+        ) : vista === 'misEstablecimientos' ? (
+          // No depende de campoId: administra los campos, no lo que hay
+          // adentro de uno. Si se borra el último, la recarga deja la lista
+          // vacía y App vuelve solo a CrearEstablecimientoView.
+          <MisEstablecimientosView
+            userId={user!.id}
+            establecimientos={establecimientos}
+            rolesPorCampo={rolesPorCampo}
+            onCambios={() => loadEstablecimientos(user!.id)}
+          />
         ) : vista === 'actividad' ? (
           campoId ? (
             <ActividadView campoId={campoId} nombreCampo={nombreCampo} />

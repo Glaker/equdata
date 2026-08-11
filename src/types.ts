@@ -205,6 +205,16 @@ export const colorEstado = (estado: EstadoCaballo): string =>
     ELIMINADO: 'red',
   })[estado];
 
+// Color del badge de rol en un campo. Única fuente de verdad, igual que
+// colorEstado: el dueño se distingue del resto (es el único que puede editar
+// o borrar el campo), veterinario y cuidador se leen como participantes.
+export const colorRol = (rol: RolCampo): string =>
+  ({
+    DUENO: 'marino',
+    VETERINARIO: 'verde',
+    CUIDADOR: 'gray',
+  })[rol];
+
 // ---------------------------------------------------------------------------
 // Eventos que mueven plata
 // ---------------------------------------------------------------------------
