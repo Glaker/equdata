@@ -1,0 +1,47 @@
+/*
+ * Pantalla partida del login.
+ *
+ * Por qué un CSS module y no props de Mantine: el filo dorado cambia de LADO
+ * según el tamaño de pantalla — abajo del panel cuando está apilado en mobile,
+ * a la derecha cuando está al costado en desktop. Las props de borde de Mantine
+ * no aceptan valores responsive, y resolverlo renderizando dos elementos
+ * distintos con visibleFrom/hiddenFrom duplicaría el panel entero.
+ *
+ * 48em es el breakpoint `sm` de Mantine: el mismo que usa el AppShell para
+ * decidir entre sidebar y bottom nav. Si alguna vez se cambia allá, cambiarlo
+ * acá también o el login se va a partir en un ancho distinto que el resto.
+ *
+ * El color entra como custom property desde el componente, igual que en
+ * nav.module.css — la constante vive en navegacion.ts y no se hardcodea acá.
+ */
+.panel {
+  border-bottom: 3px solid var(--dorado-filo);
+}
+
+/*
+ * El tamaño del logo va por CSS y no por la prop `size` del componente porque
+ * tiene que cambiar con el breakpoint, y esa prop no acepta valores
+ * responsive. El CSS le gana a los atributos width/height del SVG.
+ * En mobile va más chico para que la banda no empuje el formulario fuera de
+ * pantalla.
+ */
+.logo svg {
+  width: 60px;
+  height: 60px;
+}
+
+@media (min-width: 48em) {
+  .logo svg {
+    width: 88px;
+    height: 88px;
+  }
+}
+
+@media (min-width: 48em) {
+  .panel {
+    /* Mitad y mitad: la divisoria cae en el centro exacto de la pantalla. */
+    flex: 0 0 50%;
+    border-bottom: none;
+    border-right: 3px solid var(--dorado-filo);
+  }
+}

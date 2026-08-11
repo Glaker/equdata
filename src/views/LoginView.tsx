@@ -1,9 +1,10 @@
 import { useState } from 'react';
+import type { CSSProperties } from 'react';
 import {
   Anchor,
   Box,
   Button,
-  Center,
+  Flex,
   Paper,
   PasswordInput,
   Stack,
@@ -12,9 +13,11 @@ import {
   Title,
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
-import { IconHorse } from '@tabler/icons-react';
+import LogoEquData from '../components/LogoEquData';
+import { NAV_ACENTO, NAV_COLOR_INACTIVO } from '../navegacion';
 import { esquemaCredenciales, sinError, validar } from '../validaciones';
 import type { ErroresCampo } from '../validaciones';
+import classes from './login.module.css';
 
 interface Props {
   signIn: (email: string, password: string) => Promise<{ error: Error | null }>;
@@ -58,66 +61,127 @@ function LoginView({ signIn, signUp }: Props) {
   };
 
   return (
-    <Center h="100vh">
-      <Paper withBorder p="xl" radius="md" w={360}>
-        <Stack gap="sm">
-          <Box
-            w={40}
-            h={40}
-            bg="marino.6"
-            style={{
-              borderRadius: 9,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <IconHorse size={22} color="white" stroke={1.5} />
-          </Box>
+    // 100dvh y no 100vh: en el celular, vh cuenta la barra de direcciones que
+    // después se esconde, y el panel quedaba cortado al cargar.
+    <Flex mih="100dvh" direction={{ base: 'column', sm: 'row' }}>
+      {/*
+        Panel de marca. Al costado en desktop, banda compacta arriba en mobile.
+        Es el único lugar de toda la app donde se le puede explicar a alguien
+        que llega por primera vez qué es EquData — adentro ya se asume que sabe.
+      */}
+      <Stack
+        className={classes.panel}
+        style={{ '--dorado-filo': NAV_ACENTO } as CSSProperties}
+        bg="marino.6"
+        px={{ base: 'lg', sm: 'xl' }}
+        py={{ base: 'xl', sm: '2.5rem' }}
+        gap="sm"
+        align="center"
+        justify="center"
+      >
+        <Box className={classes.logo}>
+          <LogoEquData size={88} />
+        </Box>
 
-          <Title order={2} c="marino.6">EquData</Title>
-          <Text c="dimmed" size="sm">Gestión veterinaria equina</Text>
+        <Title
+          order={1}
+          c="white"
+          ta="center"
+          fz={{ base: '2.5rem', sm: '3.75rem' }}
+          lh={1.05}
+        >
+          EquData
+        </Title>
 
-          <TextInput
-            mt="md"
-            label="Email"
-            placeholder="nombre@ejemplo.com"
-            value={email}
-            onChange={(e) => {
-              setEmail(e.currentTarget.value);
-              setErrores((prev) => sinError(prev, 'email'));
-            }}
-            error={errores.email}
-          />
+        {/* Debajo de la marca y más chica: acompaña, no compite. */}
+        <Text
+          c="white"
+          fw={500}
+          ta="center"
+          fz={{ base: '1rem', sm: '1.25rem' }}
+          lh={1.35}
+          maw={420}
+        >
+          Todo el campo, en el bolsillo.
+        </Text>
 
-          <PasswordInput
-            label="Contraseña"
-            placeholder="••••••••"
-            value={password}
-            onChange={(e) => {
-              setPassword(e.currentTarget.value);
-              setErrores((prev) => sinError(prev, 'password'));
-            }}
-            onKeyDown={(e) => { if (e.key === 'Enter') handleSubmit(); }}
-            error={errores.password}
-          />
+        {/*
+          Sobre marino nunca `dimmed`: el mínimo es blanco al 82%, que es la
+          misma constante que usa el texto inactivo del navbar.
+          Se oculta en mobile para que la banda no empuje el formulario fuera
+          de pantalla — ahí la frase de arriba ya dice de qué se trata.
+        */}
+        {/* maw ancho a propósito: con 330px esta línea se partía en tres
+            renglones cortos y quedaba como una columnita perdida en el medio
+            del panel. A 480 entra en dos, y acompaña al ancho del cuadrante. */}
+        <Text
+          visibleFrom="sm"
+          size="md"
+          ta="center"
+          mt="xs"
+          maw={480}
+          style={{ color: NAV_COLOR_INACTIVO }}
+        >
+          Hacienda, sanidad, agenda y caja de tu establecimiento, en un solo lugar.
+        </Text>
+      </Stack>
 
-          <Button fullWidth mt="xs" loading={loading} onClick={handleSubmit}>
-            {modo === 'login' ? 'Iniciar sesión' : 'Registrarse'}
-          </Button>
+      {/* Lado del formulario: lienzo gris con la tarjeta blanca encima, la
+          misma regla que usa el resto de la app. Blanco liso dejaba el
+          formulario flotando sin nada contra qué recortarse. */}
+      <Flex flex={1} align="center" justify="center" bg="gray.0" p="xl">
+        <Paper withBorder radius="md" p="xl" w="100%" maw={420}>
+          <Stack gap="sm">
+            <Title order={2} fz="1.5rem">
+              {modo === 'login' ? 'Iniciar sesión' : 'Crear una cuenta'}
+            </Title>
 
-          <Text ta="center" size="sm" c="dimmed">
-            {modo === 'login' ? '¿Sin cuenta? ' : '¿Ya tenés cuenta? '}
-            <Anchor
-              size="sm"
-              onClick={() => setModo(modo === 'login' ? 'registro' : 'login')}
-            >
-              {modo === 'login' ? 'Registrarse' : 'Iniciar sesión'}
-            </Anchor>
-          </Text>
-        </Stack>
-      </Paper>
-    </Center>
+            <TextInput
+              mt="xs"
+              label="Email"
+              placeholder="nombre@ejemplo.com"
+              value={email}
+              onChange={(e) => {
+                setEmail(e.currentTarget.value);
+                setErrores((prev) => sinError(prev, 'email'));
+              }}
+              error={errores.email}
+            />
+
+            <PasswordInput
+              label="Contraseña"
+              placeholder="••••••••"
+              value={password}
+              onChange={(e) => {
+                setPassword(e.currentTarget.value);
+                setErrores((prev) => sinError(prev, 'password'));
+              }}
+              onKeyDown={(e) => { if (e.key === 'Enter') handleSubmit(); }}
+              error={errores.password}
+            />
+
+            <Button fullWidth mt="xs" loading={loading} onClick={handleSubmit}>
+              {modo === 'login' ? 'Iniciar sesión' : 'Registrarse'}
+            </Button>
+
+            <Text ta="center" size="sm" c="dimmed">
+              {modo === 'login' ? '¿Sin cuenta? ' : '¿Ya tenés cuenta? '}
+              <Anchor
+                size="sm"
+                onClick={() => {
+                  setModo(modo === 'login' ? 'registro' : 'login');
+                  // El error de una contraseña corta no aplica al otro modo, y
+                  // dejarlo puesto hace pensar que el formulario está trabado.
+                  setErrores({});
+                }}
+              >
+                {modo === 'login' ? 'Registrarse' : 'Iniciar sesión'}
+              </Anchor>
+            </Text>
+          </Stack>
+        </Paper>
+      </Flex>
+    </Flex>
   );
 }
 
