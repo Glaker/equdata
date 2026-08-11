@@ -9,6 +9,7 @@ SaaS de gestión veterinaria para establecimientos equinos (haras, cabañas, cam
 - Supabase (auth, Postgres con RLS, storage) — Project ID: `badjjdcftdfjzigwnblg`, región `sa-east-1`
 - `@tabler/icons-react`, `recharts`, `dayjs`
 - `zod` v4 — validación de formularios (ver `src/validaciones.ts`)
+- `jspdf` + `jspdf-autotable` — informes descargables. **Siempre con `import()` dinámico**: pesan y no tienen por qué viajar en el bundle de alguien que nunca exporta.
 
 ## Arquitectura (no negociable)
 
@@ -25,6 +26,7 @@ supabase/
                      # 004 raza, 005 corrección de ventas en caja
 scripts/
   verificar-busqueda.ts      # ejercita src/busqueda.ts (ver Comandos)
+  verificar-informes.ts      # ejercita src/informes.ts (ver Comandos)
   verificar-caja.ts          # ejercita tipoMovimientoDeEvento() (ver Comandos)
   verificar-sanidad.ts       # ejercita la lógica pura de src/sanidad.ts (ver Comandos)
   verificar-validaciones.ts  # ejercita src/validaciones.ts (ver Comandos)
@@ -46,6 +48,8 @@ src/
   navegacion.ts      # VISTAS, DESTINOS, SECCIONES + colores de nav — fuente única
   types.ts           # TODOS los tipos del dominio + esCaballoActivo()
   busqueda.ts        # filtrado puro de la hacienda (texto + filtros)
+  informes.ts        # filas, totales y textos de los informes — PURO, sin PDF
+  pdf.ts             # dibujo de los informes en A4. Único lugar del estilo
   formato.ts         # presentación y normalización de texto (formatoARS,
                      # normalizarTexto, soloDigitos, LABEL_CATEGORIA)
   sanidad.ts         # lógica pura de sanidad vencida + PLAZOS_SANIDAD
@@ -97,6 +101,7 @@ RPCs (SECURITY DEFINER): `aceptar_invitacion(p_token)` y `obtener_miembros_campo
 - **`eventos.costo` no siempre es un costo.** En una VENTA esa columna guarda el precio de venta. Cualquier reporte que sume `costo` como si fuera gasto tiene que excluir los tipos de `EVENTOS_QUE_INGRESAN`.
 - **Movimiento automático vs manual:** los movimientos que genera un evento SIEMPRE traen `caballo_id`; los cargados a mano desde Caja lo dejan en NULL (`useCaja.addMovimiento`). Esa diferencia es lo que permite distinguirlos en SQL — la migración 005 la usa para corregir sólo las filas que generó el bug.
 - **Imágenes:** siempre a Supabase Storage; guardar la URL en `imagenes.url`. NUNCA Base64 en la DB.
+- **Informes descargables:** el PDF exporta **exactamente lo que se está viendo**, con los mismos filtros aplicados. Y el encabezado **declara qué filtros había puestos** — un informe que no lo dice es peligroso: el que lo recibe lee un balance que no es el balance. Si no hay filtros, no se escribe nada: un informe sin filtrar no aclara que no filtró. En Actividad, el animal NO va entre los filtros sino **destacado en grande**: un informe de un solo caballo se lee muy distinto que uno de todo el campo. Los totales se calculan sobre lo exportado, nunca sobre el mes entero.
 - **Suscripción:** el DUEÑO del establecimiento paga; veterinarios y cuidadores acceden por invitación bajo la suscripción del dueño. `useSuscripcion().verificarLimite(establecimientoId)` consulta contra el `user_id` del dueño del campo, no del usuario logueado, y devuelve `{ permitido, limite, actual }`.
 - **Límites de suscripción:** verificar `limite_caballos` / `limite_establecimientos` ANTES de crear, con `verificarLimite`.
 - **Roles:** `DUENO` (implícito: `establecimientos.user_id`), `VETERINARIO` y `CUIDADOR` (en `campo_miembros`). `useEstablecimientos` ya calcula `rolesPorCampo` y `rolActual` — están disponibles pero **todavía no se usan para gatear nada en la UI** (matriz de permisos pendiente de definir).
@@ -110,7 +115,9 @@ RPCs (SECURITY DEFINER): `aceptar_invitacion(p_token)` y `obtener_miembros_campo
 - Mantine v7 siempre antes que HTML nativo (`Button`, `TextInput`, `Select`, `Table`, …).
 - Listas: `ItemLista` / `Lista` de `components/ItemLista.tsx`. No crear otra implementación de fila — si falta algo, se le agrega un prop.
 - Navegación: agregar un destino es tocar SOLO `navegacion.ts`. `primario: true` lo pone en la barra de mobile; el resto vive en el panel "Más". La barra no banca más de 4 primarios + "Más" sin comerse el ancho de los labels.
-- Lógica de agregación o parseo: función pura exportada en su propio módulo (`sanidad.ts`, `busqueda.ts`), ejercitada por un script de `scripts/`. No enterrarla en el render.
+- Lógica de agregación o parseo: función pura exportada en su propio módulo (`sanidad.ts`, `busqueda.ts`, `informes.ts`), ejercitada por un script de `scripts/`. No enterrarla en el render.
+- **PDF: los números en `informes.ts`, el dibujo en `pdf.ts`.** Esa separación es la que permite verificar los totales y los textos con un script, sin abrir un visor. **Cambiar el estilo del PDF es tocar SÓLO `pdf.ts`.**
+- **El caballo de la marca está duplicado**: `components/LogoEquData.tsx` para pantalla y `pdf.ts` como trazos SVG, porque un PDF no puede montar un componente de React. Cuando llegue el logo real hay que cambiar LOS DOS.
 - **Filtros y buscador (Hacienda):** el buscador queda siempre visible, los filtros se despliegan con `Collapse` y el botón muestra **cuántos hay puestos**. Sin ese contador, el usuario se queda con un filtro activo, ve tres animales y cree que perdió los datos. Dos reglas más: las **tarjetas de conteo NO cambian con el filtro** (si el número grande baja al filtrar, nadie sabe cuántos animales tiene), y el vacío distingue **"ninguno coincide"** de **"no hay animales"**.
 - **Opciones de filtro derivadas de los datos, no de una query.** Potreros y generaciones salen de la lista de caballos ya cargada (`opcionesDePotrero`, `opcionesDeGeneracion`): ahorra una consulta y, sobre todo, evita ofrecer un filtro que devuelve cero.
 - **Cambiar de listado (activa ↔ bajas) limpia los filtros y conserva el texto.** Las opciones dependen del listado y el filtro de estado sólo existe en bajas: si los criterios sobrevivieran al cambio, el contador podía decir "Filtros (1)" con el Select vacío y la lista en cero — un filtro invisible, que es justo lo que el contador vino a evitar.
@@ -146,6 +153,7 @@ RPCs (SECURITY DEFINER): `aceptar_invitacion(p_token)` y `obtener_miembros_campo
 - Verificar la lógica pura, sin levantar la UI ni tocar Supabase. Toda regla nueva se agrega al script que corresponda, con su caso borde:
   ```
   npx esbuild scripts/verificar-busqueda.ts     --bundle --platform=node --format=esm --outfile=tmp.mjs && node tmp.mjs
+  npx esbuild scripts/verificar-informes.ts     --bundle --platform=node --format=esm --outfile=tmp.mjs && node tmp.mjs
   npx esbuild scripts/verificar-caja.ts         --bundle --platform=node --format=esm --outfile=tmp.mjs && node tmp.mjs
   npx esbuild scripts/verificar-sanidad.ts      --bundle --platform=node --format=esm --outfile=tmp.mjs && node tmp.mjs
   npx esbuild scripts/verificar-validaciones.ts --bundle --platform=node --format=esm --outfile=tmp.mjs && node tmp.mjs

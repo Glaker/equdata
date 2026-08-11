@@ -18,18 +18,21 @@ import {
 } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import { notifications } from '@mantine/notifications';
-import { IconPlus } from '@tabler/icons-react';
+import { IconFileTypePdf, IconPlus } from '@tabler/icons-react';
 import { useCaja } from '../hooks/useCaja';
 import ItemLista, { Lista } from '../components/ItemLista';
 import { formatoARS } from '../formato';
+import { descripcionCaja } from '../informes';
 import { esquemaMovimiento, sinError, validar } from '../validaciones';
 import type { ErroresCampo } from '../validaciones';
 
 interface Props {
   campoId: string;
+  /** Va impreso en el encabezado del informe descargable. */
+  nombreCampo: string;
 }
 
-function CajaView({ campoId }: Props) {
+function CajaView({ campoId, nombreCampo }: Props) {
   const { movimientos, loading, fetchMovimientos, addMovimiento } = useCaja();
 
   useEffect(() => {
@@ -62,6 +65,29 @@ function CajaView({ campoId }: Props) {
   });
   const [mSaving, setMSaving] = useState(false);
   const [mErrores, setMErrores] = useState<ErroresCampo>({});
+  const [generando, setGenerando] = useState(false);
+
+  const handleDescargar = async () => {
+    setGenerando(true);
+    try {
+      // El import de jsPDF es dinámico, así que la primera vez tarda un poco
+      // más: por eso el botón muestra estado de carga.
+      const { descargarInformeCaja } = await import('../pdf');
+      await descargarInformeCaja(filtrados, {
+        campo: nombreCampo,
+        mes: mesFiltro,
+        descripcion: descripcionCaja(mesFiltro, filtroTipo),
+      });
+    } catch (e) {
+      notifications.show({
+        title: 'No se pudo generar el informe',
+        message: e instanceof Error ? e.message : 'Probá de nuevo en un momento.',
+        color: 'red',
+      });
+    } finally {
+      setGenerando(false);
+    }
+  };
 
   // Editar un campo borra su error mientras el usuario lo está corrigiendo.
   const setCampo = <K extends keyof typeof mForm>(key: K, val: (typeof mForm)[K]) => {
@@ -127,7 +153,11 @@ function CajaView({ campoId }: Props) {
           </Paper>
         </SimpleGrid>
 
-        <Group>
+        {/* El botón va en la misma línea que los filtros y pegado al borde
+            derecho: exporta EXACTAMENTE lo que se está viendo, así que estar
+            al lado de los controles que definen ese recorte es lo que hace
+            obvio que uno depende del otro. */}
+        <Group align="flex-end">
           <TextInput
             type="month"
             label="Mes"
@@ -147,6 +177,16 @@ function CajaView({ campoId }: Props) {
             w={180}
             allowDeselect={false}
           />
+          <Button
+            variant="default"
+            ml="auto"
+            leftSection={<IconFileTypePdf size={18} />}
+            loading={generando}
+            disabled={filtrados.length === 0}
+            onClick={handleDescargar}
+          >
+            Generar informe
+          </Button>
         </Group>
 
         {loading ? (

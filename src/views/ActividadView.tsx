@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
   Badge,
+  Button,
   Center,
   Group,
   Loader,
@@ -11,14 +12,23 @@ import {
   Title,
 } from '@mantine/core';
 import dayjs from 'dayjs';
-import { IconCash, IconHorse, IconStethoscope } from '@tabler/icons-react';
+import { notifications } from '@mantine/notifications';
+import {
+  IconCash,
+  IconFileTypePdf,
+  IconHorse,
+  IconStethoscope,
+} from '@tabler/icons-react';
 import { useActividad } from '../hooks/useActividad';
 import { useCaballos } from '../hooks/useCaballos';
 import ItemLista, { Lista } from '../components/ItemLista';
 import { formatoARS } from '../formato';
+import { descripcionActividad } from '../informes';
 
 interface Props {
   campoId: string;
+  /** Va impreso en el encabezado del informe descargable. */
+  nombreCampo: string;
 }
 
 const colorCategoria: Record<'ALTA' | 'EVENTO' | 'CAJA', string> = {
@@ -33,7 +43,7 @@ const iconoCategoria = {
   CAJA: IconCash,
 };
 
-function ActividadView({ campoId }: Props) {
+function ActividadView({ campoId, nombreCampo }: Props) {
   const { items, loading, fetchActividad } = useActividad();
   const { caballos, fetchCaballos } = useCaballos();
 
@@ -55,9 +65,47 @@ function ActividadView({ campoId }: Props) {
     .filter((i) => filtroCategoria === 'TODOS' || i.categoria === filtroCategoria)
     .filter((i) => !filtroCaballoId || i.caballoId === filtroCaballoId);
 
+  const [generando, setGenerando] = useState(false);
+
+  const handleDescargar = async () => {
+    setGenerando(true);
+    try {
+      // El import de jsPDF es dinámico: la primera vez tarda un poco más.
+      const { descargarInformeActividad } = await import('../pdf');
+      await descargarInformeActividad(filtrados, {
+        campo: nombreCampo,
+        mes: mesFiltro,
+        descripcion: descripcionActividad(
+          mesFiltro,
+          filtroCategoria,
+          caballos.find((c) => c.id === filtroCaballoId)?.nombre ?? null,
+        ),
+      });
+    } catch (e) {
+      notifications.show({
+        title: 'No se pudo generar el informe',
+        message: e instanceof Error ? e.message : 'Probá de nuevo en un momento.',
+        color: 'red',
+      });
+    } finally {
+      setGenerando(false);
+    }
+  };
+
   return (
     <Stack gap="md">
-      <Title order={4}>Registro de Actividad</Title>
+      <Group justify="space-between">
+        <Title order={4}>Registro de Actividad</Title>
+        <Button
+          variant="default"
+          leftSection={<IconFileTypePdf size={18} />}
+          loading={generando}
+          disabled={filtrados.length === 0}
+          onClick={handleDescargar}
+        >
+          Generar informe
+        </Button>
+      </Group>
 
       <Group>
         <TextInput

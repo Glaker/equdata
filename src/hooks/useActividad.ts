@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { notifications } from '@mantine/notifications';
 import { supabase } from '../supabase';
+import { tipoMovimientoDeEvento } from '../types';
 
 export interface ActividadItem {
   id: string;
@@ -62,6 +63,10 @@ export function useActividad() {
       caballoId: e.caballo_id,
       caballoNombre: e.caballos?.nombre ?? null,
       monto: e.costo,
+      // De qué lado cae el importe del evento, con la misma regla que usa la
+      // caja. Sin esto quedaba en undefined y la vista pintaba de VERDE el
+      // costo de una vacunación, como si fuera plata que entra.
+      tipoCaja: tipoMovimientoDeEvento(e.tipo),
     }));
 
     const deCaja: ActividadItem[] = (cajaRes.data ?? []).map((m) => ({
