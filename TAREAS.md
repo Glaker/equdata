@@ -20,6 +20,21 @@
   6 ítems. Se centralizó el semáforo de la agenda en `types.ts` y `formatoARS`
   en `formato.ts` (estaban duplicados en 3 vistas).
 
+## Hecho — rama `rediseño-login`
+
+- **Login en pantalla partida.** Panel marino al 50% con el logo y la marca
+  centrados y grandes, la frase debajo y la línea explicativa más abajo. A la
+  derecha, lienzo gris con la tarjeta blanca del formulario.
+- En mobile el panel se apila arriba, compacto: logo más chico y la línea larga
+  oculta, para no empujar el formulario fuera de pantalla.
+- El formulario ganó su propio título ("Iniciar sesión" / "Crear una cuenta"),
+  que antes no hacía falta porque la marca estaba justo encima.
+- Arreglo de paso: cambiar de modo ahora limpia los errores. Antes el mensaje de
+  contraseña corta quedaba puesto al pasar a Registrarse y parecía trabado.
+- Se eligió esta variante entre seis maquetadas. Las otras cinco (banda de marca,
+  marino completo, sin tarjeta, un campo por vez) quedan como referencia si
+  alguna vez se quiere volver atrás.
+
 ## Hecho — rama `buscador-hacienda`
 
 - **Buscador en Hacienda** por nombre y microchip. El nombre se busca **por el
