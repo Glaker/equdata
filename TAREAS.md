@@ -20,6 +20,33 @@
   6 ítems. Se centralizó el semáforo de la agenda en `types.ts` y `formatoARS`
   en `formato.ts` (estaban duplicados en 3 vistas).
 
+## Hecho — rama `buscador-hacienda`
+
+- **Buscador en Hacienda** por nombre y microchip. El nombre se busca **por el
+  comienzo** (con "t" aparece Trueno, con "u" no), ignorando tildes y
+  mayúsculas, y palabra por palabra para que "Don Trueno" se encuentre con
+  cualquiera de las dos. El microchip se compara por dígitos y por cualquier
+  parte, porque son 15 números y uno se acuerda de los últimos.
+- **Filtros** por categoría, sexo, potrero y generación, en un panel que se
+  despliega. El botón muestra cuántos hay puestos — sin eso el usuario se queda
+  con un filtro activo y cree que perdió animales.
+- **Filtro de motivo de baja** (Vendido / Muerto / Eliminado), sólo visible en el
+  listado de bajas: en la hacienda activa todos están ACTIVO y no separaría nada.
+- Cambiar de listado limpia los filtros y conserva el texto buscado, porque las
+  opciones dependen del listado y si no quedaban filtros invisibles.
+- Los enums se muestran con etiqueta legible ("Yegua receptora", "Vendido"), no
+  con el valor crudo. **Pendiente menor:** `PotrerosView` todavía muestra el
+  estado en crudo en su modal — mismo `LABEL_ESTADO`, una línea.
+- Las tarjetas de conteo NO cambian con el filtro, y aparece un
+  "Mostrando 3 de 42" cuando hay algo aplicado.
+- El vacío distingue "ningún animal coincide" de "no hay animales registrados",
+  con un botón para limpiar.
+- Lógica pura en `src/busqueda.ts`, verificada por `scripts/verificar-busqueda.ts`
+  (35 chequeos).
+- De paso: `normalizarTexto` y `soloDigitos` salieron de `validaciones.ts` a
+  `formato.ts` (los usan duplicados y buscador), y las etiquetas de categoría
+  dejaron de estar duplicadas entre `CaballoForm` y Hacienda.
+
 ## Hecho — rama `correccion-venta`
 
 - **La venta de un caballo se registraba como EGRESO.** `addEvento` insertaba el

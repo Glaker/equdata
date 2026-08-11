@@ -24,6 +24,7 @@ supabase/
   migrations/        # SQL versionado: 001 schema, 002 RLS, 003 RPCs,
                      # 004 raza, 005 corrección de ventas en caja
 scripts/
+  verificar-busqueda.ts      # ejercita src/busqueda.ts (ver Comandos)
   verificar-caja.ts          # ejercita tipoMovimientoDeEvento() (ver Comandos)
   verificar-sanidad.ts       # ejercita la lógica pura de src/sanidad.ts (ver Comandos)
   verificar-validaciones.ts  # ejercita src/validaciones.ts (ver Comandos)
@@ -44,7 +45,9 @@ src/
   components/        # componentes reutilizables
   navegacion.ts      # VISTAS, DESTINOS, SECCIONES + colores de nav — fuente única
   types.ts           # TODOS los tipos del dominio + esCaballoActivo()
-  formato.ts         # formateo de presentación (formatoARS)
+  busqueda.ts        # filtrado puro de la hacienda (texto + filtros)
+  formato.ts         # presentación y normalización de texto (formatoARS,
+                     # normalizarTexto, soloDigitos, LABEL_CATEGORIA)
   sanidad.ts         # lógica pura de sanidad vencida + PLAZOS_SANIDAD
   validaciones.ts    # esquemas Zod de TODOS los formularios + validar()
   supabase.ts        # cliente único de Supabase — NO TOCAR
@@ -88,6 +91,8 @@ RPCs (SECURITY DEFINER): `aceptar_invitacion(p_token)` y `obtener_miembros_campo
 - **Categoría según sexo:** `CATEGORIAS_POR_SEXO` en `validaciones.ts`. MACHO → PADRILLO / CAPADO / POTRILLO; HEMBRA → YEGUA / POTRILLA / YEGUA_RECEPTORA. Las seis categorías están repartidas sin superposición: si alguna vez se agrega una neutra, esa tabla es lo primero a revisar.
 - **Fecha de nacimiento:** ventana de los últimos 20 años (`ANIOS_HACIA_ATRAS` en `validaciones.ts`), sin fechas futuras. **Riesgo conocido:** una yegua madre de 22 años no va a poder cargar su fecha real; si aparece el caso, subir esa constante. El resto de las fechas (evento, agenda, caja) usa un rango ancho 1900-2100 que sólo atrapa dedazos de año — la agenda NO puede llevar la ventana de nacimiento porque programar a futuro es justamente para lo que sirve.
 - **Duplicados dentro del campo:** el **microchip** se compara contra TODOS los animales, incluidos los dados de baja (es un identificador físico único: repetido significa que un registro está mal). El **nombre**, sólo contra la hacienda activa (reusar el nombre de un animal vendido diez años después es normal).
+- **Comparar texto tipeado a mano:** siempre con `normalizarTexto()` de `formato.ts` (sin tildes, sin mayúsculas, sin espacios de sobra) y el microchip con `soloDigitos()`. Lo usan el control de duplicados y el buscador de Hacienda: si los dos no normalizan igual, buscar un animal por un nombre con tilde falla. **Nunca comparar strings crudos.**
+- **Buscar por nombre es por el COMIENZO, no por el medio.** Escribir "t" trae a Trueno; escribir "u" no, aunque la "u" esté adentro. Se compara palabra por palabra, así que "Don Trueno" aparece con "don" y con "trueno", pero nunca con "rueno". El **microchip es la excepción**: ahí sí se busca por cualquier parte, porque son 15 dígitos y la gente se acuerda de los últimos.
 - **Caja automática:** si un evento se registra con `costo > 0`, se inserta automáticamente un movimiento en `caja` (con `caballo_nombre_en_momento` copiado). **De qué lado cae lo decide `tipoMovimientoDeEvento()` de `types.ts`, nunca un literal**: `VENTA` es INGRESO (el importe es el precio de venta), todo el resto EGRESO — incluida `BAJA`, que puede tener costo de disposición. Si aparece otro evento por el que entre plata, se agrega a `EVENTOS_QUE_INGRESAN` y a ningún otro lado. La UI usa la misma función para la etiqueta del campo ("Precio de venta" vs "Costo") y para el color del importe en el historial.
 - **`eventos.costo` no siempre es un costo.** En una VENTA esa columna guarda el precio de venta. Cualquier reporte que sume `costo` como si fuera gasto tiene que excluir los tipos de `EVENTOS_QUE_INGRESAN`.
 - **Movimiento automático vs manual:** los movimientos que genera un evento SIEMPRE traen `caballo_id`; los cargados a mano desde Caja lo dejan en NULL (`useCaja.addMovimiento`). Esa diferencia es lo que permite distinguirlos en SQL — la migración 005 la usa para corregir sólo las filas que generó el bug.
@@ -105,7 +110,11 @@ RPCs (SECURITY DEFINER): `aceptar_invitacion(p_token)` y `obtener_miembros_campo
 - Mantine v7 siempre antes que HTML nativo (`Button`, `TextInput`, `Select`, `Table`, …).
 - Listas: `ItemLista` / `Lista` de `components/ItemLista.tsx`. No crear otra implementación de fila — si falta algo, se le agrega un prop.
 - Navegación: agregar un destino es tocar SOLO `navegacion.ts`. `primario: true` lo pone en la barra de mobile; el resto vive en el panel "Más". La barra no banca más de 4 primarios + "Más" sin comerse el ancho de los labels.
-- Lógica de agregación o parseo: función pura exportada en su propio módulo (`sanidad.ts`), ejercitada por un script de `scripts/`. No enterrarla en el render.
+- Lógica de agregación o parseo: función pura exportada en su propio módulo (`sanidad.ts`, `busqueda.ts`), ejercitada por un script de `scripts/`. No enterrarla en el render.
+- **Filtros y buscador (Hacienda):** el buscador queda siempre visible, los filtros se despliegan con `Collapse` y el botón muestra **cuántos hay puestos**. Sin ese contador, el usuario se queda con un filtro activo, ve tres animales y cree que perdió los datos. Dos reglas más: las **tarjetas de conteo NO cambian con el filtro** (si el número grande baja al filtrar, nadie sabe cuántos animales tiene), y el vacío distingue **"ninguno coincide"** de **"no hay animales"**.
+- **Opciones de filtro derivadas de los datos, no de una query.** Potreros y generaciones salen de la lista de caballos ya cargada (`opcionesDePotrero`, `opcionesDeGeneracion`): ahorra una consulta y, sobre todo, evita ofrecer un filtro que devuelve cero.
+- **Cambiar de listado (activa ↔ bajas) limpia los filtros y conserva el texto.** Las opciones dependen del listado y el filtro de estado sólo existe en bajas: si los criterios sobrevivieran al cambio, el contador podía decir "Filtros (1)" con el Select vacío y la lista en cero — un filtro invisible, que es justo lo que el contador vino a evitar.
+- **Etiquetas legibles de los enums en `formato.ts`** (`LABEL_CATEGORIA`, `LABEL_ESTADO`). En pantalla nunca va el valor crudo del enum: se lee "Yegua receptora", no `YEGUA_RECEPTORA`.
 - **Lienzo gris, tarjetas blancas.** `AppShell.Main` va en `gray.0`. Sin eso las tarjetas blancas no tienen contra qué recortarse y todo se lee como una sola hoja. Vale para TODAS las vistas — el contraste tarjeta/fondo tiene que ser el mismo en toda la app.
 - **`c="dimmed"` sólo sobre blanco.** Gris 6 sobre un fondo teñido (`*-0`) queda por debajo del piso de 4.5:1. Sobre tinte usar `gray.7`; sobre marino, `rgba(255,255,255,0.82)` (nunca `dimmed`, nunca opacidad).
 - **Fondo teñido = significado, no decoración.** Un bloque con fondo `{color}-0` + borde izquierdo `{color}-6` toma el color del estado semántico (rojo/naranja = requiere acción, verde = al día, marino = no sabemos), igual que `colorEstado()` o `colorUrgencia()`. No teñir "porque queda lindo".
@@ -135,6 +144,7 @@ RPCs (SECURITY DEFINER): `aceptar_invitacion(p_token)` y `obtener_miembros_campo
 - `npm run lint` — ESLint. **Ojo:** hoy falla con 2 errores preexistentes de `no-explicit-any` (`types.ts` en `datos_extra` y `useActividad.ts`). Al agregar código, chequear que no sumen errores nuevos; los `exhaustive-deps` son warnings y están en todo el repo.
 - Verificar la lógica pura, sin levantar la UI ni tocar Supabase. Toda regla nueva se agrega al script que corresponda, con su caso borde:
   ```
+  npx esbuild scripts/verificar-busqueda.ts     --bundle --platform=node --format=esm --outfile=tmp.mjs && node tmp.mjs
   npx esbuild scripts/verificar-caja.ts         --bundle --platform=node --format=esm --outfile=tmp.mjs && node tmp.mjs
   npx esbuild scripts/verificar-sanidad.ts      --bundle --platform=node --format=esm --outfile=tmp.mjs && node tmp.mjs
   npx esbuild scripts/verificar-validaciones.ts --bundle --platform=node --format=esm --outfile=tmp.mjs && node tmp.mjs
