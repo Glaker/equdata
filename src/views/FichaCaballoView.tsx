@@ -30,7 +30,7 @@ import { useEventos } from '../hooks/useEventos';
 import CaballoForm from '../components/CaballoForm';
 import ItemLista, { Lista } from '../components/ItemLista';
 import { formatoARS } from '../formato';
-import { colorEstado, esCaballoActivo } from '../types';
+import { colorEstado, esCaballoActivo, tipoMovimientoDeEvento } from '../types';
 import type { CaballoPayload, EstadoCaballo, TipoEvento } from '../types';
 
 interface Props {
@@ -93,6 +93,11 @@ function FichaCaballoView({ caballoId, campoId, onVolver, onBaja }: Props) {
     setEForm((p) => ({ ...p, [key]: val }));
     setEErrores((prev) => sinError(prev, key as string));
   };
+
+  // La venta es el único evento por el que entra plata, así que el formulario
+  // se comporta distinto. Se deriva de la misma regla que usa useEventos para
+  // decidir el signo del movimiento — no se compara con 'VENTA' a mano.
+  const esVenta = eForm.tipo !== '' && tipoMovimientoDeEvento(eForm.tipo) === 'INGRESO';
 
   const handleGuardarEvento = async () => {
     if (!caballo) return;
@@ -315,21 +320,29 @@ function FichaCaballoView({ caballoId, campoId, onVolver, onBaja }: Props) {
             <Text c="dimmed" py="sm">Sin eventos registrados.</Text>
           ) : (
             <Lista>
-              {eventos.map((ev) => (
-                <ItemLista
-                  key={ev.id}
-                  primario={new Date(ev.fecha_evento + 'T12:00:00').toLocaleDateString('es-AR')}
-                  badges={
-                    <Badge color={colorEvento(ev.tipo)} variant="light">
-                      {ev.tipo}
-                    </Badge>
-                  }
-                  secundario={ev.descripcion ?? undefined}
-                  terciario={ev.resultado ? `Resultado: ${ev.resultado}` : undefined}
-                  valor={ev.costo ? formatoARS(Number(ev.costo)) : undefined}
-                  colorValor="red.7"
-                />
-              ))}
+              {eventos.map((ev) => {
+                // El importe se pinta con el mismo criterio que el movimiento
+                // que generó: una venta entra en verde y con "+", no en rojo
+                // como si fuera un gasto más.
+                const entra = tipoMovimientoDeEvento(ev.tipo) === 'INGRESO';
+                return (
+                  <ItemLista
+                    key={ev.id}
+                    primario={new Date(ev.fecha_evento + 'T12:00:00').toLocaleDateString('es-AR')}
+                    badges={
+                      <Badge color={colorEvento(ev.tipo)} variant="light">
+                        {ev.tipo}
+                      </Badge>
+                    }
+                    secundario={ev.descripcion ?? undefined}
+                    terciario={ev.resultado ? `Resultado: ${ev.resultado}` : undefined}
+                    valor={ev.costo
+                      ? `${entra ? '+' : '-'}${formatoARS(Number(ev.costo))}`
+                      : undefined}
+                    colorValor={entra ? 'verde.7' : 'red.7'}
+                  />
+                );
+              })}
             </Lista>
           )}
         </Paper>
@@ -377,8 +390,19 @@ function FichaCaballoView({ caballoId, campoId, onVolver, onBaja }: Props) {
             onChange={(e) => setCampoEvento('resultado', e.currentTarget.value)}
             error={eErrores.resultado}
           />
+          {/* El mismo campo cambia de nombre según el evento: en una venta el
+              importe es lo que ENTRA, no un gasto. Con la etiqueta "Costo"
+              fija, el usuario cargaba el precio de venta ahí igual —era el
+              único campo numérico del formulario— y terminaba registrado como
+              egreso. La descripción dice a dónde va la plata para que no haya
+              que adivinarlo. */}
           <NumberInput
-            label="Costo"
+            label={esVenta ? 'Precio de venta' : 'Costo'}
+            description={eForm.costo !== ''
+              ? (esVenta
+                  ? 'Se registra como ingreso en Caja.'
+                  : 'Se registra como egreso en Caja.')
+              : undefined}
             placeholder="0"
             prefix="$"
             thousandSeparator="."
