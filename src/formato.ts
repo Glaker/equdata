@@ -1,7 +1,7 @@
 // Presentación y normalización de texto: cómo se muestra un dato y cómo se
 // compara uno que el usuario tipeó a mano. Vive acá y no en types.ts porque
 // no es dominio.
-import type { CategoriaCaballo } from './types';
+import type { CategoriaCaballo, EstadoCaballo } from './types';
 
 /** Monto en pesos, sin decimales cuando son enteros. */
 export const formatoARS = (n: number): string =>
@@ -37,4 +37,12 @@ export const LABEL_CATEGORIA: Record<CategoriaCaballo, string> = {
   POTRILLO: 'Potrillo',
   POTRILLA: 'Potrilla',
   YEGUA_RECEPTORA: 'Yegua receptora',
+};
+
+/** Nombre legible de cada estado, para badges y filtros. */
+export const LABEL_ESTADO: Record<EstadoCaballo, string> = {
+  ACTIVO: 'Activo',
+  VENDIDO: 'Vendido',
+  MUERTO: 'Muerto',
+  ELIMINADO: 'Eliminado',
 };

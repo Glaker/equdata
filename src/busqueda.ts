@@ -5,7 +5,7 @@
 // completa del campo y el plan tope hoy en 20 animales, así que no hay nada
 // que ganar mandándolo a la base y sí algo que perder (una query por tecla).
 import { normalizarTexto, soloDigitos } from './formato';
-import type { Caballo, CategoriaCaballo, SexoCaballo } from './types';
+import type { Caballo, CategoriaCaballo, EstadoCaballo, SexoCaballo } from './types';
 
 /** Valor centinela del filtro de potrero para "los que no tienen ninguno". */
 export const SIN_POTRERO = 'SIN_POTRERO';
@@ -18,6 +18,12 @@ export interface CriteriosBusqueda {
   /** Un id de potrero, o SIN_POTRERO. */
   potreroId: string | null;
   generacion: string | null;
+  /**
+   * Sólo tiene sentido en el listado de bajas: separar los vendidos de los
+   * muertos. En la hacienda activa todos están ACTIVO, así que el filtro no
+   * discriminaría nada y la vista no lo muestra.
+   */
+  estado: EstadoCaballo | null;
 }
 
 export const CRITERIOS_VACIOS: CriteriosBusqueda = {
@@ -26,11 +32,12 @@ export const CRITERIOS_VACIOS: CriteriosBusqueda = {
   sexo: null,
   potreroId: null,
   generacion: null,
+  estado: null,
 };
 
 /** Cuántos filtros hay puestos. El buscador NO cuenta: se ve solo. */
 export function contarFiltros(c: CriteriosBusqueda): number {
-  return [c.categoria, c.sexo, c.potreroId, c.generacion]
+  return [c.categoria, c.sexo, c.potreroId, c.generacion, c.estado]
     .filter((v) => v !== null).length;
 }
 
@@ -99,6 +106,7 @@ export function filtrarCaballos(
     }
 
     if (criterios.generacion && c.generacion !== criterios.generacion) return false;
+    if (criterios.estado && c.estado !== criterios.estado) return false;
 
     return true;
   });

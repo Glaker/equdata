@@ -19,7 +19,7 @@ import { useDisclosure } from '@mantine/hooks';
 import { IconFilter, IconPlus, IconSearch, IconX } from '@tabler/icons-react';
 import { useCaballos } from '../hooks/useCaballos';
 import ItemLista, { Lista } from '../components/ItemLista';
-import { LABEL_CATEGORIA } from '../formato';
+import { LABEL_CATEGORIA, LABEL_ESTADO } from '../formato';
 import {
   CRITERIOS_VACIOS,
   contarFiltros,
@@ -30,8 +30,8 @@ import {
 } from '../busqueda';
 import type { CriteriosBusqueda } from '../busqueda';
 import { CATEGORIAS } from '../validaciones';
-import { colorEstado, esCaballoActivo } from '../types';
-import type { CategoriaCaballo, SexoCaballo } from '../types';
+import { ESTADOS_INACTIVOS, colorEstado, esCaballoActivo } from '../types';
+import type { CategoriaCaballo, EstadoCaballo, SexoCaballo } from '../types';
 
 interface Props {
   campoId: string;
@@ -76,6 +76,22 @@ function HaciendaView({ campoId, onNuevo, onVerFicha }: Props) {
 
   const limpiar = () => setCriterios(CRITERIOS_VACIOS);
 
+  /**
+   * Cambiar de listado limpia los filtros pero conserva lo escrito.
+   *
+   * No es capricho: las opciones de potrero y generación se derivan del
+   * listado que se está mirando, y "Estado" sólo existe en bajas. Si los
+   * criterios sobrevivieran al cambio, podías quedar con un potrero elegido
+   * que en el otro listado no existe: el contador decía "Filtros (1)", el
+   * Select se veía vacío y la lista no traía nada. Buscar un animal y no
+   * encontrarlo por un filtro invisible es exactamente lo que este PR vino
+   * a evitar.
+   */
+  const cambiarListado = (v: Listado) => {
+    setListado(v);
+    setCriterios((prev) => ({ ...CRITERIOS_VACIOS, texto: prev.texto }));
+  };
+
   return (
     <Stack gap="md">
       <SimpleGrid cols={{ base: 2, sm: 3 }} spacing="sm">
@@ -105,7 +121,7 @@ function HaciendaView({ campoId, onNuevo, onVerFicha }: Props) {
 
       <SegmentedControl
         value={listado}
-        onChange={(v) => setListado(v as Listado)}
+        onChange={(v) => cambiarListado(v as Listado)}
         data={[
           { value: 'activos', label: `Hacienda activa (${activos.length})` },
           { value: 'bajas', label: `Historial de bajas (${bajas.length})` },
@@ -187,6 +203,23 @@ function HaciendaView({ campoId, onNuevo, onVerFicha }: Props) {
               value={criterios.generacion}
               onChange={(v) => setCriterio('generacion', v)}
             />
+
+            {/* Sólo en bajas: en la hacienda activa todos están ACTIVO y el
+                filtro no separaría nada. Acá sí importa, porque un animal
+                vendido y uno muerto no se miran con el mismo ojo. */}
+            {listado === 'bajas' && (
+              <Select
+                label="Motivo de baja"
+                placeholder="Todos"
+                clearable
+                data={ESTADOS_INACTIVOS.map((e) => ({
+                  value: e,
+                  label: LABEL_ESTADO[e],
+                }))}
+                value={criterios.estado}
+                onChange={(v) => setCriterio('estado', v as EstadoCaballo | null)}
+              />
+            )}
           </SimpleGrid>
 
           {algoAplicado && (
@@ -236,7 +269,7 @@ function HaciendaView({ campoId, onNuevo, onVerFicha }: Props) {
               primario={c.nombre}
               badges={
                 <Badge color={colorEstado(c.estado)} variant="light">
-                  {c.estado}
+                  {LABEL_ESTADO[c.estado]}
                 </Badge>
               }
               secundario={LABEL_CATEGORIA[c.categoria]}

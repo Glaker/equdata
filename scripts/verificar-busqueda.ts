@@ -14,6 +14,7 @@ import {
   opcionesDeGeneracion,
   opcionesDePotrero,
 } from '../src/busqueda';
+import { ESTADOS_INACTIVOS } from '../src/types';
 import type { Caballo } from '../src/types';
 
 let fallos = 0;
@@ -126,6 +127,32 @@ console.log('\nFiltros');
     contarFiltros({ ...CRITERIOS_VACIOS, sexo: 'MACHO', generacion: 'P-24' }) === 2);
   chequear('hayAlgoAplicado detecta sólo texto',
     hayAlgoAplicado({ ...CRITERIOS_VACIOS, texto: 'a' }));
+}
+
+console.log('\nFiltro de estado (listado de bajas)');
+{
+  // Lista aparte: los de arriba son todos ACTIVO y este filtro sólo tiene
+  // sentido sobre animales dados de baja.
+  const bajas: Caballo[] = [
+    caballo({ id: 'v1', nombre: 'Vendida', estado: 'VENDIDO', sexo: 'HEMBRA' }),
+    caballo({ id: 'v2', nombre: 'Vendido', estado: 'VENDIDO' }),
+    caballo({ id: 'm1', nombre: 'Muerto', estado: 'MUERTO' }),
+    caballo({ id: 'e1', nombre: 'Borrado', estado: 'ELIMINADO' }),
+  ];
+  const f = (c: Partial<typeof CRITERIOS_VACIOS>) =>
+    ids(filtrarCaballos(bajas, { ...CRITERIOS_VACIOS, ...c }));
+
+  chequear('sin filtro trae las tres bajas', f({}) === 'e1,m1,v1,v2');
+  chequear('separa los vendidos', f({ estado: 'VENDIDO' }) === 'v1,v2');
+  chequear('separa los muertos', f({ estado: 'MUERTO' }) === 'm1');
+  chequear('separa los eliminados', f({ estado: 'ELIMINADO' }) === 'e1');
+  chequear('se combina con otro filtro',
+    f({ estado: 'VENDIDO', sexo: 'HEMBRA' }) === 'v1');
+  chequear('se combina con el texto', f({ estado: 'VENDIDO', texto: 'vendida' }) === 'v1');
+  chequear('el estado cuenta como filtro puesto',
+    contarFiltros({ ...CRITERIOS_VACIOS, estado: 'MUERTO' }) === 1);
+  chequear('ESTADOS_INACTIVOS cubre las tres opciones del select',
+    ESTADOS_INACTIVOS.length === 3, ESTADOS_INACTIVOS);
 }
 
 console.log('\nOpciones derivadas de la lista');

@@ -30,6 +30,13 @@
 - **Filtros** por categoría, sexo, potrero y generación, en un panel que se
   despliega. El botón muestra cuántos hay puestos — sin eso el usuario se queda
   con un filtro activo y cree que perdió animales.
+- **Filtro de motivo de baja** (Vendido / Muerto / Eliminado), sólo visible en el
+  listado de bajas: en la hacienda activa todos están ACTIVO y no separaría nada.
+- Cambiar de listado limpia los filtros y conserva el texto buscado, porque las
+  opciones dependen del listado y si no quedaban filtros invisibles.
+- Los enums se muestran con etiqueta legible ("Yegua receptora", "Vendido"), no
+  con el valor crudo. **Pendiente menor:** `PotrerosView` todavía muestra el
+  estado en crudo en su modal — mismo `LABEL_ESTADO`, una línea.
 - Las tarjetas de conteo NO cambian con el filtro, y aparece un
   "Mostrando 3 de 42" cuando hay algo aplicado.
 - El vacío distingue "ningún animal coincide" de "no hay animales registrados",
