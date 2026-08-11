@@ -1,0 +1,147 @@
+// Ejercita la lógica pura de src/informes.ts sobre datos ficticios.
+// No levanta la UI, no toca Supabase y no genera ningún PDF: lo que se
+// verifica acá son los NÚMEROS y los TEXTOS, que es lo que puede estar mal
+// sin que se note mirando la hoja.
+//
+// Correr:
+//   npx esbuild scripts/verificar-informes.ts --bundle --platform=node \
+//     --format=esm --outfile=tmp.mjs && node tmp.mjs
+import {
+  descripcionActividad,
+  descripcionCaja,
+  fechaCorta,
+  filasDeActividad,
+  filasDeCaja,
+  montoConSigno,
+  nombreDeArchivo,
+  nombreDeMes,
+  totalDeActividad,
+  totalesDeCaja,
+} from '../src/informes';
+import type { ActividadItem } from '../src/hooks/useActividad';
+import type { MovimientoCaja } from '../src/types';
+
+let fallos = 0;
+function chequear(nombre: string, condicion: boolean, extra: unknown = '') {
+  if (condicion) {
+    console.log(`  ok    ${nombre}`);
+  } else {
+    fallos++;
+    console.log(`  FALLA ${nombre}`, extra);
+  }
+}
+
+const mov = (p: Partial<MovimientoCaja> & { id: string }): MovimientoCaja => ({
+  establecimiento_id: 'campo1',
+  fecha: '2026-03-10',
+  tipo: 'EGRESO',
+  categoria: 'Alimento',
+  monto: 1000,
+  ...p,
+} as MovimientoCaja);
+
+const caja: MovimientoCaja[] = [
+  mov({ id: 'a', fecha: '2026-03-03', tipo: 'EGRESO', categoria: 'Alimento', detalle: 'Balanceado', monto: 185000 }),
+  mov({ id: 'b', fecha: '2026-03-07', tipo: 'EGRESO', categoria: 'VACUNACION', monto: 45000, caballo_nombre_en_momento: 'Tormenta' }),
+  mov({ id: 'c', fecha: '2026-03-12', tipo: 'INGRESO', categoria: 'VENTA', monto: 2000000, caballo_nombre_en_momento: 'Relámpago' }),
+];
+
+console.log('\nPeríodo');
+chequear('mes en castellano', nombreDeMes('2026-03') === 'Marzo 2026', nombreDeMes('2026-03'));
+chequear('diciembre no se pasa de índice', nombreDeMes('2026-12') === 'Diciembre 2026');
+chequear('enero es el primero', nombreDeMes('2026-01') === 'Enero 2026');
+chequear('un mes inválido no rompe', nombreDeMes('2026-13') === '2026-13');
+chequear('fecha al formato de acá', fechaCorta('2026-03-07') === '07/03/2026');
+
+console.log('\nMontos');
+chequear('entrada con signo +', montoConSigno(1500, true) === '+$1.500', montoConSigno(1500, true));
+chequear('salida con signo -', montoConSigno(1500, false) === '-$1.500');
+chequear('un negativo guardado no duplica el signo',
+  montoConSigno(-1500, false) === '-$1.500', montoConSigno(-1500, false));
+
+console.log('\nTotales de caja');
+{
+  const t = totalesDeCaja(caja);
+  chequear('suma los ingresos', t.ingresos === 2000000, t.ingresos);
+  chequear('suma los egresos', t.egresos === 230000, t.egresos);
+  chequear('balance = ingresos - egresos', t.balance === 1770000, t.balance);
+
+  const vacio = totalesDeCaja([]);
+  chequear('sin movimientos da todo en cero',
+    vacio.ingresos === 0 && vacio.egresos === 0 && vacio.balance === 0);
+
+  const soloEgresos = totalesDeCaja(caja.filter((m) => m.tipo === 'EGRESO'));
+  chequear('los totales son de lo FILTRADO, no del mes entero',
+    soloEgresos.ingresos === 0 && soloEgresos.balance === -230000, soloEgresos);
+}
+
+console.log('\nFilas de caja');
+{
+  const filas = filasDeCaja(caja);
+  chequear('una fila por movimiento', filas.length === 3);
+  chequear('seis columnas', filas[0].length === 6, filas[0].length);
+  chequear('la fecha va formateada', filas[0][0] === '03/03/2026', filas[0][0]);
+  chequear('el tipo en castellano', filas[0][1] === 'Egreso');
+  chequear('el egreso lleva signo menos', filas[0][5] === '-$185.000', filas[0][5]);
+  chequear('el ingreso lleva signo más', filas[2][5] === '+$2.000.000', filas[2][5]);
+  chequear('sin detalle va vacío, no "null"', filas[1][3] === '', JSON.stringify(filas[1][3]));
+  chequear('sin animal va vacío, no "null"', filas[0][4] === '', JSON.stringify(filas[0][4]));
+  chequear('usa el nombre congelado del animal', filas[1][4] === 'Tormenta');
+}
+
+console.log('\nActividad');
+{
+  const items: ActividadItem[] = [
+    { id: '1', fecha: '2026-03-07', categoria: 'EVENTO', titulo: 'VACUNACION — Tormenta', detalle: 'Influenza', caballoNombre: 'Tormenta', monto: 45000, tipoCaja: 'EGRESO' },
+    { id: '2', fecha: '2026-03-12', categoria: 'EVENTO', titulo: 'VENTA — Relámpago', caballoNombre: 'Relámpago', monto: 2000000, tipoCaja: 'INGRESO' },
+    { id: '3', fecha: '2026-03-20', categoria: 'ALTA', titulo: 'Alta de Luna', caballoNombre: 'Luna' },
+    { id: '4', fecha: '2026-03-25', categoria: 'CAJA', titulo: 'Egreso: Insumos', monto: 30000, tipoCaja: 'EGRESO' },
+  ];
+
+  const filas = filasDeActividad(items);
+  chequear('una fila por ítem', filas.length === 4);
+  chequear('cinco columnas', filas[0].length === 5);
+  chequear('junta título y detalle',
+    filas[0][2] === 'VACUNACION — Tormenta — Influenza', filas[0][2]);
+  chequear('sin detalle deja sólo el título', filas[1][2] === 'VENTA — Relámpago');
+  chequear('el costo de un evento sale como salida', filas[0][4] === '-$45.000', filas[0][4]);
+  chequear('la venta sale como entrada', filas[1][4] === '+$2.000.000', filas[1][4]);
+  chequear('lo que no tiene monto queda vacío', filas[2][4] === '', JSON.stringify(filas[2][4]));
+  chequear('la categoría se muestra en castellano', filas[2][1] === 'Alta');
+
+  const total = totalDeActividad(items);
+  chequear('el total es firmado: 2.000.000 - 45.000 - 30.000',
+    total === 1925000, total);
+  chequear('lo que no tiene monto no suma',
+    totalDeActividad([items[2]]) === 0);
+  chequear('lista vacía da cero', totalDeActividad([]) === 0);
+}
+
+console.log('\nDescripción del filtrado');
+{
+  const sinFiltro = descripcionCaja('2026-03', 'TODOS');
+  chequear('el período va en el título', sinFiltro.titulo === 'Caja — Marzo 2026', sinFiltro.titulo);
+  chequear('SIN filtros la lista queda vacía', sinFiltro.filtros.length === 0, sinFiltro.filtros);
+
+  const conFiltro = descripcionCaja('2026-03', 'EGRESO');
+  chequear('con filtro lo declara', conFiltro.filtros.join() === 'Sólo egresos', conFiltro.filtros);
+
+  const act = descripcionActividad('2026-03', 'TODOS', null);
+  chequear('actividad sin filtros no declara nada', act.filtros.length === 0);
+  chequear('sin animal no hay destacado', act.destacado === undefined);
+
+  const actAnimal = descripcionActividad('2026-03', 'EVENTO', 'Trueno');
+  chequear('el animal va destacado, no entre los filtros',
+    actAnimal.destacado === 'Trueno' && !actAnimal.filtros.join().includes('Trueno'),
+    actAnimal);
+  chequear('la categoría sí va entre los filtros',
+    actAnimal.filtros.join() === 'Tipo: Evento', actAnimal.filtros);
+}
+
+console.log('\nNombre del archivo');
+chequear('lleva el período', nombreDeArchivo('caja', '2026-03') === 'caja-2026-03.pdf');
+chequear('sin espacios ni tildes',
+  !/[\sÀ-ſ]/.test(nombreDeArchivo('actividad', '2026-03')));
+
+console.log(fallos === 0 ? '\nTodo OK\n' : `\n${fallos} fallas\n`);
+process.exit(fallos === 0 ? 0 : 1);

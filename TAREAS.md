@@ -20,6 +20,25 @@
   6 ítems. Se centralizó el semáforo de la agenda en `types.ts` y `formatoARS`
   en `formato.ts` (estaban duplicados en 3 vistas).
 
+## Hecho — rama `Generacion-pdf`
+
+- **Informes en PDF** descargables en Caja y en Registro de actividad, con un
+  botón "Generar informe". Exportan exactamente lo que se está viendo, con los
+  mismos filtros aplicados.
+- A4 vertical, blanco y negro. Logo y "EquData" arriba a la izquierda, el campo
+  a la derecha. Los filtros se declaran **sólo si hay alguno**.
+- Caja: ingresos, egresos y balance en tres casillas antes de la tabla, y el
+  total al pie de la columna Monto.
+- Actividad: si el informe es de un animal, el nombre va **destacado en grande**
+  (ej. "Animal: TRUENO"), no escondido entre los filtros.
+- Lógica pura en `src/informes.ts` (43 chequeos en
+  `scripts/verificar-informes.ts`); el dibujo, aislado en `src/pdf.ts`.
+- `jspdf` se carga con `import()` dinámico: no le suma peso al bundle de quien
+  nunca exporta.
+- Arreglo de paso en `useActividad` (**hook compartido, avisar al equipo**): los
+  eventos ahora traen `tipoCaja`. Sin eso quedaba en `undefined` y la vista
+  pintaba de **verde** el costo de una vacunación, como si fuera plata que entra.
+
 ## Hecho — rama `rediseño-login`
 
 - **Login en pantalla partida.** Panel marino al 50% con el logo y la marca
@@ -125,6 +144,14 @@
 - Zod suma ~14 KB gzip al bundle (210 → 224 KB).
 
 ## Tareas listas para arrancar
+
+- **Rediseñar el estilo de los PDF, tipo comprobante de MercadoPago.** Hoy son
+  sobrios en blanco y negro a propósito, para que se fotocopien bien. La idea es
+  llevarlos a algo más de producto: **logo como marca de agua** de fondo,
+  márgenes más generosos, jerarquía tipográfica más marcada. **Bloqueado hasta
+  tener el logo real** — con el placeholder de tabler una marca de agua no tiene
+  sentido. Cuando se haga, se toca SÓLO `src/pdf.ts`: los números y los textos
+  viven en `informes.ts` y no hay que rehacerlos.
 
 - Próximos partos en el dashboard (ver "a confirmar" arriba — necesita la fecha de servicio)
 - Mapa de potreros (usar `imagen_mapa_url`, hoy PotrerosView es solo cards)

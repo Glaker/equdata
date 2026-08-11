@@ -19,6 +19,8 @@
     "@supabase/supabase-js": "^2.110.7",
     "@tabler/icons-react": "^3.45.0",
     "dayjs": "^1.11.21",
+    "jspdf": "^4.2.1",
+    "jspdf-autotable": "^5.0.8",
     "react": "^19.2.7",
     "react-dom": "^19.2.7",
     "recharts": "^2.13.3",

@@ -90,6 +90,12 @@ function App() {
 
   const tituloVista = VISTAS[vista as keyof typeof VISTAS]?.label ?? 'EquData';
   const variosCampos = establecimientos.length > 1;
+  // Se calcula una vez: lo consumen el header y las vistas que lo imprimen en
+  // los informes. Antes el mismo `find` estaba repetido en tres lugares.
+  const nombreCampo =
+    establecimientos.find((e) => e.id === campoId)?.nombre
+    ?? establecimientos[0]?.nombre
+    ?? '';
 
   const selectorCampo = (
     <Select
@@ -174,8 +180,7 @@ function App() {
                   whiteSpace: 'nowrap',
                 }}
               >
-                {establecimientos.find((e) => e.id === campoId)?.nombre
-                  ?? establecimientos[0]?.nombre}
+                {nombreCampo}
               </Text>
             )}
           </Group>
@@ -270,9 +275,7 @@ function App() {
             <InicioView
               key={`${campoId}-${refreshKey}`}
               campoId={campoId}
-              nombreCampo={
-                establecimientos.find((e) => e.id === campoId)?.nombre ?? ''
-              }
+              nombreCampo={nombreCampo}
               onNavegar={navegar}
               onNuevoAnimal={() => setVista('altaCaballo')}
               onNuevaTarea={() => { setAgendaConModal(true); setVista('agenda'); }}
@@ -303,7 +306,7 @@ function App() {
           )
         ) : vista === 'caja' ? (
           campoId ? (
-            <CajaView campoId={campoId} />
+            <CajaView campoId={campoId} nombreCampo={nombreCampo} />
           ) : (
             <Center py="xl"><Text c="dimmed">Seleccioná un campo.</Text></Center>
           )
@@ -315,7 +318,7 @@ function App() {
           )
         ) : vista === 'actividad' ? (
           campoId ? (
-            <ActividadView campoId={campoId} />
+            <ActividadView campoId={campoId} nombreCampo={nombreCampo} />
           ) : (
             <Center py="xl"><Text c="dimmed">Seleccioná un campo.</Text></Center>
           )

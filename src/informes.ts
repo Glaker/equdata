@@ -1,0 +1,168 @@
+// Armado de los informes descargables (Caja y Registro de actividad).
+//
+// Lógica pura: qué columnas, qué filas, qué totales y cómo se describe el
+// filtrado. NO sabe dibujar un PDF — de eso se ocupa pdf.ts. La separación no
+// es capricho: esto es lo que hay que verificar (los números y los textos), y
+// se puede ejercitar desde un script sin abrir un visor de PDF.
+import { formatoARS } from './formato';
+import type { ActividadItem } from './hooks/useActividad';
+import type { MovimientoCaja } from './types';
+
+// ---------------------------------------------------------------------------
+// Período
+// ---------------------------------------------------------------------------
+
+const MESES = [
+  'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
+  'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre',
+];
+
+/**
+ * 'YYYY-MM' → 'Marzo 2026'.
+ *
+ * Con una tabla explícita y no con toLocaleDateString: el nombre del mes entra
+ * en el título de un documento que se archiva e imprime, y no puede depender
+ * de qué locales tenga instalado el navegador del que lo genera.
+ */
+export function nombreDeMes(mes: string): string {
+  const [anio, numero] = mes.split('-');
+  const indice = Number(numero) - 1;
+  if (!anio || Number.isNaN(indice) || indice < 0 || indice > 11) return mes;
+  return `${MESES[indice]} ${anio}`;
+}
+
+/** Fecha 'YYYY-MM-DD' → 'DD/MM/YYYY'. Vacío si no viene. */
+export function fechaCorta(fecha: string): string {
+  const [a, m, d] = fecha.split('-');
+  return a && m && d ? `${d}/${m}/${a}` : fecha;
+}
+
+// ---------------------------------------------------------------------------
+// Montos
+// ---------------------------------------------------------------------------
+
+/** Monto con signo, para columnas donde conviven entradas y salidas. */
+export const montoConSigno = (monto: number, entra: boolean): string =>
+  `${entra ? '+' : '-'}${formatoARS(Math.abs(monto))}`;
+
+// ---------------------------------------------------------------------------
+// Caja
+// ---------------------------------------------------------------------------
+
+export interface TotalesCaja {
+  ingresos: number;
+  egresos: number;
+  balance: number;
+}
+
+/** Totales de lo que se está exportando, no del mes entero. */
+export function totalesDeCaja(movimientos: MovimientoCaja[]): TotalesCaja {
+  let ingresos = 0;
+  let egresos = 0;
+  for (const m of movimientos) {
+    if (m.tipo === 'INGRESO') ingresos += Number(m.monto);
+    else egresos += Number(m.monto);
+  }
+  return { ingresos, egresos, balance: ingresos - egresos };
+}
+
+export const COLUMNAS_CAJA = ['Fecha', 'Tipo', 'Categoría', 'Detalle', 'Animal', 'Monto'];
+
+export function filasDeCaja(movimientos: MovimientoCaja[]): string[][] {
+  return movimientos.map((m) => [
+    fechaCorta(m.fecha),
+    m.tipo === 'INGRESO' ? 'Ingreso' : 'Egreso',
+    m.categoria,
+    m.detalle ?? '',
+    m.caballo_nombre_en_momento ?? '',
+    montoConSigno(Number(m.monto), m.tipo === 'INGRESO'),
+  ]);
+}
+
+// ---------------------------------------------------------------------------
+// Registro de actividad
+// ---------------------------------------------------------------------------
+
+const LABEL_CATEGORIA_ACTIVIDAD: Record<ActividadItem['categoria'], string> = {
+  ALTA: 'Alta',
+  EVENTO: 'Evento',
+  CAJA: 'Caja',
+};
+
+export const COLUMNAS_ACTIVIDAD = ['Fecha', 'Tipo', 'Descripción', 'Animal', 'Monto'];
+
+export function filasDeActividad(items: ActividadItem[]): string[][] {
+  return items.map((i) => [
+    fechaCorta(i.fecha),
+    LABEL_CATEGORIA_ACTIVIDAD[i.categoria],
+    i.detalle ? `${i.titulo} — ${i.detalle}` : i.titulo,
+    i.caballoNombre ?? '',
+    i.monto != null ? montoConSigno(Number(i.monto), i.tipoCaja === 'INGRESO') : '',
+  ]);
+}
+
+/**
+ * Suma firmada de los montos de la actividad exportada.
+ *
+ * Firmada y no en bruto: desde que la venta entra como ingreso, sumar todo
+ * junto sin mirar el signo daría un número que no es ni lo gastado ni lo
+ * ganado. Lo que no tiene monto (un destete, un tacto) no suma nada.
+ */
+export function totalDeActividad(items: ActividadItem[]): number {
+  return items.reduce((acc, i) => {
+    if (i.monto == null) return acc;
+    const monto = Number(i.monto);
+    return i.tipoCaja === 'INGRESO' ? acc + monto : acc - monto;
+  }, 0);
+}
+
+// ---------------------------------------------------------------------------
+// Descripción del filtrado
+// ---------------------------------------------------------------------------
+
+export interface DescripcionInforme {
+  /** Ej: "Caja — Marzo 2026". El período es identidad, no filtro. */
+  titulo: string;
+  /**
+   * Filtros aplicados, en texto. VACÍO si no hay ninguno: un informe sin
+   * filtrar no tiene por qué explicar que no filtró nada.
+   */
+  filtros: string[];
+  /**
+   * Un dato que tiene que saltar a la vista, no perderse entre los filtros.
+   * Hoy sólo el animal: un informe de UN caballo se lee distinto que uno de
+   * todo el campo, y confundirlos es leer mal el número de abajo.
+   */
+  destacado?: string;
+}
+
+export function descripcionCaja(
+  mes: string,
+  filtroTipo: 'TODOS' | 'INGRESO' | 'EGRESO',
+): DescripcionInforme {
+  const filtros: string[] = [];
+  if (filtroTipo === 'INGRESO') filtros.push('Sólo ingresos');
+  if (filtroTipo === 'EGRESO') filtros.push('Sólo egresos');
+  return { titulo: `Caja — ${nombreDeMes(mes)}`, filtros };
+}
+
+export function descripcionActividad(
+  mes: string,
+  filtroCategoria: 'TODOS' | ActividadItem['categoria'],
+  animalNombre: string | null,
+): DescripcionInforme {
+  const filtros: string[] = [];
+  if (filtroCategoria !== 'TODOS') {
+    filtros.push(`Tipo: ${LABEL_CATEGORIA_ACTIVIDAD[filtroCategoria]}`);
+  }
+  return {
+    titulo: `Registro de actividad — ${nombreDeMes(mes)}`,
+    filtros,
+    destacado: animalNombre ?? undefined,
+  };
+}
+
+/** Nombre del archivo. Sin espacios ni tildes: viaja por WhatsApp y por mail. */
+export function nombreDeArchivo(base: string, mes: string): string {
+  return `${base}-${mes}.pdf`;
+}
