@@ -28,6 +28,7 @@ supabase/
 scripts/
   verificar-busqueda.ts      # ejercita src/busqueda.ts (ver Comandos)
   verificar-informes.ts      # ejercita src/informes.ts (ver Comandos)
+  verificar-series.ts        # ejercita src/series.ts (ver Comandos)
   verificar-caja.ts          # ejercita tipoMovimientoDeEvento() (ver Comandos)
   verificar-sanidad.ts       # ejercita la lógica pura de src/sanidad.ts (ver Comandos)
   verificar-validaciones.ts  # ejercita src/validaciones.ts (ver Comandos)
@@ -56,6 +57,7 @@ src/
   types.ts           # TODOS los tipos del dominio + esCaballoActivo()
   busqueda.ts        # filtrado puro de la hacienda (texto + filtros)
   informes.ts        # filas, totales y textos de los informes — PURO, sin PDF
+  series.ts          # agrupación mensual de la caja para el gráfico — PURO
   pdf.ts             # dibujo de los informes en A4. Único lugar del estilo
   formato.ts         # presentación y normalización de texto (formatoARS,
                      # normalizarTexto, soloDigitos, LABEL_CATEGORIA)
@@ -132,6 +134,9 @@ establecimiento sino del usuario y sobrevive a propósito.
 - Listas: `ItemLista` / `Lista` de `components/ItemLista.tsx`. No crear otra implementación de fila — si falta algo, se le agrega un prop.
 - Navegación: agregar un destino es tocar SOLO `navegacion.ts`. `primario: true` lo pone en la barra de mobile; el resto vive en el panel "Más". La barra no banca más de 4 primarios + "Más" sin comerse el ancho de los labels.
 - Lógica de agregación o parseo: función pura exportada en su propio módulo (`sanidad.ts`, `busqueda.ts`, `informes.ts`), ejercitada por un script de `scripts/`. No enterrarla en el render.
+- **Librerías pesadas SIEMPRE diferidas.** `jspdf` con `import()` dinámico y el gráfico con `lazy()` + `Suspense`. Cada una queda en su propio chunk (~100 KB gzip cada una) y sólo baja cuando el usuario la usa. Metidas en el bundle principal, las descarga hasta el que nunca entra a esa pantalla — y la app se usa a campo con mala señal.
+- **El gráfico de Caja NO responde al filtro de mes**, a propósito: un gráfico de un solo mes es una barra sola. Su rango se elige DENTRO de la tarjeta, nunca en la fila de filtros de la página, para que quede claro qué gobierna cada control. El mes elegido arriba se marca con una línea de referencia; si queda fuera del rango, se avisa con texto en vez de estirar el rango solo.
+- **Un mes sin movimientos va igual, en cero.** `series.ts` genera los meses por calendario y no a partir de los datos: si un mes vacío se saltea, el gráfico muestra marzo pegado a mayo y la tendencia se lee mal.
 - **PDF: los números en `informes.ts`, el dibujo en `pdf.ts`.** Esa separación es la que permite verificar los totales y los textos con un script, sin abrir un visor. **Cambiar el estilo del PDF es tocar SÓLO `pdf.ts`.**
 - **El caballo de la marca está duplicado**: `components/LogoEquData.tsx` para pantalla y `pdf.ts` como trazos SVG, porque un PDF no puede montar un componente de React. Cuando llegue el logo real hay que cambiar LOS DOS.
 - **Filtros y buscador (Hacienda):** el buscador queda siempre visible, los filtros se despliegan con `Collapse` y el botón muestra **cuántos hay puestos**. Sin ese contador, el usuario se queda con un filtro activo, ve tres animales y cree que perdió los datos. Dos reglas más: las **tarjetas de conteo NO cambian con el filtro** (si el número grande baja al filtrar, nadie sabe cuántos animales tiene), y el vacío distingue **"ninguno coincide"** de **"no hay animales"**.
@@ -170,6 +175,7 @@ establecimiento sino del usuario y sobrevive a propósito.
   ```
   npx esbuild scripts/verificar-busqueda.ts     --bundle --platform=node --format=esm --outfile=tmp.mjs && node tmp.mjs
   npx esbuild scripts/verificar-informes.ts     --bundle --platform=node --format=esm --outfile=tmp.mjs && node tmp.mjs
+  npx esbuild scripts/verificar-series.ts       --bundle --platform=node --format=esm --outfile=tmp.mjs && node tmp.mjs
   npx esbuild scripts/verificar-caja.ts         --bundle --platform=node --format=esm --outfile=tmp.mjs && node tmp.mjs
   npx esbuild scripts/verificar-sanidad.ts      --bundle --platform=node --format=esm --outfile=tmp.mjs && node tmp.mjs
   npx esbuild scripts/verificar-validaciones.ts --bundle --platform=node --format=esm --outfile=tmp.mjs && node tmp.mjs

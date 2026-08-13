@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import {
   Badge,
   Button,
@@ -21,6 +21,16 @@ import { notifications } from '@mantine/notifications';
 import { IconFileTypePdf, IconPlus } from '@tabler/icons-react';
 import { useCaja } from '../hooks/useCaja';
 import ItemLista, { Lista } from '../components/ItemLista';
+
+/**
+ * El gráfico se carga aparte, no con el resto de la app.
+ *
+ * recharts pesa ~105 KB gzip: metiéndolo en el bundle principal, TODOS los
+ * usuarios lo descargan al abrir la app, incluso los que nunca entran a Caja.
+ * Con `lazy` viaja en su propio archivo y sólo baja al abrir esta vista —
+ * misma decisión que se tomó con jsPDF para los informes.
+ */
+const EvolucionCaja = lazy(() => import('../components/EvolucionCaja'));
 import { formatoARS } from '../formato';
 import { descripcionCaja } from '../informes';
 import { esquemaMovimiento, sinError, validar } from '../validaciones';
@@ -152,6 +162,22 @@ function CajaView({ campoId, nombreCampo }: Props) {
             </Title>
           </Paper>
         </SimpleGrid>
+
+        {/* Va entre los totales del mes y los filtros: primero cómo cerró el
+            mes que estás mirando, después dónde cae ese mes en la tendencia,
+            y recién ahí el detalle. Recibe TODOS los movimientos, sin
+            filtrar — el gráfico no responde al filtro de arriba a propósito. */}
+        {/* El fallback tiene el alto aproximado del gráfico para que la lista
+            de abajo no salte cuando termina de cargar. */}
+        <Suspense
+          fallback={
+            <Paper withBorder p="md" radius="md" h={330}>
+              <Center h="100%"><Loader size="sm" /></Center>
+            </Paper>
+          }
+        >
+          <EvolucionCaja movimientos={movimientos} mesActual={mesFiltro} />
+        </Suspense>
 
         {/* El botón va en la misma línea que los filtros y pegado al borde
             derecho: exporta EXACTAMENTE lo que se está viendo, así que estar

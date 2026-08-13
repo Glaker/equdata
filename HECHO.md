@@ -103,3 +103,22 @@
   microchip sin duplicar dentro del campo, y fecha de nacimiento acotada a los
   últimos 20 años sin futuras.
 - Zod suma ~14 KB gzip al bundle (210 → 224 KB).
+## Hecho — rama `grafico-caja` (13/08/2026)
+
+- **Gráfico de evolución en Caja**, entre los totales del mes y los filtros.
+  Barras de ingresos y egresos por mes, con presets de **3 meses / 6 meses /
+  1 año** (arranca en 6) y un segundo modo de **Balance**, donde cada mes es
+  una sola barra hacia arriba o hacia abajo según cómo cerró.
+- **No responde al filtro de mes de la página**, a propósito: un gráfico de un
+  solo mes es una barra sola. Su rango se elige dentro de la tarjeta, y el mes
+  que se está mirando arriba se marca con una línea de referencia. Si ese mes
+  queda fuera del rango, se avisa con texto en vez de estirar el rango solo.
+- Los valores van **arriba de cada barra**, no sólo en el tooltip: el hover no
+  existe en un celular.
+- Un mes sin movimientos **aparece igual, en cero**. Si se salteara, el gráfico
+  mostraría marzo pegado a mayo y la tendencia se leería mal.
+- Lógica pura en `src/series.ts`, verificada por `scripts/verificar-series.ts`
+  (27 chequeos, incluido el cruce de año hacia atrás).
+- **recharts se carga diferido** con `lazy()` + `Suspense`: quedó en su propio
+  chunk de 102 KB gzip y el bundle principal **bajó de 232 a 219 KB**. Sin eso,
+  todos los usuarios se lo descargaban aunque nunca abrieran Caja.

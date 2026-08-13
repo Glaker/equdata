@@ -41,11 +41,6 @@
   nombre o microchip entre todos los caballos y lleve directo a la
   Ficha. Reusa useCaballos, no necesita nada nuevo.
 
-- Gráfico simple en Caja o Actividad: recharts ya está en el stack
-  y no se usó todavía en ningún lado. Un gráfico de barras de
-  ingresos/egresos por mes, calculado sobre los datos que useCaja
-  ya trae.
-
 - Filtro por tipo de evento en el historial de la Ficha: cuando un
   animal tiene muchos eventos cargados, poder filtrar por tipo
   (VACUNACION, TRATAMIENTO, etc.) usando el mismo enum TipoEvento
