@@ -1,20 +1,33 @@
 import { supabase } from '../supabase';
+import { ESTADOS_INACTIVOS } from '../types';
 
-interface LimiteResultado {
+export interface LimiteResultado {
   permitido: boolean;
   limite: number;
   actual: number;
 }
 
 /**
- * Límite de establecimientos cuando el usuario todavía no tiene fila en
- * `suscripciones`. Es el mismo default de la columna en la migración 001 —
- * si cambia allá, cambia acá.
+ * Límites cuando el usuario todavía no tiene fila en `suscripciones`. Son los
+ * mismos defaults de las columnas en la migración 001 — si cambian allá,
+ * cambian acá.
  */
 const LIMITE_ESTABLECIMIENTOS_DEFAULT = 1;
+const LIMITE_CABALLOS_DEFAULT = 20;
 
-// Verifica el límite de caballos del plan del DUEÑO del campo, no del
-// usuario logueado (veterinarios/cuidadores acceden bajo su suscripción).
+// Lista negada para el count: no se puede llamar a `esCaballoActivo()` dentro
+// de una query, así que se arma el filtro desde la misma constante de types.ts
+// para no tener dos definiciones de "activo" que puedan separarse.
+const FILTRO_INACTIVOS = `(${ESTADOS_INACTIVOS.join(',')})`;
+
+/**
+ * Límites del plan del DUEÑO del campo, no del usuario logueado
+ * (veterinarios/cuidadores acceden bajo la suscripción del dueño).
+ *
+ * **`limite_caballos` es POR ESTABLECIMIENTO, no la suma de todos.** Un plan de
+ * 3 campos × 50 animales admite 150 en total, pero 50 en cada uno: el que tiene
+ * un campo lleno no puede seguir cargando ahí porque le sobre lugar en otro.
+ */
 export function useSuscripcion() {
   const verificarLimite = async (establecimientoId: string): Promise<LimiteResultado> => {
     const { data: campo } = await supabase
@@ -28,15 +41,17 @@ export function useSuscripcion() {
         .from('suscripciones')
         .select('limite_caballos')
         .eq('user_id', campo?.user_id ?? '')
-        .single(),
+        .maybeSingle(),
+      // Sólo la hacienda activa ocupa cupo: un animal vendido o muerto es
+      // historial, y cobrarle al usuario por su historial lo empuja a borrarlo.
       supabase
         .from('caballos')
         .select('*', { count: 'exact', head: true })
         .eq('establecimiento_id', establecimientoId)
-        .not('estado', 'eq', 'ELIMINADO'),
+        .not('estado', 'in', FILTRO_INACTIVOS),
     ]);
 
-    const limite = sus?.limite_caballos ?? 10;
+    const limite = sus?.limite_caballos ?? LIMITE_CABALLOS_DEFAULT;
     const actual = count ?? 0;
     return { permitido: actual < limite, limite, actual };
   };

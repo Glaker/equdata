@@ -103,6 +103,7 @@
   microchip sin duplicar dentro del campo, y fecha de nacimiento acotada a los
   últimos 20 años sin futuras.
 - Zod suma ~14 KB gzip al bundle (210 → 224 KB).
+
 ## Hecho — rama `grafico-caja` (13/08/2026)
 
 - **Gráfico de evolución en Caja**, entre los totales del mes y los filtros.
@@ -150,3 +151,19 @@
 - De paso: el matcheo del buscador se unificó en `formato.ts`. **Hacienda,
   Agenda y Caja se comportan igual** — por comienzo de palabra, sin tildes ni
   mayúsculas. Antes esa lógica vivía sólo dentro de `busqueda.ts`.
+
+## Hecho — rama `limite-por-establecimiento` (13/08/2026)
+
+- **El límite es por establecimiento, no la suma entre campos.** Queda
+  documentado en `useSuscripcion` para que no se "arregle" al revés más
+  adelante: un plan de 3 campos × 50 admite 150 en total, pero 50 en cada uno.
+- **Sólo la hacienda activa ocupa cupo.** Antes el count excluía sólo
+  `ELIMINADO`, así que vendidos y muertos seguían ocupando lugar y el
+  histórico terminaba bloqueando el alta. Ahora el filtro sale de
+  `ESTADOS_INACTIVOS` (`types.ts`), no de una lista escrita a mano.
+- **El aviso llega antes de cargar, no después.** `AltaCaballoView` verifica
+  el cupo al entrar y muestra un bloque naranja explicando el límite en vez
+  del formulario. El chequeo al guardar se mantiene por si entró otro animal
+  desde otro dispositivo mientras tanto.
+- **Default sin fila de suscripción: 20** (el de la migración 001), antes era
+  un 10 inventado que no coincidía con nada.
