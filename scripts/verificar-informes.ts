@@ -119,12 +119,28 @@ console.log('\nActividad');
 
 console.log('\nDescripción del filtrado');
 {
-  const sinFiltro = descripcionCaja('2026-03', 'TODOS');
+  // La etiqueta del período ya viene armada por etiquetaDePeriodo(): puede
+  // ser un mes, una semana con sus dos extremos o un día suelto.
+  const sinFiltro = descripcionCaja('Marzo 2026', 'TODOS');
   chequear('el período va en el título', sinFiltro.titulo === 'Caja — Marzo 2026', sinFiltro.titulo);
   chequear('SIN filtros la lista queda vacía', sinFiltro.filtros.length === 0, sinFiltro.filtros);
 
-  const conFiltro = descripcionCaja('2026-03', 'EGRESO');
+  const porDia = descripcionCaja('12/08/2026', 'TODOS');
+  chequear('un período de un día también entra en el título',
+    porDia.titulo === 'Caja — 12/08/2026', porDia.titulo);
+
+  const conFiltro = descripcionCaja('Marzo 2026', 'EGRESO');
   chequear('con filtro lo declara', conFiltro.filtros.join() === 'Sólo egresos', conFiltro.filtros);
+
+  // La búsqueda tiene que quedar declarada en el papel: si no, el que recibe
+  // el informe lee un total que no es el total.
+  const conBusqueda = descripcionCaja('Marzo 2026', 'TODOS', 'alimento');
+  chequear('la búsqueda se declara como filtro',
+    conBusqueda.filtros.join() === 'Búsqueda: "alimento"', conBusqueda.filtros);
+  chequear('una búsqueda en blanco no se declara',
+    descripcionCaja('Marzo 2026', 'TODOS', '   ').filtros.length === 0);
+  chequear('filtro de tipo y búsqueda conviven',
+    descripcionCaja('Marzo 2026', 'EGRESO', 'alimento').filtros.length === 2);
 
   const act = descripcionActividad('2026-03', 'TODOS', null);
   chequear('actividad sin filtros no declara nada', act.filtros.length === 0);

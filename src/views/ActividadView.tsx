@@ -74,7 +74,7 @@ function ActividadView({ campoId, nombreCampo }: Props) {
       const { descargarInformeActividad } = await import('../pdf');
       await descargarInformeActividad(filtrados, {
         campo: nombreCampo,
-        mes: mesFiltro,
+        sufijoArchivo: mesFiltro,
         descripcion: descripcionActividad(
           mesFiltro,
           filtroCategoria,

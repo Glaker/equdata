@@ -28,6 +28,7 @@ supabase/
 scripts/
   verificar-busqueda.ts      # ejercita src/busqueda.ts (ver Comandos)
   verificar-informes.ts      # ejercita src/informes.ts (ver Comandos)
+  verificar-periodo.ts       # ejercita src/periodo.ts (ver Comandos)
   verificar-series.ts        # ejercita src/series.ts (ver Comandos)
   verificar-caja.ts          # ejercita tipoMovimientoDeEvento() (ver Comandos)
   verificar-sanidad.ts       # ejercita la lógica pura de src/sanidad.ts (ver Comandos)
@@ -58,6 +59,7 @@ src/
   busqueda.ts        # filtrado puro de la hacienda (texto + filtros)
   informes.ts        # filas, totales y textos de los informes — PURO, sin PDF
   series.ts          # agrupación mensual de la caja para el gráfico — PURO
+  periodo.ts         # rangos de fecha (hoy / semana / mes / día) — PURO
   pdf.ts             # dibujo de los informes en A4. Único lugar del estilo
   formato.ts         # presentación y normalización de texto (formatoARS,
                      # normalizarTexto, soloDigitos, LABEL_CATEGORIA)
@@ -114,6 +116,9 @@ establecimiento sino del usuario y sobrevive a propósito.
 - **Fecha de nacimiento:** ventana de los últimos 20 años (`ANIOS_HACIA_ATRAS` en `validaciones.ts`), sin fechas futuras. **Riesgo conocido:** una yegua madre de 22 años no va a poder cargar su fecha real; si aparece el caso, subir esa constante. El resto de las fechas (evento, agenda, caja) usa un rango ancho 1900-2100 que sólo atrapa dedazos de año — la agenda NO puede llevar la ventana de nacimiento porque programar a futuro es justamente para lo que sirve.
 - **Duplicados dentro del campo:** el **microchip** se compara contra TODOS los animales, incluidos los dados de baja (es un identificador físico único: repetido significa que un registro está mal). El **nombre**, sólo contra la hacienda activa (reusar el nombre de un animal vendido diez años después es normal).
 - **Comparar texto tipeado a mano:** siempre con `normalizarTexto()` de `formato.ts` (sin tildes, sin mayúsculas, sin espacios de sobra) y el microchip con `soloDigitos()`. Lo usan el control de duplicados y el buscador de Hacienda: si los dos no normalizan igual, buscar un animal por un nombre con tilde falla. **Nunca comparar strings crudos.**
+- **El buscador se comporta IGUAL en Hacienda, Agenda y Caja**: `coincideEnCampos()` de `formato.ts`, por comienzo de palabra y sin tildes ni mayúsculas. Se aprende una vez y sirve en toda la app — no reimplementar el matcheo en una vista.
+- **La semana va de LUNES a DOMINGO** (`lunesDeLaSemana()` en `periodo.ts`). Calculado a mano y no con `startOf('week')` de dayjs, que arranca en **domingo**: con eso, un domingo caía en la semana siguiente. Hay un chequeo específico para ese caso en el script.
+- **El período elegido se dice con todas las letras.** Las tarjetas de Caja llevan la etiqueta real ("Ingresos · Hoy", "Ingresos · Marzo 2026"), nunca un "del mes" fijo — con el período en un día, decir "del mes" es mentira. Lo mismo en el título del PDF y en el nombre del archivo.
 - **Buscar por nombre es por el COMIENZO, no por el medio.** Escribir "t" trae a Trueno; escribir "u" no, aunque la "u" esté adentro. Se compara palabra por palabra, así que "Don Trueno" aparece con "don" y con "trueno", pero nunca con "rueno". El **microchip es la excepción**: ahí sí se busca por cualquier parte, porque son 15 dígitos y la gente se acuerda de los últimos.
 - **Caja automática:** si un evento se registra con `costo > 0`, se inserta automáticamente un movimiento en `caja` (con `caballo_nombre_en_momento` copiado). **De qué lado cae lo decide `tipoMovimientoDeEvento()` de `types.ts`, nunca un literal**: `VENTA` es INGRESO (el importe es el precio de venta), todo el resto EGRESO — incluida `BAJA`, que puede tener costo de disposición. Si aparece otro evento por el que entre plata, se agrega a `EVENTOS_QUE_INGRESAN` y a ningún otro lado. La UI usa la misma función para la etiqueta del campo ("Precio de venta" vs "Costo") y para el color del importe en el historial.
 - **`eventos.costo` no siempre es un costo.** En una VENTA esa columna guarda el precio de venta. Cualquier reporte que sume `costo` como si fuera gasto tiene que excluir los tipos de `EVENTOS_QUE_INGRESAN`.
@@ -175,6 +180,7 @@ establecimiento sino del usuario y sobrevive a propósito.
   ```
   npx esbuild scripts/verificar-busqueda.ts     --bundle --platform=node --format=esm --outfile=tmp.mjs && node tmp.mjs
   npx esbuild scripts/verificar-informes.ts     --bundle --platform=node --format=esm --outfile=tmp.mjs && node tmp.mjs
+  npx esbuild scripts/verificar-periodo.ts      --bundle --platform=node --format=esm --outfile=tmp.mjs && node tmp.mjs
   npx esbuild scripts/verificar-series.ts       --bundle --platform=node --format=esm --outfile=tmp.mjs && node tmp.mjs
   npx esbuild scripts/verificar-caja.ts         --bundle --platform=node --format=esm --outfile=tmp.mjs && node tmp.mjs
   npx esbuild scripts/verificar-sanidad.ts      --bundle --platform=node --format=esm --outfile=tmp.mjs && node tmp.mjs

@@ -27,6 +27,38 @@ export const normalizarTexto = (texto: string): string =>
 export const soloDigitos = (texto: string): string => texto.replace(/\D/g, '');
 
 /**
+ * ¿Alguna palabra de `texto` empieza con `buscado`?
+ *
+ * Los dos tienen que venir ya normalizados. Por el COMIENZO de palabra y no
+ * por cualquier parte: escribir "u" no tiene que traer a Trueno. Se prueba
+ * palabra por palabra para que "Don Trueno" aparezca con "don" y con
+ * "trueno", pero nunca con "rueno".
+ *
+ * Es la misma regla en Hacienda, Agenda y Caja: el buscador se comporta igual
+ * en toda la app, así se aprende una sola vez.
+ */
+export const empiezaAlgunaPalabra = (texto: string, buscado: string): boolean =>
+  texto.split(/\s+/).some((palabra) => palabra.startsWith(buscado));
+
+/**
+ * ¿El texto buscado corresponde a alguno de estos campos?
+ *
+ * Los nulos se ignoran (un movimiento sin detalle, una tarea sin animal), y
+ * un buscador vacío deja pasar todo — así el caso "sin búsqueda" no necesita
+ * ningún caso especial en quien la llama.
+ */
+export function coincideEnCampos(
+  buscado: string,
+  campos: (string | null | undefined)[],
+): boolean {
+  const texto = normalizarTexto(buscado);
+  if (texto === '') return true;
+  return campos.some(
+    (campo) => campo != null && empiezaAlgunaPalabra(normalizarTexto(campo), texto),
+  );
+}
+
+/**
  * Nombre legible de cada categoría. Única fuente: lo consumen el formulario
  * de alta/edición y el filtro de Hacienda, y tienen que decir lo mismo.
  */
