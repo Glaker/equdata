@@ -262,7 +262,8 @@ function opcionesDeTabla(indiceColumnaMonto: number) {
 
 interface ContextoInforme {
   campo: string;
-  mes: string;
+  /** Identifica el periodo en el nombre del archivo. */
+  sufijoArchivo: string;
   descripcion: DescripcionInforme;
 }
 
@@ -293,7 +294,7 @@ export async function descargarInformeCaja(
   });
 
   dibujarPies(doc);
-  doc.save(nombreDeArchivo('caja', ctx.mes));
+  doc.save(nombreDeArchivo('caja', ctx.sufijoArchivo));
 }
 
 export async function descargarInformeActividad(
@@ -320,5 +321,5 @@ export async function descargarInformeActividad(
   });
 
   dibujarPies(doc);
-  doc.save(nombreDeArchivo('actividad', ctx.mes));
+  doc.save(nombreDeArchivo('actividad', ctx.sufijoArchivo));
 }

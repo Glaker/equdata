@@ -136,14 +136,24 @@ export interface DescripcionInforme {
   destacado?: string;
 }
 
+/**
+ * `periodo` ya viene armado por `etiquetaDePeriodo()` — puede ser un mes
+ * ("Marzo 2026"), una semana con sus dos extremos, o un día suelto.
+ *
+ * La búsqueda entra como filtro declarado: si alguien exporta buscando
+ * "alimento" y el papel no lo aclara, el que lo recibe lee un total que no es
+ * el total.
+ */
 export function descripcionCaja(
-  mes: string,
+  periodo: string,
   filtroTipo: 'TODOS' | 'INGRESO' | 'EGRESO',
+  busqueda = '',
 ): DescripcionInforme {
   const filtros: string[] = [];
   if (filtroTipo === 'INGRESO') filtros.push('Sólo ingresos');
   if (filtroTipo === 'EGRESO') filtros.push('Sólo egresos');
-  return { titulo: `Caja — ${nombreDeMes(mes)}`, filtros };
+  if (busqueda.trim() !== '') filtros.push(`Búsqueda: "${busqueda.trim()}"`);
+  return { titulo: `Caja — ${periodo}`, filtros };
 }
 
 export function descripcionActividad(
@@ -162,7 +172,10 @@ export function descripcionActividad(
   };
 }
 
-/** Nombre del archivo. Sin espacios ni tildes: viaja por WhatsApp y por mail. */
-export function nombreDeArchivo(base: string, mes: string): string {
-  return `${base}-${mes}.pdf`;
+/**
+ * Nombre del archivo. Sin espacios ni tildes: viaja por WhatsApp y por mail.
+ * `sufijo` identifica el período exportado ('2026-03', '2026-08-12'…).
+ */
+export function nombreDeArchivo(base: string, sufijo: string): string {
+  return `${base}-${sufijo}.pdf`;
 }

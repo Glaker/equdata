@@ -18,9 +18,19 @@ import {
 } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import { notifications } from '@mantine/notifications';
-import { IconFileTypePdf, IconPlus } from '@tabler/icons-react';
+import { IconFileTypePdf, IconPlus, IconSearch, IconX } from '@tabler/icons-react';
 import { useCaja } from '../hooks/useCaja';
 import ItemLista, { Lista } from '../components/ItemLista';
+import SelectorPeriodo from '../components/SelectorPeriodo';
+import { coincideEnCampos } from '../formato';
+import {
+  etiquetaDePeriodo,
+  enRango,
+  mesDePeriodo,
+  periodoInicial,
+  rangoDePeriodo,
+  sufijoDeArchivo,
+} from '../periodo';
 
 /**
  * El gráfico se carga aparte, no con el resto de la app.
@@ -50,20 +60,31 @@ function CajaView({ campoId, nombreCampo }: Props) {
   }, [campoId]);
 
   const [filtroTipo, setFiltroTipo] = useState<'TODOS' | 'INGRESO' | 'EGRESO'>('TODOS');
-  const [mesFiltro, setMesFiltro] = useState<string>(
-    new Date().toISOString().slice(0, 7),
-  );
+  const [busqueda, setBusqueda] = useState('');
+  // Arranca en "Mes", que es como venía funcionando. "Todas" no se ofrece: con
+  // años de movimientos la lista es inmanejable y el PDF saldría enorme.
+  const [periodo, setPeriodo] = useState(() => periodoInicial('mes'));
 
-  const delMes = movimientos.filter((m) => m.fecha.startsWith(mesFiltro));
-  const filtrados = filtroTipo === 'TODOS'
-    ? delMes
-    : delMes.filter((m) => m.tipo === filtroTipo);
+  const rango = rangoDePeriodo(periodo);
+  const etiquetaPeriodo = etiquetaDePeriodo(periodo);
 
-  const totalIngresos = delMes.filter((m) => m.tipo === 'INGRESO')
+  // Los totales se calculan sobre el PERÍODO, sin el filtro de tipo ni el
+  // buscador: son el contexto contra el cual se lee la lista de abajo.
+  const delPeriodo = movimientos.filter((m) => enRango(m.fecha, rango));
+
+  const filtrados = delPeriodo
+    .filter((m) => filtroTipo === 'TODOS' || m.tipo === filtroTipo)
+    .filter((m) => coincideEnCampos(busqueda, [
+      m.categoria, m.detalle, m.caballo_nombre_en_momento,
+    ]));
+
+  const totalIngresos = delPeriodo.filter((m) => m.tipo === 'INGRESO')
     .reduce((acc, m) => acc + Number(m.monto), 0);
-  const totalEgresos = delMes.filter((m) => m.tipo === 'EGRESO')
+  const totalEgresos = delPeriodo.filter((m) => m.tipo === 'EGRESO')
     .reduce((acc, m) => acc + Number(m.monto), 0);
   const balance = totalIngresos - totalEgresos;
+
+  const hayFiltro = busqueda.trim() !== '' || filtroTipo !== 'TODOS';
 
   const [modalOpened, { open: openModal, close: closeModal }] = useDisclosure();
   const [mForm, setMForm] = useState({
@@ -85,8 +106,8 @@ function CajaView({ campoId, nombreCampo }: Props) {
       const { descargarInformeCaja } = await import('../pdf');
       await descargarInformeCaja(filtrados, {
         campo: nombreCampo,
-        mes: mesFiltro,
-        descripcion: descripcionCaja(mesFiltro, filtroTipo),
+        sufijoArchivo: sufijoDeArchivo(periodo),
+        descripcion: descripcionCaja(etiquetaPeriodo, filtroTipo, busqueda),
       });
     } catch (e) {
       notifications.show({
@@ -147,16 +168,18 @@ function CajaView({ campoId, nombreCampo }: Props) {
         </Group>
 
         <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="sm">
+          {/* Las etiquetas dicen el período elegido y no "del mes" fijo: con
+              el período en "Hoy", "Ingresos del mes" sería mentira. */}
           <Paper withBorder p="md" radius="md">
-            <Text size="sm" c="dimmed">Ingresos del mes</Text>
+            <Text size="sm" c="dimmed">Ingresos · {etiquetaPeriodo}</Text>
             <Title order={3} c="verde.7">{formatoARS(totalIngresos)}</Title>
           </Paper>
           <Paper withBorder p="md" radius="md">
-            <Text size="sm" c="dimmed">Egresos del mes</Text>
+            <Text size="sm" c="dimmed">Egresos · {etiquetaPeriodo}</Text>
             <Title order={3} c="red.7">{formatoARS(totalEgresos)}</Title>
           </Paper>
           <Paper withBorder p="md" radius="md">
-            <Text size="sm" c="dimmed">Balance del mes</Text>
+            <Text size="sm" c="dimmed">Balance · {etiquetaPeriodo}</Text>
             <Title order={3} c={balance >= 0 ? 'verde.7' : 'red.7'}>
               {formatoARS(balance)}
             </Title>
@@ -176,20 +199,35 @@ function CajaView({ campoId, nombreCampo }: Props) {
             </Paper>
           }
         >
-          <EvolucionCaja movimientos={movimientos} mesActual={mesFiltro} />
+          <EvolucionCaja movimientos={movimientos} mesActual={mesDePeriodo(periodo)} />
         </Suspense>
 
         {/* El botón va en la misma línea que los filtros y pegado al borde
             derecho: exporta EXACTAMENTE lo que se está viendo, así que estar
             al lado de los controles que definen ese recorte es lo que hace
             obvio que uno depende del otro. */}
+        <TextInput
+          placeholder="Buscar categoría, detalle o animal"
+          aria-label="Buscar movimiento"
+          leftSection={<IconSearch size={18} />}
+          value={busqueda}
+          onChange={(e) => setBusqueda(e.currentTarget.value)}
+          rightSection={busqueda !== '' ? (
+            <IconX
+              size={18}
+              role="button"
+              aria-label="Borrar búsqueda"
+              style={{ cursor: 'pointer' }}
+              onClick={() => setBusqueda('')}
+            />
+          ) : undefined}
+        />
+
         <Group align="flex-end">
-          <TextInput
-            type="month"
-            label="Mes"
-            value={mesFiltro}
-            onChange={(e) => setMesFiltro(e.currentTarget.value)}
-            w={180}
+          <SelectorPeriodo
+            valor={periodo}
+            onChange={setPeriodo}
+            opciones={['hoy', 'semana', 'mes', 'dia']}
           />
           <Select
             label="Tipo"
@@ -219,7 +257,24 @@ function CajaView({ campoId, nombreCampo }: Props) {
           <Center py="xl"><Loader /></Center>
         ) : filtrados.length === 0 ? (
           <Center py="xl">
-            <Text c="dimmed">Sin movimientos para este período.</Text>
+            <Stack align="center" gap="xs">
+              {/* "No hubo movimientos" y "ninguno coincide" no son lo mismo:
+                  con el primer mensaje, alguien con la búsqueda puesta cree
+                  que ese mes quedó vacío. */}
+              <Text c="dimmed" ta="center">
+                {hayFiltro
+                  ? 'Ningún movimiento coincide con la búsqueda.'
+                  : 'Sin movimientos para este período.'}
+              </Text>
+              {hayFiltro && (
+                <Button
+                  variant="light"
+                  onClick={() => { setBusqueda(''); setFiltroTipo('TODOS'); }}
+                >
+                  Limpiar búsqueda
+                </Button>
+              )}
+            </Stack>
           </Center>
         ) : (
           <Lista>

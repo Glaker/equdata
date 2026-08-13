@@ -122,3 +122,31 @@
 - **recharts se carga diferido** con `lazy()` + `Suspense`: quedó en su propio
   chunk de 102 KB gzip y el bundle principal **bajó de 232 a 219 KB**. Sin eso,
   todos los usuarios se lo descargaban aunque nunca abrieran Caja.
+
+## Hecho — rama `filtro-agendaYcaja` (13/08/2026)
+
+- **Buscador y filtros de período en Agenda y Caja.** Un control compartido
+  (`components/SelectorPeriodo.tsx`) con **Hoy · Semana · Mes · Día**: los dos
+  primeros se resuelven de un toque, y "Mes" y "Día" revelan un campito al lado
+  sólo cuando se los elige, así no se pierde poder ir a un mes viejo o a una
+  fecha puntual.
+- **Agenda** arranca en "Todas" y suma esa opción: la agenda sirve para ver lo
+  que VIENE, y filtrar al mes por defecto escondería la tarea del mes que viene.
+  Busca por título, descripción, tipo y animal.
+- **Caja** arranca en "Mes", como venía. No se ofrece "Todas": con años de
+  movimientos la lista es inmanejable y el PDF saldría enorme. Busca por
+  categoría, detalle y animal.
+- **La semana va de lunes a domingo.** No sale gratis: `startOf('week')` de
+  dayjs arranca en domingo, así que un domingo caía en la semana siguiente.
+  Está calculado a mano y hay un chequeo específico para ese caso.
+- Efectos de arrastre en Caja: las tarjetas dicen el período elegido
+  ("Ingresos · Hoy") y no "del mes" fijo; el PDF titula con el período real y el
+  archivo se llama según él; **la búsqueda entra como filtro declarado** en el
+  encabezado del informe; y la línea del gráfico se deduce del período.
+- Los vacíos distinguen "ninguno coincide con la búsqueda" de "sin movimientos
+  en este período", con botón para limpiar.
+- Lógica pura en `src/periodo.ts`, verificada por `scripts/verificar-periodo.ts`
+  (35 chequeos: bordes de la semana, febrero bisiesto, nombres de archivo).
+- De paso: el matcheo del buscador se unificó en `formato.ts`. **Hacienda,
+  Agenda y Caja se comportan igual** — por comienzo de palabra, sin tildes ni
+  mayúsculas. Antes esa lógica vivía sólo dentro de `busqueda.ts`.

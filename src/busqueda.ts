@@ -4,7 +4,7 @@
 // El filtrado es en memoria a propósito — useCaballos ya trae la lista
 // completa del campo y el plan tope hoy en 20 animales, así que no hay nada
 // que ganar mandándolo a la base y sí algo que perder (una query por tecla).
-import { normalizarTexto, soloDigitos } from './formato';
+import { empiezaAlgunaPalabra, normalizarTexto, soloDigitos } from './formato';
 import type { Caballo, CategoriaCaballo, EstadoCaballo, SexoCaballo } from './types';
 
 /** Valor centinela del filtro de potrero para "los que no tienen ninguno". */
@@ -45,19 +45,6 @@ export const hayAlgoAplicado = (c: CriteriosBusqueda): boolean =>
   c.texto.trim() !== '' || contarFiltros(c) > 0;
 
 /**
- * El nombre EMPIEZA con lo buscado, no lo contiene.
- *
- * Escribir "t" trae a Trueno; escribir "u" no, aunque la "u" esté adentro.
- * Buscar por el medio de la palabra devuelve coincidencias que el usuario no
- * pidió y ensucia la lista justo cuando la está achicando.
- *
- * Se prueba palabra por palabra para que un animal llamado "Don Trueno"
- * aparezca tanto con "don" como con "trueno" — pero nunca con "rueno".
- */
-const empiezaConLoBuscado = (nombre: string, buscado: string): boolean =>
-  nombre.split(/\s+/).some((palabra) => palabra.startsWith(buscado));
-
-/**
  * ¿El texto buscado corresponde al nombre o al microchip?
  *
  * Son dos comparaciones distintas a propósito:
@@ -77,7 +64,7 @@ export function coincideTexto(caballo: Pick<Caballo, 'nombre' | 'microchip'>, te
   const buscado = normalizarTexto(texto);
   if (buscado === '') return true;
 
-  if (empiezaConLoBuscado(normalizarTexto(caballo.nombre), buscado)) return true;
+  if (empiezaAlgunaPalabra(normalizarTexto(caballo.nombre), buscado)) return true;
 
   const digitos = soloDigitos(texto);
   if (digitos !== '' && caballo.microchip) {

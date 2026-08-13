@@ -19,10 +19,13 @@ import {
 import { useDisclosure } from '@mantine/hooks';
 import { notifications } from '@mantine/notifications';
 import dayjs from 'dayjs';
-import { IconPlus, IconTrash } from '@tabler/icons-react';
+import { IconPlus, IconSearch, IconTrash, IconX } from '@tabler/icons-react';
 import { useAgenda } from '../hooks/useAgenda';
 import { useCaballos } from '../hooks/useCaballos';
 import ItemLista, { Lista } from '../components/ItemLista';
+import SelectorPeriodo from '../components/SelectorPeriodo';
+import { coincideEnCampos } from '../formato';
+import { enRango, periodoInicial, rangoDePeriodo } from '../periodo';
 import { esquemaTarea, sinError, validar } from '../validaciones';
 import type { ErroresCampo } from '../validaciones';
 import {
@@ -53,8 +56,21 @@ function AgendaView({ campoId, abrirNuevaTarea }: Props) {
   }, [campoId]);
 
   const [soloPendientes, setSoloPendientes] = useState(true);
+  const [busqueda, setBusqueda] = useState('');
+  // Arranca en "Todas": la agenda sirve para ver lo que VIENE. Si por defecto
+  // filtrara al mes, la tarea del 3 del mes que viene desaparecería, que es
+  // justo la que hay que tener presente.
+  const [periodo, setPeriodo] = useState(() => periodoInicial('todas'));
+
+  const rango = rangoDePeriodo(periodo);
+  const hayBusqueda = busqueda.trim() !== '';
+  const hayFiltro = hayBusqueda || periodo.tipo !== 'todas';
 
   const visibles = (soloPendientes ? tareas.filter((t) => !t.completado) : tareas)
+    .filter((t) => enRango(t.fecha_programada, rango))
+    // El buscador respeta el checkbox de arriba: si está tildado "sólo
+    // pendientes", buscar no trae las que ya cumpliste. Para eso se destilda.
+    .filter((t) => coincideEnCampos(busqueda, [t.titulo, t.descripcion, t.tipo, t.caballos?.nombre]))
     .slice()
     .sort((a, b) => {
       if (a.completado !== b.completado) return a.completado ? 1 : -1;
@@ -143,7 +159,29 @@ function AgendaView({ campoId, abrirNuevaTarea }: Props) {
           </Button>
         </Group>
 
-        <Group>
+        <TextInput
+          placeholder="Buscar tarea, tipo o animal"
+          aria-label="Buscar tarea"
+          leftSection={<IconSearch size={18} />}
+          value={busqueda}
+          onChange={(e) => setBusqueda(e.currentTarget.value)}
+          rightSection={busqueda !== '' ? (
+            <IconX
+              size={18}
+              role="button"
+              aria-label="Borrar búsqueda"
+              style={{ cursor: 'pointer' }}
+              onClick={() => setBusqueda('')}
+            />
+          ) : undefined}
+        />
+
+        <Group justify="space-between" align="flex-end" wrap="wrap" gap="sm">
+          <SelectorPeriodo
+            valor={periodo}
+            onChange={setPeriodo}
+            opciones={['todas', 'hoy', 'semana', 'dia']}
+          />
           <Checkbox
             size="lg"
             label="Mostrar solo pendientes"
@@ -156,9 +194,26 @@ function AgendaView({ campoId, abrirNuevaTarea }: Props) {
           <Center py="xl"><Loader /></Center>
         ) : visibles.length === 0 ? (
           <Center py="xl">
-            <Text c="dimmed">
-              {soloPendientes ? 'No hay tareas pendientes.' : 'No hay tareas cargadas.'}
-            </Text>
+            <Stack align="center" gap="xs">
+              {/* "No hay tareas" y "ninguna coincide" no son lo mismo: con el
+                  primer mensaje, alguien con un filtro puesto cree que se le
+                  borraron. */}
+              <Text c="dimmed" ta="center">
+                {hayFiltro
+                  ? 'Ninguna tarea coincide con la búsqueda.'
+                  : soloPendientes
+                    ? 'No hay tareas pendientes.'
+                    : 'No hay tareas cargadas.'}
+              </Text>
+              {hayFiltro && (
+                <Button
+                  variant="light"
+                  onClick={() => { setBusqueda(''); setPeriodo(periodoInicial('todas')); }}
+                >
+                  Limpiar búsqueda
+                </Button>
+              )}
+            </Stack>
           </Center>
         ) : (
           <Lista>

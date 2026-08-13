@@ -34,8 +34,6 @@
   - descargar un excel de la hacienda. 
   - sacar o mejorar el recuento de animales de arriba, mejorar el boton de nuevo animal 
   - mejorar las cards de los caballos, simualar que es una tabla, que tenga mas info y mas legible
-  - AGENDA Y CAJA
-  - filtros, por busqueda, fecha especifica, hoy, esta semana.
 
 - Búsqueda global: un buscador en el header/Inicio que busque por
   nombre o microchip entre todos los caballos y lleve directo a la
