@@ -17,6 +17,7 @@ import LoginView from './views/LoginView';
 import CrearEstablecimientoView from './views/CrearEstablecimientoView';
 import InicioView from './views/InicioView';
 import HaciendaView from './views/HaciendaView';
+import BajasView from './views/BajasView';
 import AltaCaballoView from './views/AltaCaballoView';
 import FichaCaballoView from './views/FichaCaballoView';
 import PotrerosView from './views/PotrerosView';
@@ -55,6 +56,10 @@ function App() {
   const [vista, setVista] = useState<VistaKey>('inicio');
   const [refreshKey, setRefreshKey] = useState(0);
   const [caballoId, setCaballoId] = useState<string | null>(null);
+  // A dónde vuelve el botón "Volver" de la ficha. Con el historial de bajas
+  // como vista propia ya no alcanza con mandar siempre a Hacienda: quien entró
+  // desde Bajas espera volver a Bajas, no a una lista donde ese animal no está.
+  const [origenFicha, setOrigenFicha] = useState<Vista>('hacienda');
   // Atajo "Nueva tarea" de Inicio: la agenda se monta con el modal abierto.
   // Se limpia al navegar por la barra para que no reaparezca solo.
   const [agendaConModal, setAgendaConModal] = useState(false);
@@ -62,6 +67,13 @@ function App() {
   const navegar = (v: Vista) => {
     setAgendaConModal(false);
     setVista(v);
+  };
+
+  /** Abre la ficha recordando desde qué listado se entró. */
+  const abrirFicha = (id: string, origen: Vista = 'hacienda') => {
+    setCaballoId(id);
+    setOrigenFicha(origen);
+    setVista('fichaCaballo');
   };
 
   useEffect(() => {
@@ -256,10 +268,10 @@ function App() {
           <FichaCaballoView
             caballoId={caballoId}
             campoId={campoId!}
-            onVolver={() => setVista('hacienda')}
+            onVolver={() => setVista(origenFicha)}
             onBaja={() => {
               setRefreshKey((k) => k + 1);
-              setVista('hacienda');
+              setVista(origenFicha);
             }}
           />
         ) : vista === 'altaCaballo' ? (
@@ -280,7 +292,7 @@ function App() {
               onNavegar={navegar}
               onNuevoAnimal={() => setVista('altaCaballo')}
               onNuevaTarea={() => { setAgendaConModal(true); setVista('agenda'); }}
-              onVerFicha={(id) => { setCaballoId(id); setVista('fichaCaballo'); }}
+              onVerFicha={(id) => abrirFicha(id)}
             />
           ) : (
             <Center py="xl"><Text c="dimmed">Seleccioná un campo.</Text></Center>
@@ -291,7 +303,17 @@ function App() {
               key={`${campoId}-${refreshKey}`}
               campoId={campoId!}
               onNuevo={() => setVista('altaCaballo')}
-              onVerFicha={(id) => { setCaballoId(id); setVista('fichaCaballo'); }}
+              onVerFicha={(id) => abrirFicha(id)}
+            />
+          ) : (
+            <Center py="xl"><Text c="dimmed">Seleccioná un campo.</Text></Center>
+          )
+        ) : vista === 'bajas' ? (
+          campoId ? (
+            <BajasView
+              key={`${campoId}-${refreshKey}`}
+              campoId={campoId}
+              onVerFicha={(id) => abrirFicha(id, 'bajas')}
             />
           ) : (
             <Center py="xl"><Text c="dimmed">Seleccioná un campo.</Text></Center>
@@ -300,7 +322,7 @@ function App() {
           campoId ? (
             <PotrerosView
               campoId={campoId}
-              onVerFicha={(id) => { setCaballoId(id); setVista('fichaCaballo'); }}
+              onVerFicha={(id) => abrirFicha(id)}
             />
           ) : (
             <Center py="xl"><Text c="dimmed">Seleccioná un campo.</Text></Center>

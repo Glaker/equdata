@@ -2,6 +2,7 @@
 // La consumen el sidebar de desktop y el bottom nav de mobile — no duplicar
 // esta lista en ningún componente.
 import {
+  IconArchive,
   IconBuildingWarehouse,
   IconCalendarEvent,
   IconCash,
@@ -14,6 +15,7 @@ import {
 export type Vista =
   | 'inicio'
   | 'hacienda'
+  | 'bajas'
   | 'agenda'
   | 'potreros'
   | 'caja'
@@ -44,6 +46,16 @@ export const VISTAS: Record<Vista, DestinoNav> = {
   hacienda: {
     label: 'Hacienda Activa', labelCorto: 'Hacienda',
     seccion: 'EQUINOS', icono: IconHorse, primario: true,
+  },
+  // Destino propio, no un filtro adentro de Hacienda: son dos listas que se
+  // miran en momentos distintos (la hacienda, todos los días; las bajas, para
+  // consultar un historial). Con el conmutador adentro de Hacienda, el usuario
+  // podía quedarse en "bajas" sin registrarlo y creer que perdió los animales.
+  // Secundario a propósito: la barra de mobile ya tiene sus 4 primarios y no
+  // banca un quinto sin comerse el ancho de los labels.
+  bajas: {
+    label: 'Historial de Bajas', labelCorto: 'Bajas',
+    seccion: 'EQUINOS', icono: IconArchive, primario: false,
   },
   agenda: {
     label: 'Agenda / Tareas', labelCorto: 'Agenda',
