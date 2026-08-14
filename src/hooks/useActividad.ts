@@ -7,6 +7,12 @@ export interface ActividadItem {
   id: string;
   fecha: string;
   categoria: 'ALTA' | 'EVENTO' | 'CAJA';
+  /**
+   * Qué pasó, en una palabra (ALTA, VENTA, PARTO, INGRESO…). Sale del tipo
+   * crudo del evento, que hasta ahora quedaba enterrado dentro de `titulo`
+   * ("VENTA — Trueno") y no se podía leer por separado.
+   */
+  etiqueta: string;
   titulo: string;
   detalle?: string | null;
   caballoId?: string | null;
@@ -49,6 +55,7 @@ export function useActividad() {
       id: `alta-${c.id}`,
       fecha: (c.created_at as string).slice(0, 10),
       categoria: 'ALTA' as const,
+      etiqueta: 'ALTA',
       titulo: `Alta de ${c.nombre}`,
       caballoId: c.id,
       caballoNombre: c.nombre,
@@ -58,6 +65,7 @@ export function useActividad() {
       id: `evento-${e.id}`,
       fecha: e.fecha_evento,
       categoria: 'EVENTO' as const,
+      etiqueta: e.tipo,
       titulo: `${e.tipo} — ${e.caballos?.nombre ?? 'Animal eliminado'}`,
       detalle: e.descripcion,
       caballoId: e.caballo_id,
@@ -73,6 +81,7 @@ export function useActividad() {
       id: `caja-${m.id}`,
       fecha: m.fecha,
       categoria: 'CAJA' as const,
+      etiqueta: m.tipo,
       titulo: `${m.tipo === 'INGRESO' ? 'Ingreso' : 'Egreso'}: ${m.categoria}`,
       detalle: m.detalle,
       monto: m.monto,

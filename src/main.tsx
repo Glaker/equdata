@@ -20,6 +20,7 @@ import '@mantine/dates/styles.css'
 import '@mantine/charts/styles.css'
 import './index.css'
 import App from './App.tsx'
+import LimiteDeError from './components/LimiteDeError'
 
 // Extiende la paleta sin perder los colores default de Mantine (red, gray, etc.)
 type ExtendedCustomColors = 'marino' | 'verde' | 'dorado' | DefaultMantineColor;
@@ -103,8 +104,22 @@ const theme = createTheme({
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <MantineProvider theme={theme}>
-      <Notifications />
-      <App />
+      {/*
+        Adentro del provider y no afuera: la pantalla de error usa componentes
+        de Mantine, así que necesita el theme para dibujarse. Si algún día se
+        rompiera el provider mismo, ahí sí quedaría la pantalla en blanco — pero
+        eso es un error de arranque, no de una vista.
+
+        `Notifications` va ADENTRO del límite y no como hermano: un límite de
+        error sólo atrapa lo que cuelga de él, así que un error dibujando un
+        toast —que sale de cualquier acción de cualquier vista— desmontaba la
+        raíz entera y dejaba la pantalla en blanco, justo el final que este
+        componente existe para evitar.
+      */}
+      <LimiteDeError>
+        <Notifications />
+        <App />
+      </LimiteDeError>
     </MantineProvider>
   </StrictMode>,
 )

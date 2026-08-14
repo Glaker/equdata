@@ -1,0 +1,23 @@
+/*
+  Separadores de la lista plana.
+  Vive en un módulo CSS y no en un style inline porque hace falta `+ *`: la
+  línea va ENTRE filas, así que la primera no lleva y no hay forma de expresar
+  eso con props de Mantine.
+*/
+.plana > * + * {
+  border-top: 1px solid var(--mantine-color-gray-2);
+}
+
+/*
+  Reparte el alto sobrante entre las filas, en partes iguales.
+  Para cuando la lista vive en una tarjeta que se estira para emparejarse con
+  la columna de al lado: sin esto el sobrante queda todo junto abajo, como un
+  agujero. Repartido, las filas respiran y las líneas quedan parejas.
+*/
+.reparte {
+  height: 100%;
+}
+
+.reparte > * {
+  flex: 1;
+}

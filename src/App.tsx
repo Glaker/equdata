@@ -337,7 +337,6 @@ function App() {
             <InicioView
               key={`${campoId}-${refreshKey}`}
               campoId={campoId}
-              nombreCampo={nombreCampo}
               nombreUsuario={perfil.nombre}
               onNavegar={navegar}
               onNuevoAnimal={() => setVista('altaCaballo')}

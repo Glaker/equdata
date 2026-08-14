@@ -1,12 +1,38 @@
 import { Box, Group, Paper, Stack, Text } from '@mantine/core';
 import type { ReactNode } from 'react';
+import classes from './lista.module.css';
 
 /**
  * Contenedor de listas. Separación fija entre filas (10px) para que el ojo
  * las lea como bloques independientes y el dedo no toque la equivocada.
+ *
+ * En modo `plana` las filas van pegadas y separadas por una línea, para cuando
+ * la lista ya vive DENTRO de una tarjeta (el dashboard): ahí la tarjeta es la
+ * que agrupa, y repetir un borde por fila dibuja cajas dentro de cajas.
  */
-export function Lista({ children }: { children: ReactNode }) {
-  return <Stack gap={10}>{children}</Stack>;
+export function Lista({
+  children, plana, reparteAlto,
+}: {
+  children: ReactNode;
+  plana?: boolean;
+  /**
+   * Reparte el alto sobrante entre las filas, en partes iguales. Sólo sirve
+   * dentro de un contenedor con alto definido — una tarjeta que se estira para
+   * emparejarse con la columna de al lado. Sin esto el sobrante se junta todo
+   * abajo y se lee como un agujero.
+   */
+  reparteAlto?: boolean;
+}) {
+  const clases = [
+    plana ? classes.plana : null,
+    reparteAlto ? classes.reparte : null,
+  ].filter(Boolean).join(' ');
+
+  return (
+    <Stack gap={plana ? 0 : 10} className={clases || undefined}>
+      {children}
+    </Stack>
+  );
 }
 
 interface Props {
@@ -21,6 +47,13 @@ interface Props {
   izquierda?: ReactNode;
   /** Slot final: acciones (ActionIcon). No dispara el onClick de la fila. */
   derecha?: ReactNode;
+  /**
+   * Slot final que SÍ acompaña al click de la fila: badges, flechas, cualquier
+   * cosa que sea información y no una acción aparte. Va separado de `derecha`
+   * justamente por eso — un badge que no responde al toque deja un agujero
+   * muerto en el medio de una fila que en todo lo demás es clickeable.
+   */
+  fin?: ReactNode;
   /** Valor final destacado (ej. monto). */
   valor?: ReactNode;
   /** Color semántico del valor (ej. 'verde.7' / 'red.7'). */
@@ -29,6 +62,8 @@ interface Props {
   onClick?: () => void;
   /** Ítem cumplido: se tacha y atenúa por color, nunca por opacidad. */
   tachado?: boolean;
+  /** Sin borde ni fondo propios: la fila vive dentro de una tarjeta. */
+  plano?: boolean;
 }
 
 /**
@@ -37,17 +72,18 @@ interface Props {
  */
 function ItemLista({
   primario, secundario, terciario, badges,
-  izquierda, derecha, valor, colorValor,
-  onClick, tachado,
+  izquierda, derecha, fin, valor, colorValor,
+  onClick, tachado, plano,
 }: Props) {
   const clickeable = onClick !== undefined;
 
   return (
     <Paper
-      withBorder
-      radius="md"
-      px="md"
+      withBorder={!plano}
+      radius={plano ? 0 : 'md'}
+      px={plano ? 0 : 'md'}
       py="sm"
+      bg={plano ? 'transparent' : undefined}
       onClick={onClick}
       role={clickeable ? 'button' : undefined}
       tabIndex={clickeable ? 0 : undefined}
@@ -86,6 +122,12 @@ function ItemLista({
           <Text fw={700} size="md" c={colorValor} style={{ whiteSpace: 'nowrap' }}>
             {valor}
           </Text>
+        )}
+
+        {fin && (
+          <Group gap="xs" wrap="nowrap" style={{ flexShrink: 0 }}>
+            {fin}
+          </Group>
         )}
 
         {derecha && (
