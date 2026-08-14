@@ -4,6 +4,7 @@ import {
   Badge,
   Button,
   Center,
+  Collapse,
   Group,
   Loader,
   Paper,
@@ -12,12 +13,15 @@ import {
   Text,
   ThemeIcon,
   Title,
+  UnstyledButton,
 } from '@mantine/core';
+import { useDisclosure } from '@mantine/hooks';
 import dayjs from 'dayjs';
 import {
   IconAlertTriangle,
   IconArrowRight,
   IconCalendarPlus,
+  IconChevronDown,
   IconCircleCheck,
   IconHorse,
   IconPlus,
@@ -55,10 +59,14 @@ interface Props {
   onVerFicha: (id: string) => void;
 }
 
-/** Cuántas filas se muestran de cada bloque antes de mandar a la vista completa. */
-const MAX_TAREAS = 4;
+/**
+ * Cuántas filas se muestran de cada bloque antes de mandar a la vista completa.
+ * Las que se ven son SIEMPRE las peores (ambas listas vienen ordenadas por
+ * urgencia), así que el corte nunca esconde algo más grave que lo mostrado.
+ */
+const MAX_TAREAS = 3;
 const MAX_ACTIVIDAD = 4;
-const MAX_SANIDAD = 4;
+const MAX_SANIDAD = 3;
 
 function saludoSegunHora(): string {
   const hora = new Date().getHours();
@@ -88,20 +96,59 @@ function TextoApoyo({ children }: { children: ReactNode }) {
 }
 
 /**
- * Bloque de estado con medallón de color. El color no es decoración: sale del
- * estado semántico (rojo/naranja = pedime algo, verde = al día, marino = no
- * sabemos), igual que colorEstado() o colorUrgencia().
+ * Bloque de estado con medallón de color, plegable.
  *
- * Local a esta vista hasta que una segunda pantalla necesite lo mismo.
+ * El color no es decoración: sale del estado semántico (rojo/naranja = pedime
+ * algo, verde = al día, marino = no sabemos), igual que colorEstado() o
+ * colorUrgencia().
+ *
+ * ARRANCA PLEGADO a propósito. Con ocho tareas y diez prácticas vencidas, los
+ * dos bloques desplegados medían ~840px en un celular: más de una pantalla
+ * entera sólo para las alertas, y había que scrollear dos pantallas y media
+ * para llegar a la actividad. Plegados, el dashboard entra casi completo.
+ *
+ * El costo está asumido: por defecto se ve CUÁNTAS cosas hay pero no cuáles,
+ * y ver el detalle cuesta un toque. El titular con el número es lo que decide
+ * si vale la pena abrirlo.
+ *
+ * Cuando no hay nada que mostrar (ninguna tarea urgente, sanidad al día) el
+ * bloque NO se pliega: no tiene sentido ofrecer un desplegable que se abre
+ * para no mostrar nada.
  */
 function BloqueEstado({
-  color, icono: Icono, titulo, children,
+  color, icono: Icono, titulo, plegable = true, children,
 }: {
   color: string;
   icono: typeof IconHorse;
   titulo: string;
+  /** En false queda siempre abierto y sin control. */
+  plegable?: boolean;
   children: ReactNode;
 }) {
+  const [abierto, { toggle }] = useDisclosure(false);
+  const desplegado = !plegable || abierto;
+
+  const encabezado = (
+    <Group gap="sm" wrap="nowrap" style={{ minHeight: 44 }}>
+      <ThemeIcon color={color} variant="light" size={44} radius="xl">
+        <Icono size={26} stroke={1.8} />
+      </ThemeIcon>
+      <Title order={4} style={{ flex: 1, minWidth: 0 }}>{titulo}</Title>
+      {plegable && (
+        <IconChevronDown
+          size={22}
+          stroke={2}
+          aria-hidden
+          style={{
+            flexShrink: 0,
+            transition: 'transform 150ms ease',
+            transform: abierto ? 'rotate(180deg)' : undefined,
+          }}
+        />
+      )}
+    </Group>
+  );
+
   return (
     <Paper
       withBorder radius="md" p="md"
@@ -110,14 +157,30 @@ function BloqueEstado({
         backgroundColor: `var(--mantine-color-${color}-0)`,
       }}
     >
-      <Stack gap="sm">
-        <Group gap="sm" wrap="nowrap">
-          <ThemeIcon color={color} variant="light" size={44} radius="xl">
-            <Icono size={26} stroke={1.8} />
-          </ThemeIcon>
-          <Title order={4}>{titulo}</Title>
-        </Group>
-        {children}
+      {/*
+        Sin gap cuando está plegado. El Collapse cerrado mide 0, pero el gap
+        del Stack se aplicaba igual: eran 12px de aire debajo del encabezado
+        separándolo de nada. Sacarlo baja el bloque cerrado de 88 a 76px sin
+        tocar ni el padding ni el alto de la fila —los 44px del encabezado son
+        el mínimo de área de toque y ahí no se recorta.
+      */}
+      <Stack gap={desplegado ? 'sm' : 0}>
+        {plegable ? (
+          // Todo el encabezado es el área de toque, no sólo la flecha: con
+          // guantes o con la vista cansada, apuntarle a un ícono de 22px es
+          // pedir demasiado.
+          <UnstyledButton
+            onClick={toggle}
+            aria-expanded={abierto}
+            style={{ width: '100%' }}
+          >
+            {encabezado}
+          </UnstyledButton>
+        ) : encabezado}
+
+        <Collapse in={desplegado}>
+          <Stack gap="sm">{children}</Stack>
+        </Collapse>
       </Stack>
     </Paper>
   );
@@ -227,6 +290,34 @@ function InicioView({
   const colorSanidad = sanidadVencida.length > 0
     ? 'orange'
     : nadaCargado ? 'marino' : 'verde';
+  /**
+   * Texto de apoyo del bloque de sanidad.
+   *
+   * SIEMPRE tiene que haber uno cuando el bloque no muestra lista: una tarjeta
+   * con un título y nada debajo se lee como que la carga falló. Ese era el
+   * caso que faltaba — sin vencidas y con todos los animales con algún
+   * registro, no se cumplía ninguna condición y el bloque quedaba vacío.
+   *
+   * El "Además" sólo aparece cuando hay una lista arriba a la que referirse.
+   */
+  const apoyoSanidad = (() => {
+    const sinRegistroEnPalabras = sinRegistro === 1
+      ? '1 animal no tiene ninguna práctica registrada'
+      : `${sinRegistro} animales no tienen ninguna práctica registrada`;
+
+    if (nadaCargado) {
+      return 'Ningún animal tiene vacunaciones ni desparasitaciones registradas todavía.';
+    }
+    if (sanidadVencida.length > 0) {
+      // Con la lista arriba, el texto sólo suma si hay algo más que decir.
+      return sinRegistro > 0 ? `Además, ${sinRegistroEnPalabras}.` : null;
+    }
+    if (sinRegistro > 0) {
+      return `${sinRegistroEnPalabras}. El resto está al día.`;
+    }
+    return 'Todos los animales activos tienen su vacunación y desparasitación al día.';
+  })();
+
   const tituloSanidad = sanidadVencida.length > 0
     ? `${sanidadVencida.length} ${sanidadVencida.length === 1 ? 'práctica sanitaria vencida' : 'prácticas sanitarias vencidas'}`
     : nadaCargado ? 'Sin historial sanitario' : 'Sanidad al día';
@@ -261,6 +352,10 @@ function InicioView({
         titulo={urgentes.length === 0
           ? 'No hay tareas urgentes'
           : `${urgentes.length} ${urgentes.length === 1 ? 'tarea necesita' : 'tareas necesitan'} atención`}
+        // Sin tareas urgentes adentro sólo hay una línea de texto tranquilizadora:
+        // esconderla detrás de un toque no ahorra nada y deja al usuario sin
+        // saber si la app cargó bien.
+        plegable={urgentes.length > 0}
       >
         <>
           {urgentes.length === 0 ? (
@@ -321,6 +416,9 @@ function InicioView({
           color={colorSanidad}
           icono={IconStethoscope}
           titulo={tituloSanidad}
+          // Igual que arriba: con la sanidad al día el contenido es una línea
+          // sola, y con "sin historial" ni siquiera eso.
+          plegable={sanidadVencida.length > 0}
         >
           <>
             {sanidadVencida.length > 0 && (
@@ -351,15 +449,9 @@ function InicioView({
 
             {/* Nunca contar "sin registro" como "vencido": un campo que recién
                 empieza no tiene historial cargado, y decirle que tiene 40
-                animales vencidos sería falso. */}
-            {sinRegistro > 0 && (
-              <TextoApoyo>
-                {sinRegistro === activos.length
-                  ? 'Ningún animal tiene vacunaciones ni desparasitaciones registradas todavía.'
-                  : `Además, ${sinRegistro} ${sinRegistro === 1 ? 'animal no tiene' : 'animales no tienen'}`
-                    + ' ninguna práctica registrada.'}
-              </TextoApoyo>
-            )}
+                animales vencidos sería falso. El texto se arma arriba, en
+                apoyoSanidad, para que ningún estado quede sin mensaje. */}
+            {apoyoSanidad && <TextoApoyo>{apoyoSanidad}</TextoApoyo>}
           </>
         </BloqueEstado>
       )}
