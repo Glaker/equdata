@@ -24,7 +24,8 @@ SaaS de gestión veterinaria para establecimientos equinos (haras, cabañas, cam
 supabase/
   migrations/        # SQL versionado: 001 schema, 002 RLS, 003 RPCs,
                      # 004 raza, 005 corrección de ventas en caja,
-                     # 006 eliminar_establecimiento
+                     # 006 eliminar_establecimiento,
+                     # 007 planes + vencimiento + cierre RLS de suscripciones
 scripts/
   verificar-busqueda.ts      # ejercita src/busqueda.ts (ver Comandos)
   verificar-informes.ts      # ejercita src/informes.ts (ver Comandos)
@@ -33,6 +34,7 @@ scripts/
   verificar-caja.ts          # ejercita tipoMovimientoDeEvento() (ver Comandos)
   verificar-sanidad.ts       # ejercita la lógica pura de src/sanidad.ts (ver Comandos)
   verificar-validaciones.ts  # ejercita src/validaciones.ts (ver Comandos)
+  verificar-suscripcion.ts   # ejercita src/suscripcion.ts (ver Comandos)
 src/
   hooks/
     useAuth.ts             # session, user, perfil, loading, recuperandoPassword,
@@ -53,7 +55,9 @@ src/
     usePotreros.ts         # potreros, loading, fetchPotreros(establecimientoId)
     useSanidad.ts          # eventosSanidad, fetchSanidad(establecimientoId) — sólo los eventos, NO los caballos
     useNotificaciones.ts   # avisos, noLeidas, fetchNotificaciones(campoId, userId), marcarTodasLeidas
-    useSuscripcion.ts      # verificarLimite(establecimientoId) → { permitido, limite, actual }
+    useSuscripcion.ts      # suscripcion (la del DUEÑO del campo activo), planes,
+                           # cargarSuscripcion(ownerUserId), cargarPlanes()
+                           # verificarLimite(establecimientoId) → { permitido, limite, actual }
                            # verificarLimiteEstablecimientos(userId) → mismo shape,
                            # contra los campos PROPIOS del usuario
   views/             # una vista por sección del navbar
@@ -68,6 +72,8 @@ src/
   formato.ts         # presentación y normalización de texto (formatoARS,
                      # normalizarTexto, soloDigitos, LABEL_CATEGORIA)
   sanidad.ts         # lógica pura de sanidad vencida + PLAZOS_SANIDAD
+  suscripcion.ts     # vencimiento del plan (vencida / por vencer / vigente) — PURO
+  pago.ts            # CBU, alias, WhatsApp y mail de soporte — fuente única
   validaciones.ts    # esquemas Zod de TODOS los formularios + validar()
   supabase.ts        # cliente único de Supabase — NO TOCAR
   App.tsx            # coordinador liviano
@@ -104,12 +110,19 @@ true si el usuario es dueño del establecimiento o miembro en `campo_miembros`.
 | `imagenes` | url, tipo (CROQUIS/FOTO/RADIOGRAFIA/ECOGRAFIA/OTRO), descripcion; CHECK: caballo_id o evento_id no nulos | caballo_id, evento_id, establecimiento_id |
 | `agenda` | titulo, descripcion, fecha_programada, tipo, completado, dias_anticipacion | caballo_id (opcional), establecimiento_id |
 | `caja` | fecha, tipo (INGRESO/EGRESO), categoria, detalle, monto, caballo_nombre_en_momento | establecimiento_id, caballo_id (SET NULL) |
-| `suscripciones` | plan_nombre (default PRUEBA), estado, fecha_vencimiento, limite_caballos (20), limite_establecimientos (1) | user_id → auth.users |
+| `suscripciones` | plan_nombre (default PRUEBA), estado (DERIVADO por trigger), fecha_vencimiento (default hoy+30), limite_caballos (20), limite_establecimientos (1); UNIQUE(user_id); **sólo SELECT** | user_id → auth.users |
+| `planes` | nombre (PK), titulo, precio_mensual, limite_caballos, limite_establecimientos, tagline, color, orden (unique); **vacía a propósito**, sólo SELECT | — |
 | `campo_miembros` | rol (VETERINARIO/CUIDADOR), apodo, invitado_por; UNIQUE(establecimiento, user) | establecimiento_id, user_id |
 | `campo_invitaciones` | rol, token único, usado, expires_at (7 días) | establecimiento_id, creado_por |
 
 RPCs (SECURITY DEFINER): `aceptar_invitacion(p_token)`, `obtener_miembros_campo(p_campo_id)`
 y `eliminar_establecimiento(p_establecimiento_id)`.
+
+Funciones de suscripción (migración 007): `hoy_argentina()` —usar SIEMPRE en vez de
+`CURRENT_DATE`, el servidor está en UTC y adelanta el día hasta 3 horas—,
+`suscripcion_estado_derivado(date)` y los triggers
+`trg_suscripciones_estado_derivado` (mantiene `estado`) y
+`on_auth_user_created_suscripcion` (crea la fila al registrarse, PRUEBA + 30 días).
 
 **Borrar un establecimiento va SIEMPRE por `eliminar_establecimiento`**, nunca por un
 `.delete()` desde el cliente: la función verifica en el servidor que `auth.uid()` sea el
@@ -142,6 +155,13 @@ establecimiento sino del usuario y sobrevive a propósito.
 - **Informes descargables:** el PDF exporta **exactamente lo que se está viendo**, con los mismos filtros aplicados. Y el encabezado **declara qué filtros había puestos** — un informe que no lo dice es peligroso: el que lo recibe lee un balance que no es el balance. Si no hay filtros, no se escribe nada: un informe sin filtrar no aclara que no filtró. En Actividad, el animal NO va entre los filtros sino **destacado en grande**: un informe de un solo caballo se lee muy distinto que uno de todo el campo. Los totales se calculan sobre lo exportado, nunca sobre el mes entero.
 - **Suscripción:** el DUEÑO del establecimiento paga; veterinarios y cuidadores acceden por invitación bajo la suscripción del dueño. `useSuscripcion().verificarLimite(establecimientoId)` consulta contra el `user_id` del dueño del campo, no del usuario logueado, y devuelve `{ permitido, limite, actual }`.
 - **Límites de suscripción:** verificar `limite_caballos` / `limite_establecimientos` ANTES de crear, con `verificarLimite`.
+- **`suscripciones` es de SÓLO LECTURA para el cliente** (migración 007). No tiene policy de INSERT, UPDATE ni DELETE, y los GRANT de escritura están revocados —TRUNCATE incluido, que no pasa por RLS—. La fila la crea un trigger sobre `auth.users` al registrarse y la escribirá la futura RPC de aprobación de pagos, ambas SECURITY DEFINER. **Nunca volver a agregarle una policy de escritura**: con la clave publishable en el bundle, un UPDATE propio alcanza para que cualquiera se regale límites y vencimiento desde la consola del navegador, y todo el cobro deja de significar nada. Cambiar un límite a mano se hace desde el dashboard, que usa service_role y no pasa por RLS.
+- **El acceso lo gobierna la suscripción del DUEÑO del campo activo, no la del usuario logueado.** Es lo que permite que un veterinario invitado a un campo al día trabaje normalmente aunque su propio campo esté vencido, y que cambiar de campo en el selector cambie el estado de bloqueo. `cargarSuscripcion` recibe el `user_id` del dueño, nunca el de la sesión.
+- **El día del vencimiento TODAVÍA cuenta como vigente.** A quien pagó hasta el 30 se le corta el 31, no el 30 a la mañana. La regla vive en `estaVencida()` de `suscripcion.ts` y en `suscripcion_estado_derivado(date)` en la base: **son espejo y tienen que decir lo mismo el mismo día**. Hay un chequeo específico de ese borde en el script.
+- **`suscripciones.estado` es DERIVADO y es informativo — no leerlo para bloquear.** Lo escribe un trigger a partir de `fecha_vencimiento`; el candado real evalúa la fecha con `estaVencida()`. Como el trigger sólo corre cuando alguien escribe la fila, una suscripción se vence sin que nadie la toque y la columna queda desactualizada hasta la próxima escritura. **Pendiente:** el job de pg_cron que la sincroniza cada hora (la extensión todavía no está habilitada).
+- **Con el plan vencido sólo quedan vivas `miPlan`, `misEstablecimientos` y `miCuenta`** (`VISTAS_SIN_SUSCRIPCION` en `navegacion.ts`). La app no fuerza la navegación con un `setVista` dentro de un efecto: **deriva** `vistaEfectiva`, así se conserva dónde estaba el usuario y vuelve solo ahí cuando el campo se regulariza. Los destinos bloqueados se **deshabilitan con un candado, nunca por opacidad** —bajar el contraste justo en el ítem que hay que poder leer es lo peor que se puede hacer— y tampoco se ocultan: esconderlos hace parecer que la app perdió las secciones y los datos con ellas.
+- **Precios: `planes.precio_mensual` es la única fuente.** Ningún componente puede hardcodear ni recalcular un monto. Si el catálogo viene vacío o falla la consulta, se muestra la card "Planes a definir" — **nunca precios de relleno**: un precio inventado termina en una transferencia por el monto equivocado, que es peor que no mostrar nada. `PRUEBA` no está en el catálogo a propósito (no se vende, no tiene precio).
+- **Datos de cobro sólo en `src/pago.ts`.** CBU, alias, WhatsApp y mail viven ahí y en ningún otro lado: duplicar la cadena es cómo se termina con un CBU viejo en una pantalla y una transferencia perdida. Hoy son los mismos de RodeoControl, por decisión de Gero.
 - **Roles:** `DUENO` (implícito: `establecimientos.user_id`), `VETERINARIO` y `CUIDADOR` (en `campo_miembros`). `useEstablecimientos` ya calcula `rolesPorCampo` y `rolActual` — están disponibles pero **todavía no se usan para gatear nada en la UI** (matriz de permisos pendiente de definir).
 - **Urgencia de tareas:** `urgenciaTarea()`, `colorUrgencia`, `labelUrgencia` y `textoCountdown` de `types.ts` son la única fuente del semáforo de la agenda. Una tarea pasa a `proxima` cuando entra en su ventana `dias_anticipacion` (la define el usuario tarea por tarea). No recalcular días dentro de una vista.
 - **Sanidad vencida:** se DERIVA del historial de `eventos` (`VACUNACION` / `DESPARASITACION`), no de la agenda — la agenda muestra lo que alguien se acordó de cargar; esto muestra lo que nadie se acordó. Lógica pura en `sanidad.ts`. **Nunca contar "sin registro" como "vencida"**: un campo que recién empieza no tiene historial y decirle que tiene 80 prácticas vencidas es falso. Los dos estados se muestran por separado y, si nadie tiene nada cargado, el título es "Sin historial sanitario" (neutro), no "Sanidad al día" (verde).
@@ -188,6 +208,42 @@ establecimiento sino del usuario y sobrevive a propósito.
 - **Reglas que necesitan datos externos no van en el esquema.** Genealogía (`erroresGenealogia`) y duplicados (`erroresDuplicados`) necesitan la lista de caballos del campo: van como funciones puras aparte y su mapa de errores se fusiona con el de Zod antes de mostrarlo.
 - **`superRefine` corre aunque los campos de adentro hayan fallado.** Cualquier validación cruzada tiene que asumir que los valores pueden llegar vacíos o inválidos y protegerse (ver el guard de `CATEGORIAS_POR_SEXO`).
 
+## Permisos de la base (migración 008)
+
+El proyecto NO se apoya sólo en RLS. Los privilegios de Postgres son la segunda
+barrera, y están recortados a propósito:
+
+- **`anon` (visitante sin sesión) no tiene NADA en `public`**: ni tablas, ni
+  secuencias, ni funciones, ni `USAGE` sobre el schema. Se puede porque ninguna
+  pantalla consulta tablas antes del login —login y registro van por `/auth/v1`,
+  que no usa este rol—. Si algún día hace falta algo público (una landing, una
+  vista previa de invitación), se otorga **explícitamente y sólo eso**.
+- **Nadie tiene `TRUNCATE`.** No es un capricho: `TRUNCATE` vacía la tabla entera
+  y **no pasa por RLS** —Postgres aplica las políticas a SELECT/INSERT/UPDATE/
+  DELETE y nada más—, así que era la única operación contra la que toda la RLS
+  del proyecto no protegía.
+- **`EXECUTE` está revocado de `PUBLIC`.** Ojo con esto: Postgres se lo concede a
+  `PUBLIC` (el pseudo-rol "todos") en cada función nueva, así que revocárselo a
+  `anon` NO alcanza — lo hereda igual. Se ve como una entrada sin grantee
+  (`=X/postgres`) en `pg_proc.proacl`.
+- **`suscripciones` es de sólo lectura** para todos los roles del cliente (ver
+  arriba).
+
+**Regla para todo lo que se agregue de acá en adelante:** una tabla o función
+nueva **tiene que otorgar sus permisos explícitamente** a `authenticated`. Los
+default privileges quedaron revocados, así que ya no alcanza con crearla y
+confiar en que Supabase le da acceso — y una función sin grant explícito queda
+inalcanzable para la app.
+
+**Y toda función nueva va con `SET search_path = public`.** Sin eso resuelve los
+nombres sin calificar usando el search_path de quien la llama; en una función
+`SECURITY DEFINER` eso es una vía de escalada de privilegios.
+
+**Nada de SQL dinámico en funciones.** Hoy ninguna de las ocho lo usa (cero
+`EXECUTE`, cero `format()`, cero concatenación): por eso la inyección de SQL es
+estructuralmente imposible, no "improbable". Si alguna vez hace falta, va con
+`format()` + `%I`/`%L`, nunca concatenando.
+
 ## NO tocar
 
 - `src/supabase.ts` (cliente único; usa `VITE_SUPABASE_URL` y `VITE_SUPABASE_PUBLISHABLE_KEY` del `.env`).
@@ -209,4 +265,5 @@ establecimiento sino del usuario y sobrevive a propósito.
   npx esbuild scripts/verificar-caja.ts         --bundle --platform=node --format=esm --outfile=tmp.mjs && node tmp.mjs
   npx esbuild scripts/verificar-sanidad.ts      --bundle --platform=node --format=esm --outfile=tmp.mjs && node tmp.mjs
   npx esbuild scripts/verificar-validaciones.ts --bundle --platform=node --format=esm --outfile=tmp.mjs && node tmp.mjs
+  npx esbuild scripts/verificar-suscripcion.ts  --bundle --platform=node --format=esm --outfile=tmp.mjs && node tmp.mjs
   ```

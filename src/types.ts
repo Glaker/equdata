@@ -166,6 +166,15 @@ export interface Establecimiento {
   imagen_mapa_url?: string | null;
 }
 
+/**
+ * La suscripción del DUEÑO de un campo. Nunca la del usuario logueado: un
+ * veterinario invitado trabaja bajo el plan del dueño del campo donde entra.
+ *
+ * `estado` es DERIVADO de `fecha_vencimiento` y lo escribe un trigger en la
+ * base (migración 007). Es informativo: no leerlo para decidir si bloquear —
+ * para eso está `estaVencida()` de `suscripcion.ts`, que evalúa la fecha. La
+ * columna puede quedar desactualizada mientras nadie escriba la fila.
+ */
 export interface Suscripcion {
   id: string;
   user_id: string;
@@ -174,6 +183,26 @@ export interface Suscripcion {
   fecha_vencimiento?: string | null;
   limite_caballos: number;
   limite_establecimientos: number;
+}
+
+/**
+ * Un plan vendible del catálogo (tabla `planes`).
+ *
+ * **`precio_mensual` es la única fuente del precio** — entero en pesos. Ningún
+ * componente puede hardcodear ni recalcular un monto por su cuenta: un precio
+ * duplicado es cómo se termina cobrando dos números distintos en dos pantallas.
+ *
+ * PRUEBA no está en esta tabla a propósito: no se vende y no tiene precio.
+ */
+export interface Plan {
+  nombre: string;
+  titulo: string;
+  precio_mensual: number;
+  limite_caballos: number;
+  limite_establecimientos: number;
+  tagline?: string | null;
+  color: string;
+  orden: number;
 }
 
 export interface CampoMiembro {

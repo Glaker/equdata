@@ -6,6 +6,7 @@ import {
   IconBuildingWarehouse,
   IconCalendarEvent,
   IconCash,
+  IconCreditCard,
   IconHome,
   IconHorse,
   IconMap,
@@ -20,7 +21,8 @@ export type Vista =
   | 'potreros'
   | 'caja'
   | 'actividad'
-  | 'misEstablecimientos';
+  | 'misEstablecimientos'
+  | 'miPlan';
 
 /**
  * Vistas que existen pero NO son destinos de la navegación: se llega a ellas
@@ -92,7 +94,43 @@ export const VISTAS: Record<Vista, DestinoNav> = {
     label: 'Mis Establecimientos', labelCorto: 'Campos',
     seccion: 'MI CUENTA', icono: IconBuildingWarehouse, primario: false,
   },
+  // Es el ÚNICO destino que sigue accesible con el plan vencido (ver
+  // `VISTAS_SIN_SUSCRIPCION`): si se bloqueara junto con el resto, el usuario
+  // quedaría encerrado sin forma de llegar a la pantalla que le explica cómo
+  // salir. Secundario: se entra cuando hay algo que pagar, no todos los días.
+  miPlan: {
+    label: 'Mi Plan', labelCorto: 'Plan',
+    seccion: 'MI CUENTA', icono: IconCreditCard, primario: false,
+  },
 };
+
+/**
+ * Vistas que siguen funcionando con la suscripción vencida.
+ *
+ * Todo lo demás muestra los datos del campo, que es justamente lo que el plan
+ * vencido corta. Las tres excepciones no son arbitrarias:
+ *
+ * · `miPlan` — es la pantalla que EXPLICA el bloqueo y dice cómo salir. Si
+ *   entrara en el bloqueo, el usuario quedaría encerrado sin destino válido.
+ * · `misEstablecimientos` — quien tiene un campo vencido y otro al día necesita
+ *   poder administrarlos igual.
+ * · `miCuenta` — son los datos de la persona, no del campo. Nada de lo que hay
+ *   ahí (nombre, email, contraseña) depende de que alguien haya pagado.
+ *
+ * Es `VistaKey[]` y no `Vista[]` a propósito: `miCuenta` no es un destino del
+ * navbar, y dejarla afuera de esta lista la bloquearía sin que ningún ítem del
+ * nav muestre por qué.
+ */
+export const VISTAS_SIN_SUSCRIPCION: VistaKey[] = [
+  'miPlan',
+  'misEstablecimientos',
+  'miCuenta',
+];
+
+/** Los destinos DEL NAVBAR que se bloquean con el plan vencido. */
+export const DESTINOS_BLOQUEABLES: Vista[] = (
+  Object.keys(VISTAS) as Vista[]
+).filter((v) => !VISTAS_SIN_SUSCRIPCION.includes(v));
 
 export const SECCIONES = [
   'GENERAL',

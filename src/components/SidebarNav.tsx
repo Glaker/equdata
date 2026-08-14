@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
 import { NavLink, Stack, Text } from '@mantine/core';
+import { IconLock } from '@tabler/icons-react';
 import {
   DESTINOS,
   NAV_ACENTO,
@@ -15,6 +16,18 @@ import classes from './nav.module.css';
 interface Props {
   vista: VistaKey;
   onNavegar: (v: Vista) => void;
+  /**
+   * Destinos que no se pueden abrir (hoy: plan vencido). Se DESHABILITAN en vez
+   * de ocultarse, al revés del criterio general de la skill de diseño (1.3).
+   *
+   * El motivo de aquella regla es que un botón gris sin explicación genera la
+   * pregunta "¿por qué no anda?" en un usuario que no la va a googlear. Acá esa
+   * pregunta ya está contestada a pantalla completa: al vencerse el plan, la app
+   * lleva sola a "Mi Plan", que dice qué pasó y cómo se arregla. Ocultar los
+   * destinos, en cambio, haría parecer que la app perdió las secciones y los
+   * datos con ellas — que es la lectura que hay que evitar.
+   */
+  deshabilitadas?: Vista[];
 }
 
 /**
@@ -22,7 +35,7 @@ interface Props {
  * En mobile se reusa tal cual dentro del panel "Más" del BottomNav — no
  * duplicar esta lista en ningún otro componente.
  */
-function SidebarNav({ vista, onNavegar }: Props) {
+function SidebarNav({ vista, onNavegar, deshabilitadas = [] }: Props) {
   return (
     <Stack gap="md">
       {SECCIONES.map((seccion) => (
@@ -37,12 +50,21 @@ function SidebarNav({ vista, onNavegar }: Props) {
             .filter(([, v]) => v.seccion === seccion)
             .map(([clave, v]) => {
               const activo = vista === clave;
+              const bloqueado = deshabilitadas.includes(clave);
               return (
                 <NavLink
                   key={clave}
                   label={v.label}
                   leftSection={<v.icono size={22} stroke={activo ? 2 : 1.6} />}
                   active={activo}
+                  disabled={bloqueado}
+                  // El candado es lo que dice "esto está cerrado". La señal NO
+                  // puede ser la opacidad que Mantine le pone al `disabled`:
+                  // sobre el marino tira el contraste por debajo del piso de
+                  // 4.5:1, justo en el ítem que hay que poder leer para
+                  // entender qué pasó. Por eso más abajo se le devuelve
+                  // `opacity: 1` y el color inactivo de siempre.
+                  rightSection={bloqueado ? <IconLock size={18} stroke={1.6} /> : undefined}
                   onClick={() => onNavegar(clave)}
                   className={classes.item}
                   styles={{
@@ -50,6 +72,10 @@ function SidebarNav({ vista, onNavegar }: Props) {
                       minHeight: 52,
                       color: activo ? NAV_COLOR_ACTIVO : NAV_COLOR_INACTIVO,
                       backgroundColor: activo ? NAV_FONDO_ACTIVO : undefined,
+                      // Ver el comentario del candado: se le gana al `opacity`
+                      // del estado disabled de Mantine para no bajar del piso
+                      // de contraste. El bloqueo se comunica con el ícono.
+                      opacity: 1,
                       borderRadius: 8,
                       borderLeft: `3px solid ${activo ? NAV_ACENTO : 'transparent'}`,
                       // Pisa explícitamente el hover de Mantine (ver

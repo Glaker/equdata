@@ -1,6 +1,6 @@
 import { Drawer, Group, Stack, Text, UnstyledButton } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
-import { IconDotsCircleHorizontal } from '@tabler/icons-react';
+import { IconDotsCircleHorizontal, IconLock } from '@tabler/icons-react';
 import {
   DESTINOS,
   NAV_ACENTO,
@@ -14,6 +14,8 @@ import SidebarNav from './SidebarNav';
 interface Props {
   vista: VistaKey;
   onNavegar: (v: Vista) => void;
+  /** Destinos bloqueados por plan vencido. Ver el comentario en SidebarNav. */
+  deshabilitadas?: Vista[];
 }
 
 interface ItemProps {
@@ -23,27 +25,35 @@ interface ItemProps {
   icono: (typeof DESTINOS)[number][1]['icono'];
   onClick: () => void;
   expandido?: boolean;
+  bloqueado?: boolean;
 }
 
 /** Un ítem de la barra: ícono arriba + label abajo, ≥56px de toque. */
-function ItemBarra({ activo, label, labelCorto, icono: Icono, onClick, expandido }: ItemProps) {
+function ItemBarra({
+  activo, label, labelCorto, icono: Icono, onClick, expandido, bloqueado,
+}: ItemProps) {
   return (
     <UnstyledButton
-      onClick={onClick}
-      aria-label={label}
+      onClick={bloqueado ? undefined : onClick}
+      aria-label={bloqueado ? `${label} (requiere plan activo)` : label}
+      aria-disabled={bloqueado || undefined}
       aria-current={activo && expandido === undefined ? 'page' : undefined}
       aria-expanded={expandido}
       style={{
         flex: 1,
         minHeight: 56,
         padding: '6px 2px',
+        // Nunca por opacidad: el bloqueo se comunica con el candado de abajo.
+        // Bajar el contraste del ítem que explica el problema es lo peor que se
+        // puede hacer justo acá.
         color: activo ? NAV_COLOR_ACTIVO : NAV_COLOR_INACTIVO,
         backgroundColor: activo ? NAV_FONDO_ACTIVO : undefined,
         borderTop: `3px solid ${activo ? NAV_ACENTO : 'transparent'}`,
+        cursor: bloqueado ? 'not-allowed' : undefined,
       }}
     >
       <Stack gap={2} align="center" justify="center" h="100%">
-        <Icono size={24} stroke={activo ? 2 : 1.6} />
+        {bloqueado ? <IconLock size={24} stroke={1.6} /> : <Icono size={24} stroke={activo ? 2 : 1.6} />}
         <Text
           size="xs"
           fw={activo ? 700 : 500}
@@ -66,7 +76,7 @@ function ItemBarra({ activo, label, labelCorto, icono: Icono, onClick, expandido
  * navegacion.ts; el resto vive en el panel "Más", que reusa el SidebarNav
  * completo de desktop (mismas secciones, mismos ítems).
  */
-function BottomNav({ vista, onNavegar }: Props) {
+function BottomNav({ vista, onNavegar, deshabilitadas = [] }: Props) {
   const [masAbierto, { toggle: toggleMas, close: cerrarMas }] = useDisclosure(false);
 
   return (
@@ -81,6 +91,7 @@ function BottomNav({ vista, onNavegar }: Props) {
               label={v.label}
               labelCorto={v.labelCorto}
               icono={v.icono}
+              bloqueado={deshabilitadas.includes(clave)}
               onClick={() => onNavegar(clave)}
             />
           ))}
@@ -111,6 +122,7 @@ function BottomNav({ vista, onNavegar }: Props) {
       >
         <SidebarNav
           vista={vista}
+          deshabilitadas={deshabilitadas}
           onNavegar={(v) => {
             onNavegar(v);
             cerrarMas();

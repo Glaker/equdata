@@ -79,12 +79,11 @@ export function useEstablecimientos() {
    * Alta de un establecimiento. Es la única implementación del alta —la usan
    * tanto el onboarding (primer campo) como "Mis Establecimientos".
    *
-   * El alta crea también la fila de `suscripciones` del usuario si todavía no
-   * tiene una (es lo que hacía el onboarding). Se inserta SÓLO si falta: la
-   * tabla no tiene UNIQUE por user_id, así que insertarla en cada alta dejaría
-   * dos filas y `verificarLimite` —que usa `.single()`— empezaría a fallar.
-   * Es best-effort: si falla, el campo ya quedó creado y no se bloquea al
-   * usuario por esto.
+   * **Ya no crea la fila de `suscripciones`.** Antes la insertaba desde acá si
+   * faltaba; desde la migración 007 la crea un trigger sobre `auth.users` al
+   * registrarse y la tabla quedó sin policy de INSERT, así que este cliente no
+   * podría escribirla aunque quisiera. Ese cambio es lo que impide que un
+   * usuario se fabrique una suscripción con los límites que se le antojen.
    */
   const crearEstablecimiento = async (
     userId: string,
@@ -97,18 +96,6 @@ export function useEstablecimientos() {
     if (error) {
       notifications.show({ title: 'Error', message: error.message, color: 'red' });
       return false;
-    }
-
-    const { count, error: errorConsulta } = await supabase
-      .from('suscripciones')
-      .select('*', { count: 'exact', head: true })
-      .eq('user_id', userId);
-
-    if (!errorConsulta && (count ?? 0) === 0) {
-      const { error: errorSuscripcion } = await supabase
-        .from('suscripciones')
-        .insert({ user_id: userId });
-      if (errorSuscripcion) console.warn(errorSuscripcion);
     }
 
     return true;

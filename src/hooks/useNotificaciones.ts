@@ -1,12 +1,15 @@
 import { useCallback, useState } from 'react';
 import { notifications } from '@mantine/notifications';
+import dayjs from 'dayjs';
 import { supabase } from '../supabase';
 import {
   calcularSanidad,
   soloVencidas,
   TIPOS_SANIDAD,
 } from '../sanidad';
+import { textoVencimiento, urgenciaSuscripcion } from '../suscripcion';
 import {
+  ESTADOS_INACTIVOS,
   esCaballoActivo,
   textoCountdown,
   urgenciaTarea,
@@ -15,13 +18,17 @@ import type { AgendaItem, Caballo, Evento, Notificacion } from '../types';
 
 /**
  * Avisos del campo, derivados de datos que ya existen (no hay tabla
- * `notificaciones`): tareas de agenda que necesitan atención y el límite de
- * caballos del plan.
+ * `notificaciones`): tareas de agenda que necesitan atención, el límite de
+ * caballos del plan y el vencimiento de la suscripción.
  *
  * El estado de "leído" vive en localStorage porque no hay dónde guardarlo del
  * lado del servidor: es por dispositivo, no por cuenta. Está asumido — el día
  * que se cree la tabla, cambia sólo este hook.
  */
+
+// Mismo filtro negado que `useSuscripcion.verificarLimite`, armado desde la
+// misma constante: no puede haber dos definiciones de "ocupa cupo".
+const FILTRO_INACTIVOS = `(${ESTADOS_INACTIVOS.join(',')})`;
 
 const claveLeidas = (userId: string, campoId: string) =>
   `equdata:avisos-leidos:${userId}:${campoId}`;
@@ -122,19 +129,27 @@ export function useNotificaciones() {
       // El límite es el del DUEÑO del campo, no el del usuario logueado.
       const duenoId = campoRes.data?.user_id;
       let deSuscripcion: Notificacion[] = [];
+      // Fecha local, no `toISOString()`: pasadas las 21hs el ISO ya está en el
+      // día siguiente y el plan se avisaría como vencido una noche antes.
+      const hoy = dayjs().format('YYYY-MM-DD');
 
       if (duenoId) {
         const [susRes, conteoRes] = await Promise.all([
           supabase
             .from('suscripciones')
-            .select('limite_caballos')
+            .select('limite_caballos, fecha_vencimiento')
             .eq('user_id', duenoId)
-            .single(),
+            .maybeSingle(),
           supabase
             .from('caballos')
             .select('*', { count: 'exact', head: true })
             .eq('establecimiento_id', establecimientoId)
-            .not('estado', 'eq', 'ELIMINADO'),
+            // Sólo la hacienda ACTIVA ocupa cupo, igual que en
+            // `useSuscripcion.verificarLimite`. Antes acá se excluía únicamente
+            // ELIMINADO, así que la campana contaba vendidos y muertos: avisaba
+            // "llegaste al límite" con un número que el alta no usaba, y el
+            // usuario no tenía forma de entender la diferencia.
+            .not('estado', 'in', FILTRO_INACTIVOS),
         ]);
 
         const limite = susRes.data?.limite_caballos ?? 0;
@@ -151,6 +166,31 @@ export function useNotificaciones() {
               : 'Te estás acercando al límite del plan',
             detalle: `${actual} de ${limite} animales cargados.`,
             fecha: new Date().toISOString().slice(0, 10),
+          }];
+        }
+
+        /**
+         * Aviso de vencimiento del plan. Entra en la ventana de
+         * `DIAS_AVISO_VENCIMIENTO` y también una vez vencido.
+         *
+         * El id incluye el estado (`vencido` / `porVencer`) igual que los avisos
+         * de agenda incluyen la urgencia: cuando el plan pasa de "por vencer" a
+         * "vencido" cambia de id y vuelve a aparecer sin leer. Es a propósito —
+         * es el momento en que dejó de ser un recordatorio y pasó a ser un
+         * corte de acceso.
+         */
+        const vencimiento = susRes.data?.fecha_vencimiento ?? null;
+        const urgencia = urgenciaSuscripcion(vencimiento, hoy);
+
+        if (urgencia === 'vencida' || urgencia === 'porVencer') {
+          const vencido = urgencia === 'vencida';
+          deSuscripcion = [...deSuscripcion, {
+            id: `suscripcion-${vencido ? 'vencido' : 'porVencer'}-${vencimiento}`,
+            origen: 'SUSCRIPCION',
+            severidad: vencido ? 'alta' : 'media',
+            titulo: vencido ? 'El plan de este campo venció' : 'Tu plan está por vencer',
+            detalle: `${textoVencimiento(vencimiento, hoy)}. Entrá a Mi Plan para regularizarlo.`,
+            fecha: vencimiento ?? hoy,
           }];
         }
       }

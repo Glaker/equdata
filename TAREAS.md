@@ -38,7 +38,36 @@
   enforcement real (trigger `BEFORE INSERT`) va con el punto 2,
   cuando el límite tenga plata atrás.
 
-#### 2. Sistema de planes y cobro real (grande, el más importante)
+#### 2. Sistema de planes y cobro real — EN CURSO
+**Etapa 1 HECHA (14/08/2026).** Ver HECHO.md. Quedó la base: el plan se vence de
+verdad, el bloqueo por campo funciona según el dueño, `suscripciones` es de sólo
+lectura para el cliente (antes cualquiera se regalaba límites desde la consola),
+la tabla `planes` existe vacía y está la vista "Mi Plan" con la card "Planes a
+definir".
+
+**Novedad importante que cambia el plan original:** RodeoControl **no usa
+pasarela de pago**. Cobra por transferencia bancaria + comprobante subido por el
+usuario + un panel donde el admin aprueba. O sea que MercadoPago **no es un
+bloqueante** para empezar a facturar — se puede portar el circuito de
+RodeoControl tal cual y dejar la pasarela para más adelante.
+
+**Etapa 2 — lo que falta (en orden):**
+1. **Definir los planes**: cuántos, con qué límites y a qué precio. Es lo único
+   que hoy bloquea todo lo demás; sin precio no hay monto que transferir.
+   Cargarlos en la tabla `planes` (hoy vacía a propósito).
+2. Portar de RodeoControl: `solicitudes_pago` + RLS por comando,
+   `admins_plataforma` + `es_admin_plataforma()`, las RPCs
+   `aprobar_solicitud_pago` / `rechazar_solicitud_pago`, `ModalSolicitudPago` y
+   `PanelPagos`. **Necesita el bucket de Storage** (punto 4) para los
+   comprobantes: conviene hacerlos juntos.
+3. Enforcement server-side del límite de animales (trigger `BEFORE INSERT`). Hoy
+   el límite se aplica sólo en el cliente.
+4. Habilitar `pg_cron` y programar el job horario que sincroniza
+   `suscripciones.estado`. Sin él la columna se desactualiza sola (es
+   informativa, el candado real es la fecha, pero conviene). La extensión está
+   disponible en el proyecto pero **no habilitada**.
+
+Notas del contexto original que siguen valiendo:
 - **Por qué es prioridad 1 en importancia:** es el objetivo de
   negocio original de todo el proyecto — "rentabilidad por mes
   con planes". Hoy `verificarLimite`/`verificarLimiteEstablecimientos`
@@ -80,8 +109,13 @@
 - **Fotos de caballos:** deferida desde el arranque del proyecto
   por su complejidad — confirmar con Gero si sigue en pie o se
   descarta, no está en el radar reciente.
-- **Depende de:** nada de los otros tres puntos. Es Gero-only por
-  la configuración de Storage (regla ya en CLAUDE.md).
+- **SUBIÓ DE PRIORIDAD (14/08/2026):** ya no es "cuando haya
+  tiempo". La etapa 2 del punto 2 necesita un bucket para los
+  comprobantes de pago, así que Storage pasó a ser prerrequisito
+  parcial de facturar. Conviene configurarlo una sola vez para las
+  tres cosas (comprobantes, mapa de potreros, fotos).
+- **Depende de:** nada. Es Gero-only por la configuración de
+  Storage (regla ya en CLAUDE.md).
 
 #### 5. Decidir qué pasa con los ELIMINADOS (decisión de Gero, no de código)
 - **Por qué aparece:** al arreglar el punto 1 quedó claro que hoy
@@ -103,10 +137,42 @@
 
 ---
 
-**Orden sugerido de ejecución:** 1 → (2 y 3 pueden ir en paralelo,
-priorizando 2 si el objetivo inmediato es facturar, priorizando 3
-si el objetivo inmediato es sumar usuarios reales) → 4 cuando haya
-tiempo, sin apuro relativo a los otros tres.
+**Orden sugerido de ejecución (actualizado 14/08/2026):** 1 ✔ →
+etapa 1 del 2 ✔ → **definir los planes** (es lo único que bloquea
+todo lo demás) → 4 (Storage, ahora prerrequisito de los
+comprobantes) → etapa 2 del 2 → 3.
+
+El 3 (roles) sigue siendo autocontenido y puede ir en paralelo en
+cualquier momento; conviene decidir junto con el 2 si el límite de
+miembros invitados va atado al plan pago (probablemente sí).
+
+#### Seguridad — RESUELTO el 14/08/2026 (migración 008)
+TRUNCATE revocado en todas las tablas, `anon` sin ningún privilegio
+en `public`, `search_path` fijo en todas las funciones y `EXECUTE`
+revocado de `PUBLIC`. Ver HECHO.md. Auditoría de inyección SQL:
+**no hay superficie** — ninguna función usa SQL dinámico.
+
+**Leaked Password Protection: NO se puede activar hoy.** Chequea la
+contraseña contra HaveIBeenPwned al registrarse, pero es una feature
+de plan **Pro** y la organización está en **free** — el toggle no
+aparece en el dashboard, no está escondido. Verificado por API:
+`password_hibp_enabled = false`. Revisar cuando haya clientes
+reales; con un solo usuario de prueba no justifica el upgrade.
+
+**Contraseñas: se dejan en 6 caracteres** (decisión de Gero,
+14/08/2026). `password_min_length = 6` en Supabase y `PASSWORD_MIN`
+en `validaciones.ts`. **Los dos números son la misma decisión**: si
+se sube uno solo, el usuario pasa la validación del formulario y
+Supabase le rechaza el registro con un error en inglés que no le
+dice nada. Si alguna vez se sube, que sea longitud y no exigir
+símbolos: el perfil de usuario (gente mayor, celular a pleno campo)
+responde a la complejidad anotando la contraseña en un papel.
+
+**Regla nueva que hay que respetar de acá en adelante:** toda tabla
+o función nueva tiene que otorgar permisos EXPLÍCITAMENTE a
+`authenticated`. Ya no alcanza con crearla y confiar en el default
+de Supabase, porque los default privileges quedaron revocados para
+`anon` y para `PUBLIC` a propósito.
 
 ## TAREAS PARA ARRANCAR 
 

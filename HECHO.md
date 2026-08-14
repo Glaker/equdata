@@ -1,4 +1,72 @@
 
+## Hecho — endurecimiento de permisos (14/08/2026) — Gero
+
+Migración `008_endurecer_permisos.sql`, **ya aplicada**. No tapa ningún agujero
+explotable hoy: cierra caminos de escalada futuros.
+
+- **TRUNCATE revocado en todas las tablas.** Vacía la tabla entera y **no pasa
+  por RLS**: era la única operación contra la que las políticas del proyecto no
+  protegían. Estaba concedido a `anon` y `authenticated` en las nueve tablas por
+  el default de Supabase.
+- **`anon` se quedó sin nada en `public`** — tablas, secuencias, funciones y
+  `USAGE` del schema. Antes tenía INSERT/UPDATE/DELETE/SELECT con la RLS como
+  única barrera; ahora hacen falta dos errores a la vez, no uno. Verificado que
+  no rompe nada: ninguna pantalla consulta tablas antes del login.
+- **`EXECUTE` revocado de `PUBLIC`.** El detalle que casi se me pasa: Postgres se
+  lo concede a `PUBLIC` en cada función, así que revocarle a `anon` no le sacaba
+  nada. Se pudo hacer sin riesgo porque `authenticated` y `service_role` tienen
+  grant explícito en las ocho funciones.
+- **`search_path` fijo** en las tres funciones que faltaban.
+- **Default privileges revocados** para que la próxima tabla no vuelva a
+  conceder todo. Contrapartida: **toda tabla o función nueva ahora tiene que
+  otorgar permisos explícitamente** (anotado en CLAUDE.md).
+- **Auditoría de inyección SQL: no hay superficie.** Las ocho funciones de
+  `public` no usan SQL dinámico — cero `EXECUTE`, cero `format()`, cero
+  concatenación de strings. Todo viaja como variable ligada.
+- Verificado con el rol real: `authenticated` sigue leyendo y escribiendo normal
+  y `tiene_acceso_a_campo` sigue resolviendo las policies; `anon` rebota en
+  tablas y funciones; el UPDATE a `suscripciones` y el TRUNCATE rebotan. El
+  linter de Supabase quedó sin ninguna advertencia de `anon`.
+- *Leaked Password Protection* queda **fuera de alcance**: es feature de plan
+  Pro y la organización está en free, así que el toggle no existe en el
+  dashboard. El mínimo de contraseña se deja en 6 por decisión de Gero. Ver
+  TAREAS.md.
+
+## Hecho — planes y vencimiento de suscripción (14/08/2026) — Gero
+
+Base del sistema de cobro (punto 2 del backlog), portada de RodeoControl. **No**
+incluye el circuito de pago: sin precios definidos no hay monto que transferir.
+
+- **`suscripciones` pasó a ser de sólo lectura.** Tenía policies de UPDATE y
+  DELETE con `user_id = auth.uid()`: cualquiera podía abrir la consola del
+  navegador y regalarse `limite_caballos: 99999` y vencimiento a 2099. Con eso,
+  cualquier bloqueo por pago era decorativo. Ahora sólo queda SELECT y los GRANT
+  de escritura están revocados, TRUNCATE incluido (no pasa por RLS).
+- **El plan se vence de verdad.** `estado` se DERIVA de `fecha_vencimiento` con
+  un trigger, y la cuenta nueva arranca con 30 días de prueba. Antes la fecha
+  quedaba en NULL y la prueba no terminaba nunca.
+- **La fila la crea el servidor**, con un trigger sobre `auth.users` al
+  registrarse, no el cliente en `crearEstablecimiento`. Eso es lo que permitió
+  sacar la policy de INSERT. De paso: `UNIQUE(user_id)`, que faltaba — el COUNT
+  antes del INSERT tenía una ventana de carrera y dos filas rompen el
+  `.single()` en silencio, mostrando un plan más chico del que se pagó.
+- **El bloqueo es por campo, según el DUEÑO.** Un veterinario invitado a un campo
+  al día trabaja normal aunque su propio campo esté vencido, y cambiar de campo
+  en el selector cambia el estado. Con el plan vencido sobreviven `miPlan`,
+  `misEstablecimientos` y `miCuenta`; el resto queda con candado.
+- **Vista "Mi Plan"** con el estado del plan, barras de uso del cupo (reusando
+  `verificarLimite`, la misma cuenta que decide el alta) y la card grande
+  **"Planes a definir"** en lugar de la grilla, más el contacto directo.
+- **El día del vencimiento todavía cuenta como vigente**: a quien pagó hasta el
+  30 se le corta el 31. Lógica pura en `src/suscripcion.ts`, verificada por
+  `scripts/verificar-suscripcion.ts` (44 chequeos, con ese borde y el de
+  timezone del formato de fecha).
+- De paso, en `useNotificaciones`: aviso de plan por vencer / vencido, y el
+  conteo del aviso de límite pasó a excluir `ESTADOS_INACTIVOS` como el resto de
+  la app — antes contaba vendidos y muertos y avisaba "llegaste al límite" con
+  un número que el alta no usaba.
+- Migración `007_planes_y_vencimiento.sql`, **ya aplicada**.
+
 ## Hecho (rama archivo-env)
 
 - **Pantalla de Inicio/dashboard.** `InicioView` es la vista por defecto. Seis bloques:

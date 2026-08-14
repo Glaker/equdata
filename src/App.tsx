@@ -12,8 +12,11 @@ import {
   Title,
 } from '@mantine/core';
 import { IconLogout, IconUserCircle, IconUserCog } from '@tabler/icons-react';
+import dayjs from 'dayjs';
 import { useAuth } from './hooks/useAuth';
 import { useEstablecimientos } from './hooks/useEstablecimientos';
+import { useSuscripcion } from './hooks/useSuscripcion';
+import { estaVencida } from './suscripcion';
 import LoginView from './views/LoginView';
 import NuevaPasswordView from './views/NuevaPasswordView';
 import MiCuentaView from './views/MiCuentaView';
@@ -28,6 +31,7 @@ import CajaView from './views/CajaView';
 import AgendaView from './views/AgendaView';
 import ActividadView from './views/ActividadView';
 import MisEstablecimientosView from './views/MisEstablecimientosView';
+import MiPlanView from './views/MiPlanView';
 import SidebarNav from './components/SidebarNav';
 import BottomNav from './components/BottomNav';
 import CampanaNotificaciones from './components/CampanaNotificaciones';
@@ -39,9 +43,11 @@ import { nombreParaMostrar } from './formato';
 // de desktop y bottom nav de mobile).
 import {
   ANCHO_NAVBAR,
+  DESTINOS_BLOQUEABLES,
   NAV_ACENTO,
   NAV_COLOR_INACTIVO,
   VISTAS,
+  VISTAS_SIN_SUSCRIPCION,
 } from './navegacion';
 import type { Vista, VistaKey } from './navegacion';
 
@@ -62,6 +68,9 @@ function App() {
     establecimientos, rolesPorCampo, campoId, setCampoId,
     loadEstablecimientos, loading: estLoading,
   } = useEstablecimientos();
+  const {
+    suscripcion, planes, cargarSuscripcion, cargarPlanes,
+  } = useSuscripcion();
   const [vista, setVista] = useState<VistaKey>('inicio');
   const [refreshKey, setRefreshKey] = useState(0);
   const [caballoId, setCaballoId] = useState<string | null>(null);
@@ -99,6 +108,46 @@ function App() {
     if (user?.id) void loadEstablecimientos(user.id);
   }, [user?.id]);
 
+  /**
+   * Dueño del campo activo. La suscripción que gobierna el acceso es la SUYA,
+   * no la del usuario logueado: por eso un veterinario invitado a un campo al
+   * día trabaja normalmente aunque su propio campo esté vencido, y por eso
+   * cambiar de campo en el selector puede cambiar el estado de bloqueo.
+   */
+  const duenoCampoActivo =
+    establecimientos.find((e) => e.id === campoId)?.user_id ?? null;
+
+  useEffect(() => {
+    void cargarSuscripcion(duenoCampoActivo);
+  }, [duenoCampoActivo, cargarSuscripcion]);
+
+  // El catálogo no depende del campo: se trae una vez por sesión y no dentro
+  // del efecto de `campoId`, que se repetiría en cada cambio de campo.
+  useEffect(() => {
+    void cargarPlanes();
+  }, [cargarPlanes]);
+
+  // Con la fecha local, nunca con `toISOString()`: pasadas las 21hs el ISO ya
+  // está en el día siguiente y el plan se daría por vencido una noche antes.
+  const planVencido =
+    !!suscripcion && estaVencida(suscripcion.fecha_vencimiento, dayjs().format('YYYY-MM-DD'));
+
+  /**
+   * Con el plan vencido la app muestra "Mi Plan" pase lo que pase. Es lo que
+   * convierte los candados del nav en algo entendible: el usuario no se queda
+   * mirando ítems cerrados sin explicación, aterriza en la pantalla que dice
+   * qué pasó y cómo se arregla.
+   *
+   * Se DERIVA en vez de forzarse con un `setVista` dentro de un efecto, por dos
+   * razones. La técnica: setear estado en un efecto dispara un render en
+   * cascada (lo marca el lint). La de comportamiento: así `vista` conserva
+   * dónde estaba el usuario, y apenas el campo vuelve a estar al día —o se
+   * cambia a otro campo con el selector— vuelve solo a esa pantalla en vez de
+   * quedar varado en "Mi Plan".
+   */
+  const vistaEfectiva: VistaKey =
+    planVencido && !VISTAS_SIN_SUSCRIPCION.includes(vista) ? 'miPlan' : vista;
+
   if (authLoading || estLoading) {
     return (
       <Center h="100vh">
@@ -133,7 +182,7 @@ function App() {
     );
   }
 
-  const tituloVista = VISTAS[vista as keyof typeof VISTAS]?.label ?? 'EquData';
+  const tituloVista = VISTAS[vistaEfectiva as keyof typeof VISTAS]?.label ?? 'EquData';
   const variosCampos = establecimientos.length > 1;
   // Se calcula una vez: lo consumen el header y las vistas que lo imprimen en
   // los informes. Antes el mismo `find` estaba repetido en tres lugares.
@@ -141,6 +190,9 @@ function App() {
     establecimientos.find((e) => e.id === campoId)?.nombre
     ?? establecimientos[0]?.nombre
     ?? '';
+
+  // Vacío mientras el plan esté al día: no hay nada bloqueado que mostrar.
+  const destinosBloqueados = planVencido ? DESTINOS_BLOQUEABLES : [];
 
   const selectorCampo = (
     <Select
@@ -301,11 +353,19 @@ function App() {
       </AppShell.Header>
 
       <AppShell.Navbar p="sm" bg="marino.7">
-        <SidebarNav vista={vista} onNavegar={navegar} />
+        <SidebarNav
+          vista={vistaEfectiva}
+          onNavegar={navegar}
+          deshabilitadas={destinosBloqueados}
+        />
       </AppShell.Navbar>
 
       <AppShell.Footer hiddenFrom="sm" bg="marino.7" withBorder={false}>
-        <BottomNav vista={vista} onNavegar={navegar} />
+        <BottomNav
+          vista={vistaEfectiva}
+          onNavegar={navegar}
+          deshabilitadas={destinosBloqueados}
+        />
       </AppShell.Footer>
 
       {/* Lienzo apenas gris: sin esto las tarjetas blancas no tienen contra
@@ -313,7 +373,7 @@ function App() {
           vistas a propósito — el contraste tarjeta/fondo tiene que ser igual
           en toda la app. */}
       <AppShell.Main bg="gray.0">
-        {vista === 'fichaCaballo' && caballoId ? (
+        {vistaEfectiva === 'fichaCaballo' && caballoId ? (
           <FichaCaballoView
             caballoId={caballoId}
             campoId={campoId!}
@@ -323,7 +383,7 @@ function App() {
               setVista(origenFicha);
             }}
           />
-        ) : vista === 'altaCaballo' ? (
+        ) : vistaEfectiva === 'altaCaballo' ? (
           <AltaCaballoView
             campoId={campoId!}
             onVolver={() => setVista('hacienda')}
@@ -332,7 +392,7 @@ function App() {
               setVista('hacienda');
             }}
           />
-        ) : vista === 'inicio' ? (
+        ) : vistaEfectiva === 'inicio' ? (
           campoId ? (
             <InicioView
               key={`${campoId}-${refreshKey}`}
@@ -346,7 +406,7 @@ function App() {
           ) : (
             <Center py="xl"><Text c="dimmed">Seleccioná un campo.</Text></Center>
           )
-        ) : vista === 'hacienda' ? (
+        ) : vistaEfectiva === 'hacienda' ? (
           campoId ? (
             <HaciendaView
               key={`${campoId}-${refreshKey}`}
@@ -357,7 +417,7 @@ function App() {
           ) : (
             <Center py="xl"><Text c="dimmed">Seleccioná un campo.</Text></Center>
           )
-        ) : vista === 'bajas' ? (
+        ) : vistaEfectiva === 'bajas' ? (
           campoId ? (
             <BajasView
               key={`${campoId}-${refreshKey}`}
@@ -367,7 +427,7 @@ function App() {
           ) : (
             <Center py="xl"><Text c="dimmed">Seleccioná un campo.</Text></Center>
           )
-        ) : vista === 'potreros' ? (
+        ) : vistaEfectiva === 'potreros' ? (
           campoId ? (
             <PotrerosView
               campoId={campoId}
@@ -376,19 +436,19 @@ function App() {
           ) : (
             <Center py="xl"><Text c="dimmed">Seleccioná un campo.</Text></Center>
           )
-        ) : vista === 'caja' ? (
+        ) : vistaEfectiva === 'caja' ? (
           campoId ? (
             <CajaView campoId={campoId} nombreCampo={nombreCampo} />
           ) : (
             <Center py="xl"><Text c="dimmed">Seleccioná un campo.</Text></Center>
           )
-        ) : vista === 'agenda' ? (
+        ) : vistaEfectiva === 'agenda' ? (
           campoId ? (
             <AgendaView campoId={campoId} abrirNuevaTarea={agendaConModal} />
           ) : (
             <Center py="xl"><Text c="dimmed">Seleccioná un campo.</Text></Center>
           )
-        ) : vista === 'misEstablecimientos' ? (
+        ) : vistaEfectiva === 'misEstablecimientos' ? (
           // No depende de campoId: administra los campos, no lo que hay
           // adentro de uno. Si se borra el último, la recarga deja la lista
           // vacía y App vuelve solo a CrearEstablecimientoView.
@@ -398,7 +458,20 @@ function App() {
             rolesPorCampo={rolesPorCampo}
             onCambios={() => loadEstablecimientos(user!.id)}
           />
-        ) : vista === 'miCuenta' ? (
+        ) : vistaEfectiva === 'miPlan' ? (
+          campoId ? (
+            <MiPlanView
+              suscripcion={suscripcion}
+              planes={planes}
+              userId={user!.id}
+              campoId={campoId}
+              nombreCampo={nombreCampo}
+              tieneOtrosCampos={establecimientos.length > 1}
+            />
+          ) : (
+            <Center py="xl"><Text c="dimmed">Seleccioná un campo.</Text></Center>
+          )
+        ) : vistaEfectiva === 'miCuenta' ? (
           // No depende de campoId: son los datos de la persona, no del campo.
           <MiCuentaView
             email={user!.email!}
@@ -407,7 +480,7 @@ function App() {
             cambiarEmail={cambiarEmail}
             enviarResetPassword={enviarResetPassword}
           />
-        ) : vista === 'actividad' ? (
+        ) : vistaEfectiva === 'actividad' ? (
           campoId ? (
             <ActividadView campoId={campoId} nombreCampo={nombreCampo} />
           ) : (
