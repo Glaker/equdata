@@ -167,3 +167,26 @@
   desde otro dispositivo mientras tanto.
 - **Default sin fila de suscripción: 20** (el de la migración 001), antes era
   un 10 inventado que no coincidía con nada.
+
+## Hecho — rama `rediseño-notificaciones` (14/08/2026)
+
+- **Los bloques de alerta de Inicio arrancan plegados.** Se ve el medallón, el
+  titular con el número y una flecha; se despliegan al tocar. Con ocho tareas y
+  diez prácticas vencidas los dos bloques medían ~840px en un celular: más de
+  una pantalla entera sólo para las alertas.
+- Todo el encabezado es el área de toque, no sólo la flecha.
+- **Cuando no hay nada que mostrar, el bloque NO se pliega**: sin tareas
+  urgentes o con la sanidad al día adentro hay una sola línea, y ofrecer un
+  desplegable que se abre para no mostrar nada es peor que no ofrecerlo.
+- El máximo de filas por bloque bajó de 4 a **3**. Las dos listas vienen
+  ordenadas por urgencia, así que el corte nunca esconde algo más grave que lo
+  mostrado.
+- El bloque plegado bajó de 88 a 76px sacando un gap fantasma: el `Stack`
+  dejaba 12px de separación entre el encabezado y un `Collapse` cerrado que
+  mide cero. El padding y los 44px de la fila no se tocaron.
+- **Bug corregido:** el bloque de sanidad tenía tres textos posibles y cuatro
+  estados. Sin nada vencido y con todos los animales con algún registro no se
+  cumplía ninguna condición y quedaba una tarjeta con título y **nada debajo**.
+  Ahora los cuatro estados tienen mensaje.
+- **Bug corregido:** el texto decía "Además, N animales…" aunque no hubiera
+  ninguna lista arriba a la cual ese "además" se refiriera.
