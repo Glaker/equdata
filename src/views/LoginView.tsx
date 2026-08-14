@@ -22,9 +22,10 @@ import classes from './login.module.css';
 interface Props {
   signIn: (email: string, password: string) => Promise<{ error: Error | null }>;
   signUp: (email: string, password: string) => Promise<{ error: Error | null }>;
+  enviarResetPassword: (email: string) => Promise<{ error: Error | null }>;
 }
 
-function LoginView({ signIn, signUp }: Props) {
+function LoginView({ signIn, signUp, enviarResetPassword }: Props) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [modo, setModo] = useState<'login' | 'registro'>('login');
@@ -58,6 +59,35 @@ function LoginView({ signIn, signUp }: Props) {
         color: 'verde',
       });
     }
+  };
+
+  /**
+   * Manda el mail de recuperación al email que ya está escrito arriba.
+   *
+   * No abre un modal con otro campo de email: el que se olvidó la contraseña
+   * ya tipeó su dirección para intentar entrar, y pedírsela de nuevo en otra
+   * pantalla es un paso que no aporta nada.
+   */
+  const handleOlvide = async () => {
+    const soloEmail = validar(esquemaCredenciales.pick({ email: true }), { email });
+    if (!soloEmail.ok) {
+      setErrores(soloEmail.errores);
+      return;
+    }
+
+    setLoading(true);
+    const { error } = await enviarResetPassword(email);
+    setLoading(false);
+
+    if (error) {
+      notifications.show({ title: 'Error', message: error.message, color: 'red' });
+      return;
+    }
+    notifications.show({
+      title: 'Revisá tu correo',
+      message: `Te mandamos un mail a ${email} con un link para elegir una contraseña nueva.`,
+      color: 'verde',
+    });
   };
 
   return (
@@ -159,6 +189,14 @@ function LoginView({ signIn, signUp }: Props) {
               onKeyDown={(e) => { if (e.key === 'Enter') handleSubmit(); }}
               error={errores.password}
             />
+
+            {/* Sólo al iniciar sesión: en el registro todavía no hay ninguna
+                contraseña que recuperar. */}
+            {modo === 'login' && (
+              <Anchor size="sm" ta="right" onClick={handleOlvide}>
+                ¿Olvidaste tu contraseña?
+              </Anchor>
+            )}
 
             <Button fullWidth mt="xs" loading={loading} onClick={handleSubmit}>
               {modo === 'login' ? 'Iniciar sesión' : 'Registrarse'}

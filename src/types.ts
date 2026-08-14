@@ -184,6 +184,31 @@ export interface CampoMiembro {
   apodo?: string | null;
 }
 
+/**
+ * Datos que el usuario carga sobre sí mismo.
+ *
+ * Viven en `auth.users.raw_user_meta_data` —lo que Supabase expone como
+ * `user.user_metadata`—, no en una tabla propia: no hace falta migración ni
+ * política RLS, y sólo el dueño de la sesión los puede escribir. El email NO
+ * está acá: es la credencial de acceso, la maneja Supabase Auth y se cambia
+ * por otro camino (con confirmación por mail).
+ *
+ * OJO: `nombre` no es lo mismo que `campo_miembros.apodo`. Éste es global —
+ * cómo se llama la persona en toda la app— y el apodo es cómo la conocen en
+ * un campo puntual.
+ */
+export interface PerfilUsuario {
+  nombre: string | null;
+  apellido: string | null;
+  telefono: string | null;
+}
+
+export const PERFIL_VACIO: PerfilUsuario = {
+  nombre: null,
+  apellido: null,
+  telefono: null,
+};
+
 export const ESTADOS_INACTIVOS: EstadoCaballo[] = [
   'VENDIDO',
   'MUERTO',
