@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import {
   Badge,
+  Box,
   Button,
   Center,
   Collapse,
+  Divider,
   Group,
   Loader,
   Paper,
@@ -15,35 +17,39 @@ import {
   Title,
   UnstyledButton,
 } from '@mantine/core';
-import { useDisclosure } from '@mantine/hooks';
+import { useDisclosure, useMediaQuery } from '@mantine/hooks';
 import dayjs from 'dayjs';
 import {
-  IconAlertTriangle,
   IconArrowRight,
+  IconCalendarEvent,
   IconCalendarPlus,
   IconChevronDown,
-  IconCircleCheck,
+  IconChevronRight,
+  IconClock,
   IconHorse,
   IconPlus,
-  IconStethoscope,
+  IconReportAnalytics,
+  IconShieldCheck,
 } from '@tabler/icons-react';
 import { useAgenda } from '../hooks/useAgenda';
 import { useCaballos } from '../hooks/useCaballos';
 import { useActividad } from '../hooks/useActividad';
 import { useSanidad } from '../hooks/useSanidad';
 import ItemLista, { Lista } from '../components/ItemLista';
+/**
+ * El gráfico arrastra `@mantine/charts` y con él recharts (~100 KB gzip).
+ * Diferido viaja en el mismo chunk que el gráfico de Caja y sólo baja cuando
+ * alguien abre una de las dos pantallas — misma decisión que con jsPDF.
+ */
+const DistribucionCategorias = lazy(() => import('../components/DistribucionCategorias'));
+import type { PorcionCategoria } from '../components/DistribucionCategorias';
+import { CATEGORIAS } from '../validaciones';
 import { formatoARS } from '../formato';
+import { animalesSinRegistro, calcularSanidad, soloVencidas } from '../sanidad';
 import {
-  LABEL_SANIDAD,
-  animalesSinRegistro,
-  calcularSanidad,
-  soloVencidas,
-  textoAtraso,
-} from '../sanidad';
-import {
-  colorUrgencia,
+  colorActividad,
+  diasHastaTarea,
   esCaballoActivo,
-  labelUrgencia,
   textoCountdown,
   urgenciaTarea,
 } from '../types';
@@ -52,7 +58,6 @@ import type { Vista } from '../navegacion';
 
 interface Props {
   campoId: string;
-  nombreCampo: string;
   /**
    * Nombre de pila, si ya lo cargó en Mi cuenta. Null hasta entonces: acá NO
    * se cae al email como en el resto de la app — "Buen día,
@@ -66,23 +71,77 @@ interface Props {
 }
 
 /**
- * Cuántas filas se muestran de cada bloque antes de mandar a la vista completa.
- * Las que se ven son SIEMPRE las peores (ambas listas vienen ordenadas por
- * urgencia), así que el corte nunca esconde algo más grave que lo mostrado.
+ * Cuántas filas se muestran de cada panel antes de mandar a la vista completa.
+ * Las que se ven son SIEMPRE las peores (las listas vienen ordenadas), así que
+ * el corte nunca esconde algo más grave que lo mostrado.
  */
-const MAX_TAREAS = 3;
-const MAX_ACTIVIDAD = 4;
-const MAX_SANIDAD = 3;
+// Distintos a propósito. Las dos columnas de escritorio tienen que terminar a
+// la misma altura, y la de la izquierda lleva además el gráfico: con cuatro
+// actividades el gráfico se iba abajo del pliegue y había que scrollear para
+// ver un dashboard que existe justamente para verse de un vistazo.
+const MAX_TAREAS = 4;
+const MAX_ACTIVIDAD = 3;
+
+/**
+ * Dónde cambia el dashboard de forma. Se consulta en JS y no sólo con
+ * `visibleFrom` porque hay diferencias que no son de mostrar/esconder: en el
+ * celular el panel de tareas se pliega y en la computadora no, y eso cambia
+ * qué se renderiza, no cómo se ve.
+ *
+ * Es `md` (62em) y no el `sm` del AppShell a propósito: desde `sm` el sidebar
+ * ya se come 300px, así que a 800px de ventana quedan ~470 útiles y el saludo
+ * más los dos botones en una línea no entran. Coincide con el punto en que los
+ * paneles pasan a dos columnas.
+ */
+const CONSULTA_DESKTOP = '(min-width: 62em)';
+
+/** Título de la tarjeta del gráfico y alto reservado mientras carga. */
+const TITULO_DISTRIBUCION = 'Distribución de potrillos';
+const ALTO_DISTRIBUCION = 170;
+
+/** Argentina, en minutos respecto de UTC. Fijo: acá no hay horario de verano,
+ *  así que no hace falta el plugin de timezone de dayjs para esto. */
+const OFFSET_ARGENTINA = -180;
+
+/**
+ * Ahora, corrido a la hora de Argentina.
+ *
+ * NO la hora del dispositivo: el saludo y la fecha del banner tienen que decir
+ * lo mismo para todos los que trabajan en el campo. Una compu con la zona
+ * horaria mal puesta —o alguien mirando desde afuera del país— veía "buenas
+ * noches" a media mañana, y en el peor caso la fecha de ayer.
+ *
+ * Los getters locales del Date que devuelve esta función ya leen el reloj de
+ * pared argentino, así que quien la use no tiene que corregir nada más.
+ */
+function ahoraEnArgentina(): Date {
+  const ahora = new Date();
+  return new Date(
+    ahora.getTime() + (ahora.getTimezoneOffset() + OFFSET_ARGENTINA) * 60_000,
+  );
+}
+
+/**
+ * Cortes del saludo, en hora de Argentina.
+ *
+ * La noche CRUZA la medianoche, que es lo que un `hora < 13` no puede
+ * expresar: a las 5 de la mañana el que abre la app está terminando la noche,
+ * no empezando el día, y "buen día" a esa hora se lee como que la app no sabe
+ * qué hora es.
+ */
+const EMPIEZA_LA_MANANA = 6;
+const EMPIEZA_LA_TARDE = 13;
+const EMPIEZA_LA_NOCHE = 20;
 
 function saludoSegunHora(): string {
-  const hora = new Date().getHours();
-  if (hora < 13) return 'Buen día';
-  if (hora < 20) return 'Buenas tardes';
-  return 'Buenas noches';
+  const hora = ahoraEnArgentina().getHours();
+  if (hora < EMPIEZA_LA_MANANA || hora >= EMPIEZA_LA_NOCHE) return 'Buenas noches';
+  if (hora < EMPIEZA_LA_TARDE) return 'Buen día';
+  return 'Buenas tardes';
 }
 
 function fechaLarga(): string {
-  const texto = new Date().toLocaleDateString('es-AR', {
+  const texto = ahoraEnArgentina().toLocaleDateString('es-AR', {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
@@ -90,45 +149,109 @@ function fechaLarga(): string {
   return texto.charAt(0).toUpperCase() + texto.slice(1);
 }
 
+const fechaCorta = (iso: string): string =>
+  dayjs(iso + 'T00:00:00').format('DD/MM/YYYY');
+
 /**
- * Texto secundario sobre fondo teñido.
+ * Tono del número grande de cada indicador.
  *
- * `c="dimmed"` (gris 6) NO se usa acá: sobre un fondo de color apenas más
- * oscuro que el blanco queda por debajo del piso de 4.5:1. Gris 7 sobre
- * cualquiera de los tintes -0 pasa cómodo.
+ * No se deriva con un `${color}.7` para todos porque el contraste sobre blanco
+ * no es parejo entre paletas: `red.7` y `blue.7` se quedan cortos del piso de
+ * 4.5:1 y hay que bajar un escalón, mientras que `verde.7` es tan oscuro que
+ * el verde se lee negro y hay que subirlo. El medallón puede usar el tono
+ * clarito sin problema; el texto no.
  */
-function TextoApoyo({ children }: { children: ReactNode }) {
-  return <Text size="sm" c="gray.7">{children}</Text>;
+const TONO_NUMERO: Record<string, string> = {
+  red: 'red.8',
+  orange: 'orange.8',
+  verde: 'verde.6',
+  blue: 'blue.8',
+  grape: 'grape.8',
+  teal: 'teal.8',
+  marino: 'marino.7',
+  gray: 'gray.7',
+};
+
+/**
+ * Tarjeta de indicador: medallón, título, número grande y una línea de apoyo
+ * debajo de una raya.
+ *
+ * El color no es decoración —sale del estado, igual que `colorEstado()` o
+ * `colorUrgencia()`— y pinta el medallón y el número juntos: son la misma
+ * información dicha dos veces, para el que mira el ícono y para el que lee.
+ */
+function TarjetaIndicador({
+  icono: Icono, color, titulo, valor, pie, onClick,
+}: {
+  icono: typeof IconHorse;
+  color: string;
+  titulo: string;
+  valor: string;
+  pie: ReactNode;
+  onClick: () => void;
+}) {
+  return (
+    <Paper
+      withBorder radius="md" p="md"
+      onClick={onClick}
+      role="button"
+      tabIndex={0}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick(); }
+      }}
+      style={{ cursor: 'pointer' }}
+    >
+      <Group wrap="nowrap" gap="sm" align="center">
+        <ThemeIcon color={color} variant="light" size={52} radius="xl">
+          <Icono size={28} stroke={1.8} />
+        </ThemeIcon>
+
+        <Box style={{ flex: 1, minWidth: 0 }}>
+          {/* Casi negro y no `dimmed`: es la etiqueta que dice QUÉ se está
+              contando. En gris claro competía de igual a igual con la línea de
+              apoyo de abajo, que es un detalle, y el ojo no sabía cuál leer
+              primero. */}
+          <Text size="sm" c="gray.8" fw={600}>{titulo}</Text>
+          <Text fz="1.75rem" fw={700} lh={1.2} c={TONO_NUMERO[color] ?? `${color}.8`}>
+            {valor}
+          </Text>
+        </Box>
+
+        <IconChevronRight size={20} stroke={2} aria-hidden style={{ flexShrink: 0 }} />
+      </Group>
+
+      <Divider my="sm" />
+
+      <Text size="sm" c="dimmed">{pie}</Text>
+    </Paper>
+  );
 }
 
 /**
- * Bloque de estado con medallón de color, plegable.
+ * Panel del cuerpo del dashboard: encabezado con medallón y acción, lista
+ * adentro y un pie que lleva a la vista completa.
  *
- * El color no es decoración: sale del estado semántico (rojo/naranja = pedime
- * algo, verde = al día, marino = no sabemos), igual que colorEstado() o
- * colorUrgencia().
- *
- * ARRANCA PLEGADO a propósito. Con ocho tareas y diez prácticas vencidas, los
- * dos bloques desplegados medían ~840px en un celular: más de una pantalla
- * entera sólo para las alertas, y había que scrollear dos pantallas y media
- * para llegar a la actividad. Plegados, el dashboard entra casi completo.
- *
- * El costo está asumido: por defecto se ve CUÁNTAS cosas hay pero no cuáles,
- * y ver el detalle cuesta un toque. El titular con el número es lo que decide
- * si vale la pena abrirlo.
- *
- * Cuando no hay nada que mostrar (ninguna tarea urgente, sanidad al día) el
- * bloque NO se pliega: no tiene sentido ofrecer un desplegable que se abre
- * para no mostrar nada.
+ * `plegable` viene de afuera y no de un `visibleFrom`: en el celular las tres
+ * tareas + el pie miden media pantalla, así que el panel arranca cerrado y se
+ * abre de un toque. En la computadora hay dos columnas y el espacio sobra —
+ * esconder ahí lo que entra sin scrollear sólo agrega un click.
  */
-function BloqueEstado({
-  color, icono: Icono, titulo, plegable = true, children,
+function Panel({
+  icono: Icono, color, titulo, contador, plegable, crecer, pie, children,
 }: {
-  color: string;
   icono: typeof IconHorse;
+  color: string;
   titulo: string;
-  /** En false queda siempre abierto y sin control. */
-  plegable?: boolean;
+  contador?: number;
+  plegable: boolean;
+  /**
+   * Estira la tarjeta hasta el alto de su columna. Sólo en escritorio, donde
+   * las dos columnas se ven juntas: la que tiene menos contenido termina más
+   * arriba y el borde suelto en el medio del lienzo se lee como algo a medio
+   * cargar. En mobile no hay con qué emparejar.
+   */
+  crecer?: boolean;
+  pie?: ReactNode;
   children: ReactNode;
 }) {
   const [abierto, { toggle }] = useDisclosure(false);
@@ -136,10 +259,27 @@ function BloqueEstado({
 
   const encabezado = (
     <Group gap="sm" wrap="nowrap" style={{ minHeight: 44 }}>
-      <ThemeIcon color={color} variant="light" size={44} radius="xl">
-        <Icono size={26} stroke={1.8} />
+      <ThemeIcon color={color} variant="light" size={40} radius="xl">
+        <Icono size={24} stroke={1.8} />
       </ThemeIcon>
-      <Title order={4} style={{ flex: 1, minWidth: 0 }}>{titulo}</Title>
+      {/* El título toma el color del panel: es la etiqueta más grande de la
+          pantalla y, pintada, se ve de qué se trata cada columna antes de
+          leerla. El tono sale de TONO_NUMERO, que ya resuelve el contraste. */}
+      <Title
+        order={4}
+        c={TONO_NUMERO[color] ?? `${color}.8`}
+        style={{ flex: 1, minWidth: 0 }}
+      >
+        {titulo}
+      </Title>
+
+      {contador != null && contador > 0 && (
+        <Badge color={color} circle>{contador}</Badge>
+      )}
+
+      {/* Sin link acá arriba: el pie de la tarjeta ya lleva a la vista
+          completa, y el mismo destino repetido dos veces en 200px de alto
+          hacía dudar de si eran dos cosas distintas. */}
       {plegable && (
         <IconChevronDown
           size={22}
@@ -155,98 +295,82 @@ function BloqueEstado({
     </Group>
   );
 
+  /*
+    El cuerpo se reparte el alto que sobra: la lista empuja hacia arriba y el
+    pie queda pegado abajo. Sin esto, una tarjeta estirada para emparejarse con
+    la columna de al lado dejaba todo el sobrante en un hueco entre el último
+    ítem y el link — el agujero más visible de la pantalla.
+  */
+  const cuerpo = (
+    <Stack gap={0} style={crecer ? { flex: 1 } : undefined}>
+      <Box style={crecer ? { flex: 1, display: 'flex', flexDirection: 'column' } : undefined}>
+        {children}
+      </Box>
+      {pie}
+    </Stack>
+  );
+
   return (
     <Paper
       withBorder radius="md" p="md"
-      style={{
-        borderLeft: `4px solid var(--mantine-color-${color}-6)`,
-        backgroundColor: `var(--mantine-color-${color}-0)`,
-      }}
+      style={crecer ? { flex: 1, display: 'flex', flexDirection: 'column' } : undefined}
     >
-      {/*
-        Sin gap cuando está plegado. El Collapse cerrado mide 0, pero el gap
-        del Stack se aplicaba igual: eran 12px de aire debajo del encabezado
-        separándolo de nada. Sacarlo baja el bloque cerrado de 88 a 76px sin
-        tocar ni el padding ni el alto de la fila —los 44px del encabezado son
-        el mínimo de área de toque y ahí no se recorta.
-      */}
-      <Stack gap={desplegado ? 'sm' : 0}>
+      <Stack gap={desplegado ? 'xs' : 0} style={crecer ? { flex: 1 } : undefined}>
         {plegable ? (
-          // Todo el encabezado es el área de toque, no sólo la flecha: con
-          // guantes o con la vista cansada, apuntarle a un ícono de 22px es
-          // pedir demasiado.
-          <UnstyledButton
-            onClick={toggle}
-            aria-expanded={abierto}
-            style={{ width: '100%' }}
-          >
+          // Todo el encabezado es área de toque, no sólo la flecha: con guantes
+          // o con la vista cansada, apuntarle a un ícono de 22px es pedir
+          // demasiado.
+          <UnstyledButton onClick={toggle} aria-expanded={abierto} style={{ width: '100%' }}>
             {encabezado}
           </UnstyledButton>
         ) : encabezado}
 
-        <Collapse in={desplegado}>
-          <Stack gap="sm">{children}</Stack>
-        </Collapse>
+        {/* El Collapse sólo cuando hace falta: es un contenedor que anima el
+            alto, y con la tarjeta estirándose por flex los dos se pelean por
+            gobernar la misma medida. Sin plegado no aporta nada. */}
+        {plegable ? <Collapse in={desplegado}>{cuerpo}</Collapse> : cuerpo}
       </Stack>
     </Paper>
   );
 }
 
-/**
- * Tarjeta de resumen clickeable. Local a esta vista a propósito: hasta que
- * una segunda pantalla necesite el mismo bloque no se generaliza.
- */
-function TarjetaResumen({
-  titulo, valor, detalle, icono: Icono, onClick,
-}: {
-  titulo: string;
-  valor: string;
-  detalle: string;
-  icono: typeof IconHorse;
-  onClick: () => void;
-}) {
+/** Link del pie de un panel, centrado y con toda la fila como área de toque. */
+function PiePanel({ texto, onClick }: { texto: string; onClick: () => void }) {
   return (
-    <Paper
-      withBorder radius="md" p="md"
-      onClick={onClick}
-      role="button"
-      tabIndex={0}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick(); }
-      }}
-      style={{
-        cursor: 'pointer',
-        backgroundColor: 'var(--mantine-color-marino-0)',
-      }}
-    >
-      <Group wrap="nowrap" gap="md">
-        <ThemeIcon color="marino" variant="light" size={52} radius="xl">
-          <Icono size={30} stroke={1.6} />
-        </ThemeIcon>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <TextoApoyo>{titulo}</TextoApoyo>
-          <Title order={2} c="marino.7">{valor}</Title>
-          <TextoApoyo>{detalle}</TextoApoyo>
-        </div>
-        <IconArrowRight size={20} stroke={1.6} />
-      </Group>
-    </Paper>
+    <>
+      <Divider />
+      <Button
+        variant="subtle"
+        color="blue"
+        rightSection={<IconArrowRight size={18} />}
+        onClick={onClick}
+        mt={4}
+        style={{ alignSelf: 'center' }}
+      >
+        {texto}
+      </Button>
+    </>
   );
 }
 
 /**
  * Pantalla de Inicio. Responde una sola pregunta: "¿qué tengo que hacer hoy?".
- * Lo urgente arriba, las acciones que más se repiten a un toque, y recién
- * después el resumen del campo. No trae datos propios: compone los hooks que
- * ya alimentan Agenda, Hacienda, Caja y Actividad.
+ * Cuatro indicadores arriba, y debajo lo que hay que atender y lo último que
+ * pasó. No trae datos propios: compone los hooks que ya alimentan Agenda,
+ * Hacienda, Caja y Actividad.
  */
 function InicioView({
-  campoId, nombreCampo, nombreUsuario, onNavegar, onNuevoAnimal, onNuevaTarea, onVerFicha,
+  campoId, nombreUsuario, onNavegar, onNuevoAnimal, onNuevaTarea, onVerFicha,
 }: Props) {
   const { tareas, fetchAgenda } = useAgenda();
   const { caballos, fetchCaballos } = useCaballos();
   const { items, fetchActividad } = useActividad();
   const { eventosSanidad, fetchSanidad } = useSanidad();
+
+  // `true` como valor inicial: mientras el navegador todavía no contestó la
+  // media query conviene asumir la variante sin plegar. Al revés, el panel
+  // aparecería cerrado por un instante y se abriría solo.
+  const esDesktop = useMediaQuery(CONSULTA_DESKTOP, true);
 
   // Un solo gate de carga para toda la pantalla: cuatro loaders parpadeando
   // en bloques distintos se leen como que la app está rota.
@@ -275,260 +399,377 @@ function InicioView({
   const urgentes = pendientes
     .filter((t) => urgenciaTarea(t) !== 'futura')
     .sort((a, b) => a.fecha_programada.localeCompare(b.fecha_programada));
-  const vencidas = urgentes.filter((t) => urgenciaTarea(t) === 'vencida').length;
   const masAdelante = pendientes.length - urgentes.length;
 
-  const colorAtencion = vencidas > 0 ? 'red' : urgentes.length > 0 ? 'orange' : 'verde';
-
   const activos = caballos.filter(esCaballoActivo);
-  const machos = activos.filter((c) => c.sexo === 'MACHO').length;
-  const hembras = activos.filter((c) => c.sexo === 'HEMBRA').length;
+
+  // Cuántos hay de cada categoría, en el orden fijo de CATEGORIAS y no por
+  // cantidad: el gráfico se lee de memoria si cada categoría está siempre en
+  // el mismo lugar y del mismo color.
+  const porCategoria: PorcionCategoria[] = CATEGORIAS.map((categoria) => ({
+    categoria,
+    cantidad: activos.filter((c) => c.categoria === categoria).length,
+  }));
 
   // Sólo sobre hacienda activa: a un animal vendido o muerto no le
   // corresponde vacuna.
   const sanidad = calcularSanidad(activos, eventosSanidad);
-  const sanidadVencida = soloVencidas(sanidad);
+  const vencidasSanidad = soloVencidas(sanidad);
   const sinRegistro = animalesSinRegistro(sanidad);
+  const conRegistro = activos.length - sinRegistro;
+  const animalesConVencida = new Set(vencidasSanidad.map((s) => s.caballoId)).size;
 
-  // "Sanidad al día" con cero historial cargado sería mentira: ahí el estado
-  // es neutro (no sabemos), no verde (está bien).
-  const nadaCargado = activos.length > 0 && sinRegistro === activos.length;
-  const colorSanidad = sanidadVencida.length > 0
-    ? 'orange'
-    : nadaCargado ? 'marino' : 'verde';
   /**
-   * Texto de apoyo del bloque de sanidad.
+   * Porcentaje al día sobre los animales QUE TIENEN historial, nunca sobre el
+   * total.
    *
-   * SIEMPRE tiene que haber uno cuando el bloque no muestra lista: una tarjeta
-   * con un título y nada debajo se lee como que la carga falló. Ese era el
-   * caso que faltaba — sin vencidas y con todos los animales con algún
-   * registro, no se cumplía ninguna condición y el bloque quedaba vacío.
-   *
-   * El "Además" sólo aparece cuando hay una lista arriba a la que referirse.
+   * Sin esa distinción, un campo que recién arranca —cero eventos cargados—
+   * mostraría "100% al día" en verde, que es exactamente la mentira que la
+   * regla de sanidad viene a evitar: no sabemos, no es que esté bien. Con cero
+   * historial el indicador dice "Sin datos" y se pinta neutro.
    */
-  const apoyoSanidad = (() => {
-    const sinRegistroEnPalabras = sinRegistro === 1
-      ? '1 animal no tiene ninguna práctica registrada'
-      : `${sinRegistro} animales no tienen ninguna práctica registrada`;
+  const hayHistorial = conRegistro > 0;
+  const porcentajeAlDia = hayHistorial
+    ? Math.round(((conRegistro - animalesConVencida) / conRegistro) * 100)
+    : 0;
 
-    if (nadaCargado) {
-      return 'Ningún animal tiene vacunaciones ni desparasitaciones registradas todavía.';
-    }
-    if (sanidadVencida.length > 0) {
-      // Con la lista arriba, el texto sólo suma si hay algo más que decir.
-      return sinRegistro > 0 ? `Además, ${sinRegistroEnPalabras}.` : null;
+  const colorSanidad = !hayHistorial ? 'marino' : animalesConVencida > 0 ? 'orange' : 'verde';
+  const pieSanidad = (() => {
+    if (activos.length === 0) return 'No hay animales activos.';
+    if (!hayHistorial) return 'Ningún animal tiene prácticas registradas.';
+    if (animalesConVencida > 0) {
+      return `${animalesConVencida} ${animalesConVencida === 1 ? 'animal con prácticas vencidas' : 'animales con prácticas vencidas'}.`;
     }
     if (sinRegistro > 0) {
-      return `${sinRegistroEnPalabras}. El resto está al día.`;
+      return `${sinRegistro} sin ninguna práctica registrada.`;
     }
-    return 'Todos los animales activos tienen su vacunación y desparasitación al día.';
+    return 'Todos los animales al día.';
   })();
 
-  const tituloSanidad = sanidadVencida.length > 0
-    ? `${sanidadVencida.length} ${sanidadVencida.length === 1 ? 'práctica sanitaria vencida' : 'prácticas sanitarias vencidas'}`
-    : nadaCargado ? 'Sin historial sanitario' : 'Sanidad al día';
+  /**
+   * Lo que viene, mirando SÓLO de hoy en adelante.
+   *
+   * Las vencidas quedan expresamente afuera aunque sean las más antiguas: de
+   * eso ya se ocupa el panel de tareas que necesitan atención, y si se colaran
+   * acá esta tarjeta contestaría "qué dejaste pasar" en vez de "qué viene
+   * ahora", que es la única pregunta que tiene que responder.
+   */
+  const proxima = pendientes
+    .filter((t) => diasHastaTarea(t) >= 0)
+    .sort((a, b) => a.fecha_programada.localeCompare(b.fecha_programada))[0];
+
+  const cuandoProxima = (() => {
+    if (!proxima) return 'Sin tareas';
+    const dias = diasHastaTarea(proxima);
+    if (dias === 0) return 'Hoy';
+    if (dias === 1) return 'Mañana';
+    return fechaCorta(proxima.fecha_programada);
+  })();
 
   const recientes = items.slice(0, MAX_ACTIVIDAD);
 
-  return (
-    <Stack gap="lg">
-      {/* Banda marino con filo dorado: ancla la vista, repite el lenguaje del
-          header y del nav, y evita que la pantalla arranque en blanco.
-          El gradiente va de marino 8 a 6 —los dos tonos oscuros— para que el
-          blanco encima quede muy por encima del piso de 4.5:1. */}
-      <Paper
-        radius="md" p="lg"
-        style={{
-          background:
-            'linear-gradient(135deg, var(--mantine-color-marino-8), var(--mantine-color-marino-6))',
-          borderTop: `3px solid ${NAV_ACENTO}`,
-        }}
-      >
-        <Title order={2} c="white">
-          {saludoSegunHora()}{nombreUsuario ? `, ${nombreUsuario}` : ''}
-        </Title>
-        {/* Sobre marino nunca `dimmed`: el mínimo es rgba(255,255,255,0.82). */}
-        <Text size="md" style={{ color: 'rgba(255,255,255,0.82)' }}>
-          {nombreCampo} · {fechaLarga()}
-        </Text>
-      </Paper>
+  const saludo = `¡${saludoSegunHora()}${nombreUsuario ? `, ${nombreUsuario}` : ''}!`;
 
-      {/* Lo urgente primero: es el motivo por el que alguien abre la app. */}
-      <BloqueEstado
-        color={colorAtencion}
-        icono={urgentes.length > 0 ? IconAlertTriangle : IconCircleCheck}
-        titulo={urgentes.length === 0
-          ? 'No hay tareas urgentes'
-          : `${urgentes.length} ${urgentes.length === 1 ? 'tarea necesita' : 'tareas necesitan'} atención`}
-        // Sin tareas urgentes adentro sólo hay una línea de texto tranquilizadora:
-        // esconderla detrás de un toque no ahorra nada y deja al usuario sin
-        // saber si la app cargó bien.
-        plegable={urgentes.length > 0}
-      >
-        <>
-          {urgentes.length === 0 ? (
-            // Nunca un "sin datos" genérico: si hay tareas cargadas más
-            // adelante hay que decirlo, o el usuario cree que se perdieron.
-            <Text size="md" c="gray.7">
-              {masAdelante > 0
-                ? `Tenés ${masAdelante} ${masAdelante === 1 ? 'tarea programada' : 'tareas programadas'} para más adelante.`
-                : 'No tenés tareas pendientes cargadas.'}
-            </Text>
-          ) : (
-            <>
-              <Lista>
-                {urgentes.slice(0, MAX_TAREAS).map((t) => {
-                  const urg = urgenciaTarea(t);
-                  return (
-                    <ItemLista
-                      key={t.id}
-                      primario={t.titulo}
-                      badges={
-                        <Badge color={colorUrgencia[urg]} variant="light">
-                          {labelUrgencia[urg]}
-                        </Badge>
-                      }
-                      secundario={
-                        `${dayjs(t.fecha_programada + 'T00:00:00').format('DD/MM/YYYY')}`
-                        + ` · ${textoCountdown(t)}`
-                        + (t.caballos?.nombre ? ` · ${t.caballos.nombre}` : '')
-                      }
-                      onClick={() => onNavegar('agenda')}
-                    />
-                  );
-                })}
-              </Lista>
-              {urgentes.length > MAX_TAREAS && (
-                <TextoApoyo>y {urgentes.length - MAX_TAREAS} más.</TextoApoyo>
-              )}
-            </>
-          )}
+  const botonNuevoAnimal = (
+    <Button
+      leftSection={<IconPlus size={20} />}
+      onClick={onNuevoAnimal}
+      fullWidth={!esDesktop}
+      size={esDesktop ? 'md' : 'lg'}
+    >
+      Nuevo animal
+    </Button>
+  );
 
-          <Button
-            variant="white"
-            color="marino"
-            rightSection={<IconArrowRight size={18} />}
-            onClick={() => onNavegar('agenda')}
-            style={{ alignSelf: 'flex-start' }}
-          >
-            Ver toda la agenda
-          </Button>
-        </>
-      </BloqueEstado>
+  const botonNuevaTarea = (
+    <Button
+      variant="white"
+      color="marino"
+      leftSection={<IconCalendarPlus size={20} />}
+      onClick={onNuevaTarea}
+      fullWidth={!esDesktop}
+      size={esDesktop ? 'md' : 'lg'}
+      // En el lienzo gris, un botón blanco sin borde se despega del fondo por
+      // muy poco. Sobre el marino del banner no hace falta, pero el borde
+      // tampoco molesta ahí.
+      style={{ border: '1px solid var(--mantine-color-gray-3)' }}
+    >
+      Nueva tarea
+    </Button>
+  );
 
-      {/* Lo que la agenda no ve: nadie cargó la tarea, pero el historial
-          muestra que la práctica venció igual. Sin animales activos el
-          bloque no tiene nada que decir y no se dibuja. */}
-      {activos.length > 0 && (
-        <BloqueEstado
-          color={colorSanidad}
-          icono={IconStethoscope}
-          titulo={tituloSanidad}
-          // Igual que arriba: con la sanidad al día el contenido es una línea
-          // sola, y con "sin historial" ni siquiera eso.
-          plegable={sanidadVencida.length > 0}
-        >
-          <>
-            {sanidadVencida.length > 0 && (
-              <>
-                <Lista>
-                  {sanidadVencida.slice(0, MAX_SANIDAD).map((s) => (
-                    <ItemLista
-                      key={`${s.caballoId}-${s.tipo}`}
-                      primario={s.caballoNombre}
-                      badges={
-                        <Badge color="orange" variant="light">
-                          {LABEL_SANIDAD[s.tipo]}
-                        </Badge>
-                      }
-                      secundario={
-                        `Última: ${dayjs(s.ultimaFecha + 'T00:00:00').format('DD/MM/YYYY')}`
-                        + ` · vencida ${textoAtraso(s.diasDesde!)}`
-                      }
-                      onClick={() => onVerFicha(s.caballoId)}
-                    />
-                  ))}
-                </Lista>
-                {sanidadVencida.length > MAX_SANIDAD && (
-                  <TextoApoyo>y {sanidadVencida.length - MAX_SANIDAD} más.</TextoApoyo>
-                )}
-              </>
-            )}
-
-            {/* Nunca contar "sin registro" como "vencido": un campo que recién
-                empieza no tiene historial cargado, y decirle que tiene 40
-                animales vencidos sería falso. El texto se arma arriba, en
-                apoyoSanidad, para que ningún estado quede sin mensaje. */}
-            {apoyoSanidad && <TextoApoyo>{apoyoSanidad}</TextoApoyo>}
-          </>
-        </BloqueEstado>
-      )}
-
-      {/* Las dos altas que más se repiten, sin pasar por el menú. */}
-      <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
-        <Button
-          fullWidth size="lg"
-          leftSection={<IconPlus size={22} />}
-          onClick={onNuevoAnimal}
-        >
-          Nuevo animal
-        </Button>
-        {/* `light` en vez de `default`: el gris blancuzco del default se
-            perdía contra el lienzo. Mismo color de marca, otro peso. */}
-        <Button
-          fullWidth size="lg"
-          variant="light" color="marino"
-          leftSection={<IconCalendarPlus size={22} />}
-          onClick={onNuevaTarea}
-        >
-          Nueva tarea
-        </Button>
-      </SimpleGrid>
-
-      {/* Una sola tarjeta: el total de tareas pendientes que vivía acá
-          repetía el bloque de atención de arriba y competía con él. */}
-      <TarjetaResumen
-        titulo="Hacienda activa"
-        valor={String(activos.length)}
-        detalle={`${machos} ${machos === 1 ? 'macho' : 'machos'} · ${hembras} ${hembras === 1 ? 'hembra' : 'hembras'}`}
-        icono={IconHorse}
+  const indicadores = (
+    <SimpleGrid cols={2} spacing="sm">
+      <TarjetaIndicador
+        icono={IconShieldCheck}
+        color={colorSanidad}
+        titulo="Sanidad al día"
+        valor={hayHistorial ? `${porcentajeAlDia}%` : 'Sin datos'}
+        pie={pieSanidad}
         onClick={() => onNavegar('hacienda')}
       />
 
-      <Stack gap="sm">
-        <Group justify="space-between">
-          <Title order={4}>Última actividad</Title>
-          <Button
-            variant="subtle"
-            rightSection={<IconArrowRight size={18} />}
-            onClick={() => onNavegar('actividad')}
-          >
-            Ver todo
-          </Button>
-        </Group>
+      <TarjetaIndicador
+        // Reloj y no calendario: el calendario ya identifica al panel de
+        // tareas de acá abajo, y dos íconos iguales en la misma pantalla
+        // hacen dudar de si son lo mismo.
+        icono={IconClock}
+        // Violeta y no naranja: el naranja del panel de tareas significa
+        // "algo por vencer". Lo que viene programado no es una alerta, y
+        // pintarlo del mismo color lo haría parecer una.
+        color={proxima ? 'grape' : 'gray'}
+        titulo="Próxima tarea"
+        valor={cuandoProxima}
+        pie={proxima
+          ? `${proxima.titulo}${proxima.caballos?.nombre ? ` – ${proxima.caballos.nombre}` : ''}`
+          : 'No hay tareas programadas'}
+        onClick={() => onNavegar('agenda')}
+      />
+    </SimpleGrid>
+  );
 
-        {recientes.length === 0 ? (
-          <Text c="dimmed">Todavía no se registró actividad en este campo.</Text>
-        ) : (
-          <Lista>
-            {recientes.map((i) => (
+  const panelTareas = (
+    <Panel
+      // El mismo ícono que "Agenda / Tareas" en el navbar: si es lo mismo,
+      // tiene que verse igual — así el atajo se reconoce sin leerlo.
+      icono={IconCalendarEvent}
+      // Naranja fijo y no rojo: el panel está siempre, también los días en
+      // que no hay nada grave. El rojo permanente se deja de mirar, y el día
+      // que algo sea de verdad urgente ya no alarma a nadie.
+      color="orange"
+      titulo="Tareas que necesitan atención"
+      contador={urgentes.length}
+      plegable={!esDesktop}
+      crecer={esDesktop}
+      pie={urgentes.length > MAX_TAREAS
+        ? <PiePanel texto={`y ${urgentes.length - MAX_TAREAS} más`} onClick={() => onNavegar('agenda')} />
+        : <PiePanel texto="Ver todas las tareas" onClick={() => onNavegar('agenda')} />}
+    >
+      {urgentes.length === 0 ? (
+        // Nunca un "sin datos" genérico: si hay tareas cargadas para más
+        // adelante hay que decirlo, o el usuario cree que se perdieron.
+        <Text size="md" c="dimmed" py="sm">
+          {masAdelante > 0
+            ? `Tenés ${masAdelante} ${masAdelante === 1 ? 'tarea programada' : 'tareas programadas'} para más adelante.`
+            : 'No tenés tareas pendientes cargadas.'}
+        </Text>
+      ) : (
+        <Lista plana reparteAlto={esDesktop}>
+          {urgentes.slice(0, MAX_TAREAS).map((t) => {
+            const urg = urgenciaTarea(t);
+            return (
               <ItemLista
-                key={i.id}
-                primario={i.titulo}
+                key={t.id}
+                plano
+                primario={t.titulo}
                 secundario={
-                  dayjs(i.fecha + 'T00:00:00').format('DD/MM/YYYY')
-                  + (i.detalle ? ` · ${i.detalle}` : '')
+                  <>
+                    {fechaCorta(t.fecha_programada)}
+                    {' · '}
+                    <Text
+                      span
+                      inherit
+                      c={urg === 'vencida' ? 'red.7' : undefined}
+                      fw={urg === 'vencida' ? 600 : undefined}
+                    >
+                      {textoCountdown(t)}
+                    </Text>
+                    {t.caballos?.nombre ? ` · ${t.caballos.nombre}` : ''}
+                  </>
                 }
-                valor={i.monto != null
-                  ? `${i.tipoCaja === 'EGRESO' ? '-' : ''}${formatoARS(Number(i.monto))}`
-                  : undefined}
-                colorValor={i.tipoCaja === 'EGRESO' ? 'red.7' : 'verde.7'}
-                onClick={i.caballoId ? () => onVerFicha(i.caballoId!) : undefined}
+                fin={
+                  <>
+                    {/* El tipo es texto libre que carga el usuario
+                        ("Vacunación", "Herrado"), no una categoría cerrada:
+                        por eso el color es uno solo y no uno por tipo.
+                        Pintarlo distinto según lo que se haya tipeado sería
+                        un color sin significado. */}
+                    {t.tipo && (
+                      <Badge color="marino" variant="light">{t.tipo}</Badge>
+                    )}
+                    <IconChevronRight size={18} stroke={2} aria-hidden />
+                  </>
+                }
+                onClick={() => onNavegar('agenda')}
               />
-            ))}
-          </Lista>
-        )}
-      </Stack>
+            );
+          })}
+        </Lista>
+      )}
+    </Panel>
+  );
+
+  const panelActividad = (
+    <Panel
+      // El mismo ícono que "Registro de Actividad" en el navbar.
+      icono={IconReportAnalytics}
+      // Verde azulado: no es ninguno de los colores de estado, así que no se
+      // lee como una alerta. Es el registro de lo que ya pasó.
+      color="teal"
+      titulo="Última actividad"
+      // Nunca plegable: es el registro de lo que ya pasó, así que no hay nada
+      // que "atender" y esconderlo no ahorra una decisión.
+      plegable={false}
+      // El pie va siempre que haya algo cargado, no sólo cuando el corte deja
+      // filas afuera: ahora es el único camino de la tarjeta al registro
+      // completo, donde además están los filtros y el informe.
+      pie={items.length > 0
+        ? <PiePanel texto="Ver toda la actividad" onClick={() => onNavegar('actividad')} />
+        : undefined}
+    >
+      {recientes.length === 0 ? (
+        <Text c="dimmed" py="sm">Todavía no se registró actividad en este campo.</Text>
+      ) : (
+        <Lista plana>
+          {recientes.map((i) => (
+            <ItemLista
+              key={i.id}
+              plano
+              izquierda={
+                // Ancho fijo para que los títulos arranquen todos en la misma
+                // columna: con el ancho del texto, "DESPARASITACION" corría la
+                // fila entera respecto de "ALTA".
+                <Group gap={6} wrap="nowrap" w={116}>
+                  <Box
+                    aria-hidden
+                    w={10}
+                    h={10}
+                    style={{
+                      flexShrink: 0,
+                      borderRadius: '50%',
+                      backgroundColor:
+                        `var(--mantine-color-${colorActividad(i.etiqueta)}-6)`,
+                    }}
+                  />
+                  <Text
+                    size="xs"
+                    fw={700}
+                    c={`${colorActividad(i.etiqueta)}.8`}
+                    truncate
+                  >
+                    {i.etiqueta}
+                  </Text>
+                </Group>
+              }
+              primario={i.titulo}
+              secundario={
+                fechaCorta(i.fecha) + (i.detalle ? ` · ${i.detalle}` : '')
+              }
+              valor={i.monto != null
+                ? `${i.tipoCaja === 'EGRESO' ? '-' : ''}${formatoARS(Number(i.monto))}`
+                : undefined}
+              colorValor={i.tipoCaja === 'EGRESO' ? 'red.7' : 'verde.7'}
+              onClick={i.caballoId ? () => onVerFicha(i.caballoId!) : undefined}
+            />
+          ))}
+        </Lista>
+      )}
+    </Panel>
+  );
+
+  const tarjetaDistribucion = (
+    // Crece igual que el panel de tareas: así, gane la columna que gane, las
+    // dos terminan a la misma altura sin tener que adivinar cuál va a ser más
+    // larga (depende de cuántas tareas y cuántas categorías haya ese día).
+    <Paper withBorder radius="md" p="md" style={esDesktop ? { flex: 1 } : undefined}>
+      <Title order={4} mb="sm">{TITULO_DISTRIBUCION}</Title>
+      {/* El fallback reserva el alto del gráfico para que lo de abajo no
+          salte cuando termina de bajar el chunk de recharts. */}
+      <Suspense fallback={<Center h={ALTO_DISTRIBUCION}><Loader size="sm" /></Center>}>
+        <DistribucionCategorias porciones={porCategoria} />
+      </Suspense>
+    </Paper>
+  );
+
+  return (
+    <Stack gap="md">
+      {esDesktop ? (
+        /*
+          Banner marino con las dos altas más repetidas adentro. Ancla la
+          vista, repite el lenguaje del header y del nav, y evita que la
+          pantalla arranque en blanco. El gradiente va de marino 8 a 6 —los dos
+          tonos oscuros— para que el blanco encima quede muy por encima del
+          piso de 4.5:1.
+        */
+        <Paper
+          radius="md" px="xl" py={44}
+          style={{
+            background:
+              'linear-gradient(135deg, var(--mantine-color-marino-8), var(--mantine-color-marino-7))',
+          }}
+        >
+          <Group justify="space-between" align="center" wrap="nowrap">
+            <Box style={{ minWidth: 0 }}>
+              <Title order={1} fz="2.25rem" c="white">{saludo}</Title>
+              {/* Sobre marino nunca `dimmed`: el mínimo es blanco al 82%. */}
+              <Text size="lg" mt={4} style={{ color: 'rgba(255,255,255,0.82)' }}>
+                {fechaLarga()}
+              </Text>
+            </Box>
+
+            {/* Uno encima del otro y no en fila: apilados quedan del mismo
+                ancho, y con dos botones del mismo tamaño el ojo los lee como
+                un par de opciones y no como un botón y su apéndice. */}
+            <Stack gap="sm" style={{ flexShrink: 0 }}>
+              {botonNuevoAnimal}
+              {botonNuevaTarea}
+            </Stack>
+          </Group>
+        </Paper>
+      ) : (
+        /*
+          En el celular el banner se come el alto de media pantalla antes de
+          mostrar un solo dato, así que el saludo va sobre el lienzo con un
+          filo dorado —la misma señal de marca, a un cuarto del costo.
+        */
+        <Box style={{ borderLeft: `4px solid ${NAV_ACENTO}`, paddingLeft: 12 }}>
+          <Title order={2}>{saludo}</Title>
+          <Text size="md" c="dimmed">{fechaLarga()}</Text>
+        </Box>
+      )}
+
+      {/* En el celular las altas van sueltas acá abajo: adentro del banner
+          quedarían arriba de todo, empujando los números fuera de pantalla. */}
+      {!esDesktop && (
+        <Stack gap="sm">
+          {botonNuevoAnimal}
+          {botonNuevaTarea}
+        </Stack>
+      )}
+
+      {esDesktop ? (
+        /*
+          Dos columnas: a la izquierda lo que ya pasó (actividad y cómo está
+          compuesta la hacienda), a la derecha lo que viene. La división no es
+          estética — separa "mirar" de "hacer", y lo accionable queda del lado
+          donde termina la lectura.
+        */
+        <SimpleGrid cols={2} spacing="md">
+          {/* `h="100%"` en las dos columnas: sin un alto definido, el `flex: 1`
+              de la última tarjeta no tiene contra qué crecer y las columnas
+              vuelven a terminar desparejas. */}
+          <Stack gap="md" h="100%">
+            {panelActividad}
+            {tarjetaDistribucion}
+          </Stack>
+          <Stack gap="md" h="100%">
+            {indicadores}
+            {panelTareas}
+          </Stack>
+        </SimpleGrid>
+      ) : (
+        /*
+          Apilado, y con otro orden: primero los dos números y lo que hay que
+          atender, que es lo que se mira parado en el campo. La actividad y la
+          composición de la hacienda son consulta y pueden esperar al scroll.
+        */
+        <>
+          {indicadores}
+          {panelTareas}
+          {panelActividad}
+          {tarjetaDistribucion}
+        </>
+      )}
     </Stack>
   );
 }

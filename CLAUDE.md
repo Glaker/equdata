@@ -47,7 +47,9 @@ src/
     useEventos.ts          # eventos, loading, fetchEventos(caballoId), addEvento(payload), updateEstadoCaballo(caballoId, estado, detalle?)
     useAgenda.ts           # tareas, loading, fetchAgenda(establecimientoId), addTarea, toggleCompletado, deleteTarea
     useCaja.ts             # movimientos, loading, fetchMovimientos(establecimientoId), addMovimiento
-    useActividad.ts        # items, loading, fetchActividad(establecimientoId) — altas + eventos + caja unificados
+    useActividad.ts        # items, loading, fetchActividad(establecimientoId) — altas + eventos + caja
+                           # unificados. Cada item trae `etiqueta` (ALTA/VENTA/PARTO…), el tipo crudo
+                           # que antes quedaba enterrado dentro de `titulo`
     usePotreros.ts         # potreros, loading, fetchPotreros(establecimientoId)
     useSanidad.ts          # eventosSanidad, fetchSanidad(establecimientoId) — sólo los eventos, NO los caballos
     useNotificaciones.ts   # avisos, noLeidas, fetchNotificaciones(campoId, userId), marcarTodasLeidas
@@ -74,7 +76,18 @@ src/
 
 `InicioView` es el dashboard (vista por defecto). No trae datos propios: compone
 `useAgenda`, `useCaballos`, `useActividad` y `useSanidad` con un único
-`Promise.all` y un solo gate de carga.
+`Promise.all` y un solo gate de carga. Su forma en desktop son **dos columnas**:
+a la izquierda lo que ya pasó (última actividad + gráfico de distribución), a la
+derecha lo que viene (indicadores de sanidad y próxima tarea + tareas que
+necesitan atención). En mobile se apila y **cambia el orden**: primero los
+indicadores y las tareas, que es lo que se mira parado en el campo.
+
+**Toda la app vive dentro de `components/LimiteDeError.tsx`** (en `main.tsx`, adentro
+del `MantineProvider` porque la pantalla de error usa Mantine). Sin ese límite,
+cualquier error de render deja la pantalla **completamente en blanco** —React
+desmonta el árbol entero— y el usuario no puede distinguir "se rompió la app" de
+"no hay internet", ni contar qué pasó. Con el límite, el peor caso muestra el
+mensaje del error y un botón para recargar.
 
 ## Base de datos
 
@@ -143,11 +156,13 @@ establecimiento sino del usuario y sobrevive a propósito.
 ## Patrones de código
 
 - Mantine v7 siempre antes que HTML nativo (`Button`, `TextInput`, `Select`, `Table`, …).
-- Listas: `ItemLista` / `Lista` de `components/ItemLista.tsx`. No crear otra implementación de fila — si falta algo, se le agrega un prop.
+- Listas: `ItemLista` / `Lista` de `components/ItemLista.tsx`. No crear otra implementación de fila — si falta algo, se le agrega un prop. Los que hay hoy además de los de contenido: **`plano`/`plana`** (fila sin borde propio, separada por una línea, para cuando la lista ya vive dentro de una tarjeta — si no, quedan cajas dentro de cajas) y **`fin`** (badges o flechas al final de la fila que SÍ acompañan el click, a diferencia de `derecha`, que es para acciones y lo intercepta).
+- **En Inicio, lo plegable depende del ancho, y eso se decide en JS** (`useMediaQuery`, `62em`), no con `visibleFrom`: en el celular el panel de tareas arranca cerrado porque las tres filas más el pie miden media pantalla; en la computadora hay dos columnas y esconder lo que entra sin scrollear sólo agrega un click. Es el mismo corte en el que el saludo pasa a banner con los botones adentro — a menos de 62em el sidebar ya se comió 300px y no entran en una línea.
 - **`Vista` son los destinos del navbar; `VistaKey` suma las pantallas a las que se entra desde adentro de otra** (`altaCaballo`, `fichaCaballo`, `miCuenta`). **Mi cuenta NO va al navbar**: se entra por el menú del círculo del header, que es donde se la busca, y tenerla en los dos lados la duplicaba.
 - Navegación: agregar un destino es tocar SOLO `navegacion.ts`. `primario: true` lo pone en la barra de mobile; el resto vive en el panel "Más". La barra no banca más de 4 primarios + "Más" sin comerse el ancho de los labels.
 - Lógica de agregación o parseo: función pura exportada en su propio módulo (`sanidad.ts`, `busqueda.ts`, `informes.ts`), ejercitada por un script de `scripts/`. No enterrarla en el render.
-- **Librerías pesadas SIEMPRE diferidas.** `jspdf` con `import()` dinámico y el gráfico con `lazy()` + `Suspense`. Cada una queda en su propio chunk (~100 KB gzip cada una) y sólo baja cuando el usuario la usa. Metidas en el bundle principal, las descarga hasta el que nunca entra a esa pantalla — y la app se usa a campo con mala señal.
+- **Un color por categoría de caballo, FIJO** (`COLOR_CATEGORIA` en `components/DistribucionCategorias.tsx`). Atado a la categoría y no a la posición en el gráfico: con colores por orden de aparición, la misma categoría cambia de color entre dos campos y el gráfico deja de poder leerse de memoria. Los seis pasaron el validador de daltonismo (ΔE ≥ 8 en protan/deuteran/tritan); **si se agrega una categoría hay que volver a correrlo**, no alcanza con elegir "otro color que se vea distinto". Y la referencia siempre lleva el número al lado del color: el color solo no alcanza.
+- **Librerías pesadas SIEMPRE diferidas.** `jspdf` con `import()` dinámico y los gráficos con `lazy()` + `Suspense`. Cada una queda en su propio chunk (~100 KB gzip cada una) y sólo baja cuando el usuario la usa. Metidas en el bundle principal, las descarga hasta el que nunca entra a esa pantalla — y la app se usa a campo con mala señal.
 - **El gráfico de Caja NO responde al filtro de mes**, a propósito: un gráfico de un solo mes es una barra sola. Su rango se elige DENTRO de la tarjeta, nunca en la fila de filtros de la página, para que quede claro qué gobierna cada control. El mes elegido arriba se marca con una línea de referencia; si queda fuera del rango, se avisa con texto en vez de estirar el rango solo.
 - **Un mes sin movimientos va igual, en cero.** `series.ts` genera los meses por calendario y no a partir de los datos: si un mes vacío se saltea, el gráfico muestra marzo pegado a mayo y la tendencia se lee mal.
 - **PDF: los números en `informes.ts`, el dibujo en `pdf.ts`.** Esa separación es la que permite verificar los totales y los textos con un script, sin abrir un visor. **Cambiar el estilo del PDF es tocar SÓLO `pdf.ts`.**

@@ -61,14 +61,16 @@ export function useEstablecimientos() {
 
     setEstablecimientos(lista);
     setRolesPorCampo(mapa);
-    // Con un solo campo se selecciona solo. Con varios se conserva el elegido,
-    // salvo que ya no exista: después de borrar un establecimiento, campoId no
-    // puede quedar apuntando a algo que no está más (las vistas seguirían
-    // pidiendo datos de un id fantasma).
+    // Siempre queda uno elegido. Se conserva el actual mientras siga
+    // existiendo —después de borrar un campo, `campoId` no puede quedar
+    // apuntando a algo que no está más— y si no, entra el primero de la lista.
+    //
+    // Antes, con más de un establecimiento y ninguno elegido, esto devolvía
+    // null y la app abría en "Seleccioná un campo": una pantalla vacía como
+    // primera impresión, cuando la respuesta obvia era mostrar el primero.
     setCampoId((actual) => {
-      if (lista.length === 1) return lista[0].id;
       if (actual && lista.some((e) => e.id === actual)) return actual;
-      return null;
+      return lista[0]?.id ?? null;
     });
     setLoading(false);
   };

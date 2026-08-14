@@ -240,6 +240,46 @@ export const colorRol = (rol: RolCampo): string =>
     CUIDADOR: 'gray',
   })[rol];
 
+/**
+ * Color de la etiqueta de una fila del registro de actividad (ALTA, VENTA,
+ * PARTO, INGRESO…). Única fuente de verdad, igual que `colorEstado`.
+ *
+ * Agrupa por lo que SIGNIFICA el hecho y no por su nombre, que es lo que
+ * permite que catorce tipos de evento se lean con cinco colores en vez de
+ * catorce: el ojo aprende "violeta = reproducción" y ya no necesita leer la
+ * palabra. Un color por tipo sería un arcoíris sin información.
+ *
+ * Los grupos: entra un animal (verde), sale del campo (naranja), sanidad
+ * (azul), reproducción (violeta) y manejo (gris). La caja se pinta con la
+ * misma lógica que en toda la app: entra verde, sale rojo.
+ */
+const COLOR_POR_ETIQUETA: Record<string, string> = {
+  ALTA: 'verde',
+  INGRESO: 'verde',
+  EGRESO: 'red',
+
+  VENTA: 'orange',
+  BAJA: 'orange',
+
+  VACUNACION: 'blue',
+  DESPARASITACION: 'blue',
+  TRATAMIENTO: 'blue',
+  DENTADO: 'blue',
+  HERRADO: 'blue',
+
+  ECOGRAFIA: 'grape',
+  TACTO: 'grape',
+  'PREÑEZ': 'grape',
+  PARTO: 'grape',
+  DESTETE: 'grape',
+
+  DOMA: 'gray',
+  OTRO: 'gray',
+};
+
+export const colorActividad = (etiqueta: string): string =>
+  COLOR_POR_ETIQUETA[etiqueta] ?? 'gray';
+
 // ---------------------------------------------------------------------------
 // Eventos que mueven plata
 // ---------------------------------------------------------------------------
