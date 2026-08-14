@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { ReactNode } from 'react';
+import type { ChangeEvent, ReactNode } from 'react';
 import {
   Box,
   Button,
@@ -97,6 +97,21 @@ function MiCuentaView({
 
   const nombre = nombreParaMostrar(perfil, email);
   const cargoNombre = perfil.nombre !== null;
+
+  /**
+   * onChange de los campos del perfil.
+   *
+   * El valor se lee ANTES de llamar a `setForm`. Adentro del updater no
+   * sirve: React limpia `currentTarget` apenas termina el handler y el
+   * updater corre después, durante el render — ahí el evento ya es null y
+   * leerlo tiraba "Cannot read properties of null (reading 'value')", que
+   * se llevaba puesta la vista entera.
+   */
+  const editar = (campo: keyof typeof form) => (e: ChangeEvent<HTMLInputElement>) => {
+    const { value } = e.currentTarget;
+    setForm((f) => ({ ...f, [campo]: value }));
+    setErrores((prev) => sinError(prev, campo));
+  };
 
   const empezarAEditar = () => {
     // El formulario arranca con lo que ya hay cargado: editar es corregir, no
@@ -282,20 +297,14 @@ function MiCuentaView({
             label="Nombre"
             placeholder="Tomás"
             value={form.nombre}
-            onChange={(e) => {
-              setForm((f) => ({ ...f, nombre: e.currentTarget.value }));
-              setErrores((prev) => sinError(prev, 'nombre'));
-            }}
+            onChange={editar('nombre')}
             error={errores.nombre}
           />
           <TextInput
             label="Apellido"
             placeholder="Terruli"
             value={form.apellido}
-            onChange={(e) => {
-              setForm((f) => ({ ...f, apellido: e.currentTarget.value }));
-              setErrores((prev) => sinError(prev, 'apellido'));
-            }}
+            onChange={editar('apellido')}
             error={errores.apellido}
           />
           <TextInput
@@ -303,10 +312,7 @@ function MiCuentaView({
             placeholder="+54 9 11 5555-5555"
             inputMode="tel"
             value={form.telefono}
-            onChange={(e) => {
-              setForm((f) => ({ ...f, telefono: e.currentTarget.value }));
-              setErrores((prev) => sinError(prev, 'telefono'));
-            }}
+            onChange={editar('telefono')}
             error={errores.telefono}
           />
 
