@@ -38,12 +38,23 @@
   enforcement real (trigger `BEFORE INSERT`) va con el punto 2,
   cuando el límite tenga plata atrás.
 
-#### 2. Sistema de planes y cobro real — EN CURSO
-**Etapa 1 HECHA (14/08/2026).** Ver HECHO.md. Quedó la base: el plan se vence de
-verdad, el bloqueo por campo funciona según el dueño, `suscripciones` es de sólo
-lectura para el cliente (antes cualquiera se regalaba límites desde la consola),
-la tabla `planes` existe vacía y está la vista "Mi Plan" con la card "Planes a
-definir".
+#### 2. Sistema de planes y cobro real — ETAPA 1 HECHA (2026-08-14), ETAPA 2 EN PAUSA
+**Etapa 1 HECHA y pusheada (14/08/2026).** Ver HECHO.md. Quedó la base: el plan
+se vence de verdad, el bloqueo por campo funciona según el dueño, `suscripciones`
+es de sólo lectura para el cliente (antes cualquiera se regalaba límites desde la
+consola del navegador), la tabla `planes` existe vacía y está la vista "Mi Plan"
+con la card "Planes a definir". Probado por Gero y andando.
+
+> **EN PAUSA por decisión de Gero (14/08/2026): definir los planes queda para
+> más adelante.** No hay apuro y no bloquea nada más — la app funciona entera
+> con el plan de PRUEBA, y la etapa 1 ya dejó el mecanismo listo para el día
+> que haya precios. Mientras tanto, activar o extender una cuenta se hace a
+> mano desde el dashboard, que es lo que se venía haciendo igual.
+>
+> **Lo que NO hay que hacer mientras tanto:** cargar planes de mentira en la
+> tabla `planes` "para probar". Apenas tenga una fila, la vista reemplaza la
+> card "Planes a definir" por la grilla, y un precio inventado en pantalla
+> termina en una transferencia por el monto equivocado.
 
 **Novedad importante que cambia el plan original:** RodeoControl **no usa
 pasarela de pago**. Cobra por transferencia bancaria + comprobante subido por el
@@ -51,9 +62,10 @@ usuario + un panel donde el admin aprueba. O sea que MercadoPago **no es un
 bloqueante** para empezar a facturar — se puede portar el circuito de
 RodeoControl tal cual y dejar la pasarela para más adelante.
 
-**Etapa 2 — lo que falta (en orden):**
-1. **Definir los planes**: cuántos, con qué límites y a qué precio. Es lo único
-   que hoy bloquea todo lo demás; sin precio no hay monto que transferir.
+**Etapa 2 — lo que falta, para cuando se retome (en orden):**
+1. **Definir los planes** — *pospuesto, ver el recuadro de arriba*: cuántos, con
+   qué límites y a qué precio. Sigue siendo el primer paso de esta etapa (sin
+   precio no hay monto que transferir), pero ya no es lo próximo del proyecto.
    Cargarlos en la tabla `planes` (hoy vacía a propósito).
 2. Portar de RodeoControl: `solicitudes_pago` + RLS por comando,
    `admins_plataforma` + `es_admin_plataforma()`, las RPCs
@@ -137,14 +149,21 @@ Notas del contexto original que siguen valiendo:
 
 ---
 
-**Orden sugerido de ejecución (actualizado 14/08/2026):** 1 ✔ →
-etapa 1 del 2 ✔ → **definir los planes** (es lo único que bloquea
-todo lo demás) → 4 (Storage, ahora prerrequisito de los
-comprobantes) → etapa 2 del 2 → 3.
+**Orden sugerido de ejecución (actualizado 14/08/2026):**
+1 ✔ → etapa 1 del 2 ✔ → **3 (roles)** → 4 (Storage) → etapa 2 del 2
+(cobro), cuando se definan los planes.
 
-El 3 (roles) sigue siendo autocontenido y puede ir en paralelo en
-cualquier momento; conviene decidir junto con el 2 si el límite de
-miembros invitados va atado al plan pago (probablemente sí).
+**Por qué el 3 pasó a ser lo próximo:** con el cobro en pausa, es el
+punto grande que más mueve la aguja y no depende de ninguna decisión
+pendiente. Es 100% autocontenido (Supabase + RLS + frontend), sin
+proveedores externos ni precios que definir, y habilita el uso
+multiusuario real — que hoy no existe: `campo_miembros` y
+`campo_invitaciones` tienen **cero filas**, y el flujo de aceptar
+invitación ni siquiera está implementado en el cliente (la función
+SQL `aceptar_invitacion` existe pero no la llama nadie).
+
+Cuando se retome el 2, conviene decidir junto con el 3 si el límite
+de miembros invitados va atado al plan pago (probablemente sí).
 
 #### Seguridad — RESUELTO el 14/08/2026 (migración 008)
 TRUNCATE revocado en todas las tablas, `anon` sin ningún privilegio
