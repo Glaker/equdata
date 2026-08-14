@@ -79,6 +79,18 @@ export const LABEL_ESTADO: Record<EstadoCaballo, string> = {
   ELIMINADO: 'Eliminado',
 };
 
+/**
+ * Plural de cada estado, para las tarjetas de conteo del Historial de Bajas
+ * ("Vendidos: 3"). Escrito y no derivado con una "s": el día que aparezca un
+ * estado cuyo plural no salga de agregar una letra, esto sigue funcionando.
+ */
+export const LABEL_ESTADO_PLURAL: Record<EstadoCaballo, string> = {
+  ACTIVO: 'Activos',
+  VENDIDO: 'Vendidos',
+  MUERTO: 'Muertos',
+  ELIMINADO: 'Eliminados',
+};
+
 /** Nombre legible del rol del usuario en un campo. "DUENO" no se muestra
  *  crudo: en pantalla se lee "Dueño". */
 export const LABEL_ROL: Record<RolCampo, string> = {

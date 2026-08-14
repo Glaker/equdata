@@ -114,9 +114,8 @@ tiempo, sin apuro relativo a los otros tres.
 - mejoras funcionales/ esteticas: 
   (si no saben como mejorar una vista de un apartado le sacan captura 
   y le consultan a la ia, por fuera de la ia de la terminal por buenas practicas de disenio, etc.)
-  - EN HACIENDA 
-  - el apartado de historial de bajas como apartado aparte en la navbar, por ende sacar ambos botones de filtro
-  - dejar todos los filtros fuera del boton, entran todos.
+  - que todos los campos cuando das de alta un caballo sean OBLIGATORIOS.
+  - Registro de actividad sea no solo el dia sino la hora, ver si se puede agregar mas filtros
   - descargar un excel de la hacienda. 
   - sacar o mejorar el recuento de animales de arriba, mejorar el boton de nuevo animal 
   - mejorar las cards de los caballos, simualar que es una tabla, que tenga mas info y mas legible

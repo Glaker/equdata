@@ -190,3 +190,41 @@
   Ahora los cuatro estados tienen mensaje.
 - **Bug corregido:** el texto decía "Además, N animales…" aunque no hubiera
   ninguna lista arriba a la cual ese "además" se refiriera.
+
+## Hecho — rama `navbar-bajar` (14/08/2026)
+
+- **El Historial de Bajas es una vista propia del navbar**, dentro de EQUINOS y
+  justo debajo de Hacienda Activa. Se fue el conmutador de dos botones que vivía
+  adentro de Hacienda: eran dos listas que se miran en momentos distintos, y con
+  el conmutador el usuario podía quedarse parado en "bajas" sin registrarlo y
+  creer que había perdido los animales.
+- Entra como destino **secundario** (vive en el panel "Más" de mobile): la barra
+  de abajo ya tiene sus 4 primarios y un quinto se come el ancho de los labels.
+- **Los filtros ya no se abren con un botón: están siempre a la vista**, todos en
+  línea en una sola tarjeta, arriba de la lista. El contador de "Filtros (2)"
+  desapareció junto con el botón — existía justamente para avisar de un filtro
+  que no se veía, así que mostrándolos el problema se va de raíz. En pantalla
+  ancha entran los cuatro (cinco en Bajas) en una línea; abajo se apilan de a dos
+  y de a uno.
+- **Las dos vistas comparten `components/ListadoCaballos.tsx`** (buscador +
+  filtros + lista). Se ven y se buscan igual a propósito: lo único que cambia es
+  qué animales entran, las tarjetas de conteo de arriba y el filtro de **Motivo
+  de baja**, que sólo existe en Bajas.
+- Bajas trae sus propias tarjetas de conteo: **Total de bajas, Vendidos, Muertos
+  y Eliminados**, derivadas de `ESTADOS_INACTIVOS` y no de una lista escrita a
+  mano. Vender diez animales y perder dos no es lo mismo aunque las dos cosas
+  sean una baja.
+- Una línea debajo del título aclara que **los animales dados de baja conservan
+  todo su historial** y que se puede entrar a su ficha. Sin eso, que la ficha de
+  un vendido siga existiendo no es obvio.
+- Como los criterios ahora viven dentro del listado y cada vista se monta por
+  separado, **cambiar de sección arranca sin filtros puestos** — ya no hace falta
+  la regla de "cambiar de listado limpia los filtros y conserva el texto", que se
+  sacó de CLAUDE.md.
+- Arreglo de paso en `App.tsx`: **el "Volver" de la ficha recuerda de dónde
+  viniste**. Antes mandaba siempre a Hacienda; con Bajas como vista aparte, eso
+  dejaba al usuario en una lista donde el animal que estaba mirando no está.
+- **Se tocó CLAUDE.md** (regla de filtros de Hacienda reescrita, regla del
+  conmutador eliminada) y `formato.ts` ganó `LABEL_ESTADO_PLURAL` para los
+  títulos de las tarjetas de conteo.
+- `busqueda.ts` y su script no se tocaron: los 35 chequeos siguen pasando.
