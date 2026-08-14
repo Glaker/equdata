@@ -278,6 +278,189 @@
   de Auth tienen que incluir `http://localhost:5173` y el dominio de producción.
   Sin eso, el link del mail de recuperación rebota. Es configuración del
   dashboard, no una migración.
-- **Se tocó CLAUDE.md**: cinco reglas nuevas (perfil en `user_metadata`,
-  `nombreParaMostrar`, contraseña por mail, la config de Redirect URLs y el
-  aviso del cambio de email) y la línea de `useAuth` en la estructura.
+- **Se tocó CLAUDE.md**: seis reglas nuevas (perfil en `user_metadata`,
+  `nombreParaMostrar`, contraseña por mail, la config de Redirect URLs, el
+  aviso del cambio de email y `Vista` vs `VistaKey`) y la línea de `useAuth` en
+  la estructura.
+
+## Hecho — rama `reestructuracion-inicio` (14/08/2026)
+
+Reestructuración visual del dashboard siguiendo dos mockups (uno de escritorio
+y uno de celular). Los datos y los hooks son los mismos: cambia la forma.
+
+- **Cuatro tarjetas de indicador** arriba: tareas urgentes, animales activos,
+  sanidad al día y próxima tarea. Medallón de color, número grande, y una línea
+  de apoyo debajo de una raya. Cuatro en fila desde `lg`, de a dos en el celular.
+- **Cada indicador tiene su color, y ninguno es decorativo.** Los dos que dicen
+  cómo viene algo salen del estado (tareas urgentes: rojo si hay vencidas,
+  naranja si sólo hay próximas, verde si no hay ninguna; sanidad: verde /
+  naranja / marino cuando no sabemos). Los dos que sólo cuentan algo llevan
+  color de identidad: **azul** para animales activos —una cantidad no está
+  "bien" ni "mal", pintarla de verde diría algo falso— y **violeta** para la
+  próxima tarea, que a propósito NO es naranja: al lado del naranja de "por
+  vencer" se leería como una alerta, y lo que viene programado no lo es.
+- **Dos paneles debajo**: "Tareas que necesitan atención" y "Última actividad",
+  en dos columnas desde `md` y apilados abajo. **Los títulos van pintados**: el
+  de tareas toma el color del estado (rojo con vencidas, verde si no hay nada) y
+  el de actividad va en verde azulado, que no es ninguno de los colores de
+  estado justamente para que no se lea como una alerta.
+- **Las etiquetas de la actividad (ALTA, VENTA, PARTO…) llevan un círculo de
+  color**, con el mapa nuevo `colorActividad()` en `types.ts`. Agrupa por lo que
+  significa el hecho y no por su nombre: entra un animal (verde), sale del campo
+  (naranja), sanidad (azul), reproducción (violeta) y manejo (gris). Así los
+  catorce tipos de evento se leen con cinco colores y el ojo aprende
+  "violeta = reproducción" sin leer la palabra — un color por tipo sería un
+  arcoíris sin información.
+- **La tarjeta de próxima tarea mira sólo de hoy en adelante.** Antes tomaba la
+  pendiente más vieja y terminaba mostrando una vencida, que es justo de lo que
+  se ocupan la tarjeta de urgentes y el panel de atención. Sin nada por venir
+  dice "No hay tareas programadas".
+- **Los links van en azul** ("y N más", "Ver toda la actividad", "Ver todas las
+  tareas"): son lo único de cada panel que lleva a otra pantalla, y el azul es
+  lo que todo el mundo ya sabe leer como "esto se toca". Van **sólo en el pie**
+  de la tarjeta: el encabezado tenía otro link al mismo destino, y el mismo
+  camino repetido dos veces en 200px de alto hace dudar de si son dos cosas
+  distintas.
+- **Los títulos de los indicadores van casi negros** (`gray.8`) y no en gris
+  tenue: son la etiqueta que dice QUÉ se está contando, y en gris claro
+  competían de igual a igual con la línea de apoyo, que es un detalle.
+- **El banner va limpio: sin marca de agua y sin emoji.** Se probó con el
+  caballo de la marca de fondo (a 230px en marino 5) y con un 👋 al final del
+  saludo, y las dos cosas se sacaron: el banner es marino, el saludo en blanco
+  grande y la fecha debajo, y nada más. El caballo sigue donde importa —header,
+  login y PDF.
+- **El saludo se calcula en hora de Argentina**, no con el reloj del
+  dispositivo (`ahoraEnArgentina()`, UTC-3 fijo porque acá no hay horario de
+  verano). De ahí sale también la fecha larga del banner: a las 23 de un
+  viernes visto desde Europa, el saludo y la fecha tienen que ser los del campo.
+  Los cortes son 06 a 12:59 "Buen día", 13 a 19:59 "Buenas tardes" y 20 a 05:59
+  "Buenas noches" — la noche **cruza la medianoche**, que es lo que un
+  `hora < 13` no podía expresar: a las 5 de la mañana decía "Buen día".
+- **Los tonos del texto de color no se derivan con un `.7` para todos**: el
+  contraste sobre blanco no es parejo entre paletas (`red.7` y `blue.7` se
+  quedan cortos del piso de 4.5:1, `verde.7` es tan oscuro que el verde se lee
+  negro). El mapa `TONO_NUMERO` fija el escalón de cada color.
+- **Las dos columnas terminan a la misma altura.** La última tarjeta de cada una
+  (tareas y distribución) crece hasta el alto de su columna, así que gane la que
+  gane quedan parejas — sin tener que adivinar cuál va a ser más larga, que
+  depende de cuántas tareas y cuántas categorías haya ese día. Sólo en
+  escritorio: en mobile no hay con qué emparejar.
+- **El alto sobrante se reparte, no se junta abajo.** En la tarjeta estirada el
+  pie queda pegado al borde inferior y las filas se llevan el resto en partes
+  iguales (`reparteAlto` de `Lista`). Antes todo el sobrante quedaba en un hueco
+  entre el último ítem y el link: el agujero más visible de la pantalla.
+- De paso, el `Collapse` del panel ahora sólo se monta cuando el panel es
+  plegable: es un contenedor que anima el alto, y con la tarjeta estirándose por
+  flex los dos se peleaban por gobernar la misma medida.
+- **Tareas muestra 4 filas y actividad 3.** Distintos a propósito: las dos
+  columnas tienen que terminar a la misma altura y la izquierda lleva además el
+  gráfico. Con cuatro actividades el gráfico se iba abajo del pliegue y había
+  que scrollear un dashboard que existe para verse de un vistazo.
+- **El panel de tareas se pliega SÓLO en el celular.** En la computadora las
+  tres filas entran sin scrollear y esconderlas sería un click de más. Se decide
+  con `useMediaQuery` y no con `visibleFrom`, porque cambia qué se renderiza.
+- **Los botones cambian de lugar según el ancho**: adentro del banner marino en
+  escritorio, sueltos y a lo ancho debajo de los indicadores en el celular.
+  El banner completo no va en mobile: se come media pantalla antes de mostrar un
+  dato. Ahí el saludo va sobre el lienzo con el filo dorado.
+- **`ItemLista` ganó dos props en vez de una fila nueva** (`plano` y `fin`), y
+  `Lista` ganó `plana`: las filas del dashboard viven dentro de una tarjeta, así
+  que van sin borde propio y separadas por una línea — con el borde quedaban
+  cajas adentro de cajas. `fin` es para badges y flechas que acompañan el click
+  de la fila, a diferencia de `derecha`, que lo intercepta porque es para
+  acciones.
+- **`useActividad` ahora devuelve `etiqueta`** (hook compartido, avisar al
+  equipo): el tipo crudo del evento —ALTA, VENTA, PARTO— que hasta ahora quedaba
+  enterrado dentro de `titulo` y no se podía leer por separado.
+
+### Segunda vuelta (mismo día)
+
+- **Al entrar se selecciona solo el primer establecimiento.** `loadEstablecimientos`
+  sólo autoseleccionaba cuando había UN campo; con dos o más abría en
+  "Seleccioná un campo" — una pantalla vacía como primera impresión, cuando la
+  respuesta obvia era mostrar el primero.
+- **Dos columnas nuevas:** a la izquierda lo que ya pasó (actividad + cómo está
+  compuesta la hacienda), a la derecha lo que viene (los dos indicadores y las
+  tareas). Separa "mirar" de "hacer". En el celular se apila y cambia el orden:
+  primero los números y lo que hay que atender, que es lo que se mira parado en
+  el campo.
+- **Se fueron los indicadores de "Tareas urgentes" y "Animales activos"**: el
+  primero repetía el contador del panel de tareas y el segundo, el total del
+  gráfico nuevo. Quedan Sanidad al día y Próxima tarea.
+- **Gráfico de dona con la distribución por categoría**, con el total en el
+  centro. Un color FIJO por categoría (atado a la categoría, no a la posición:
+  si un campo no tiene capados, el violeta de los potrillos sigue siendo el
+  violeta de los potrillos) y los seis pasaron el validador de daltonismo
+  (ΔE ≥ 8 en protan, deuteran y tritan). La referencia lleva el número al lado
+  del color, porque el color solo no alcanza. Diferido con `lazy()`: quedó en su
+  propio chunk de 8 KB y comparte el de recharts con el gráfico de Caja, así que
+  el bundle principal no se movió.
+- **El gráfico no lleva globo al pasar el mouse.** Sobre el anillo el puntero
+  está a centímetros del centro, así que el globo tapaba el total; moverlo a una
+  franja fija abajo se probó y tampoco quedó bien. No se pierde nada: la
+  referencia de al lado ya muestra todas las categorías con su número, siempre a
+  la vista. En el celular tampoco existía, porque no hay mouse.
+- **Los paneles usan los íconos del navbar**: `IconReportAnalytics` para Última
+  actividad (igual que "Registro de Actividad") y `IconCalendarEvent` para
+  Tareas (igual que "Agenda / Tareas"). Si es lo mismo, se ve igual.
+- **El panel de tareas pasa a naranja fijo, no rojo por estado.** Está siempre,
+  también los días en que no hay nada grave: un rojo permanente se deja de mirar
+  y el día que algo sea urgente de verdad ya no alarma a nadie.
+- **"Próxima tarea" cambió el calendario por un reloj**, para no repetir el ícono
+  del panel de tareas en la misma pantalla.
+- **Los botones del banner van uno encima del otro** (nuevo animal arriba):
+  apilados quedan del mismo ancho y se leen como un par de opciones, no como un
+  botón y su apéndice.
+- **Límite de error en toda la app** (`components/LimiteDeError.tsx`). Hasta
+  ahora, cualquier error de render dejaba la pantalla **completamente en
+  blanco**: React desmontaba todo y no quedaba ni un texto, así que el usuario no
+  podía distinguir "se rompió" de "no hay internet" ni contar qué pasó. Ahora el
+  peor caso deja una pantalla que lo dice, ofrece recargar y **muestra el mensaje
+  del error**.
+- ⚠️ **Bug reportado en Mi cuenta (pantalla en blanco al cargar el nombre): NO
+  reproducido.** Se descartó por inspección y por prueba: la vista se renderizó
+  fuera del navegador con perfil vacío, con nombre, con nombre y apellido y
+  completo, y no tira en ningún caso; el modal no tiene nada que pueda romper y
+  se verificó en el código de Mantine que `color="white"` del avatar no explota.
+  Con el límite de error puesto, la próxima vez que pase va a decir cuál es el
+  error en vez de quedar en blanco.
+
+### Lo que se apartó del mockup, y por qué
+
+- **No hay horas.** El mockup muestra "Hoy 15:00" y "09:32"; en la base
+  `agenda.fecha_programada`, `eventos.fecha_evento` y `caja.fecha` son fechas sin
+  hora. Se muestra "Hoy", "Mañana" o la fecha. Poner horas necesita una columna
+  nueva (migración = Gero).
+- **Las píldoras de tipo de tarea van todas del mismo color.** En el mockup son
+  amarilla/verde/violeta como si fueran categorías fijas, pero `agenda.tipo` es
+  **texto libre** que tipea el usuario. Pintar cada texto de un color distinto
+  sería color sin significado, que es justo lo que la regla de color prohíbe.
+- **En "Última actividad" va el importe donde el mockup pone "Completado".** Un
+  badge que dice lo mismo en todas las filas de un registro histórico no informa
+  nada, y sacar el importe —que ya estaba— sería perder el dato de que una venta
+  fue de $2.000.000.
+- **Se fue el bloque de sanidad vencida con el detalle por animal.** Ahora ese
+  estado se resume en la tarjeta de indicador (porcentaje + cuántos animales
+  tienen prácticas vencidas), pero **cuáles** ya no se ven desde Inicio. El
+  mockup tiene dos paneles y no tres.
+- **El porcentaje de sanidad se calcula sobre los animales CON historial**, no
+  sobre el total: si nadie cargó nada, la tarjeta dice "Sin datos" en marino y
+  no "100%" en verde. Un campo que recién arranca no está al día, es que no
+  sabemos.
+- **El nombre del campo salió del saludo** (en el mockup sólo va la fecha). Sigue
+  visible en el header: en escritorio siempre, y en el celular cuando hay más de
+  un establecimiento.
+
+### Fix: Mi cuenta se caía al escribir el nombre (14/08/2026)
+
+- Editar el perfil dejaba **la pantalla en blanco** apenas se tipeaba la primera
+  letra. Los tres inputs leían `e.currentTarget.value` **adentro** del updater de
+  `setForm`, y esa función no corre en el handler sino después, en el render:
+  para entonces React ya limpió el evento y `null.value` reventaba **en fase de
+  render**, que es lo que se lleva puesta la vista entera. Ahora el valor se lee
+  antes (`editar(campo)` en `MiCuentaView`). Se barrió el resto del repo: las
+  otras 34 lecturas de `currentTarget` están fuera de updaters.
+- Nada que ver con la base: el perfil no necesita tabla, va en `user_metadata`.
+- De paso, `<Notifications />` pasó a estar **adentro** de `LimiteDeError`. Un
+  límite de error sólo atrapa lo que cuelga de él, y un toast que reviente no
+  tiene por qué poder desmontar la app entera.

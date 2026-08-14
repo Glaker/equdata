@@ -116,13 +116,12 @@ tiempo, sin apuro relativo a los otros tres.
   y le consultan a la ia, por fuera de la ia de la terminal por buenas practicas de disenio, etc.)
   - que todos los campos cuando das de alta un caballo sean OBLIGATORIOS.
   - Registro de actividad sea no solo el dia sino la hora, ver si se puede agregar mas filtros
+  - AUDITORIA: que las ultimas actividades lleven 
+        QUIEN LAS HIZO(ROL) FECHA Y HORA.
   - descargar un excel de la hacienda. 
   - sacar o mejorar el recuento de animales de arriba, mejorar el boton de nuevo animal 
   - mejorar las cards de los caballos, simualar que es una tabla, que tenga mas info y mas legible
 
-- Búsqueda global: un buscador en el header/Inicio que busque por
-  nombre o microchip entre todos los caballos y lleve directo a la
-  Ficha. Reusa useCaballos, no necesita nada nuevo.
 
 - Filtro por tipo de evento en el historial de la Ficha: cuando un
   animal tiene muchos eventos cargados, poder filtrar por tipo
@@ -133,10 +132,6 @@ tiempo, sin apuro relativo a los otros tres.
   armado para los informes generales — extenderlo a un PDF de un
   solo animal (útil para llevar a una feria o mostrarle a un
   comprador).
-
-- Editar nombre para mostrar / cambiar contraseña: pantalla simple
-  de "Mi cuenta" usando supabase.auth.updateUser(), sin tocar nada
-  del lado de Supabase.
 
 - QA de responsive: revisar cada vista en un celular real (no en
   el navegador achicado) y reportar lo que se vea mal — no es
