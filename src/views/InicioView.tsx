@@ -53,6 +53,12 @@ import type { Vista } from '../navegacion';
 interface Props {
   campoId: string;
   nombreCampo: string;
+  /**
+   * Nombre de pila, si ya lo cargó en Mi cuenta. Null hasta entonces: acá NO
+   * se cae al email como en el resto de la app — "Buen día,
+   * tomas@ejemplo.com" se lee peor que un "Buen día" a secas.
+   */
+  nombreUsuario: string | null;
   onNavegar: (v: Vista) => void;
   onNuevoAnimal: () => void;
   onNuevaTarea: () => void;
@@ -235,7 +241,7 @@ function TarjetaResumen({
  * ya alimentan Agenda, Hacienda, Caja y Actividad.
  */
 function InicioView({
-  campoId, nombreCampo, onNavegar, onNuevoAnimal, onNuevaTarea, onVerFicha,
+  campoId, nombreCampo, nombreUsuario, onNavegar, onNuevoAnimal, onNuevaTarea, onVerFicha,
 }: Props) {
   const { tareas, fetchAgenda } = useAgenda();
   const { caballos, fetchCaballos } = useCaballos();
@@ -338,7 +344,9 @@ function InicioView({
           borderTop: `3px solid ${NAV_ACENTO}`,
         }}
       >
-        <Title order={2} c="white">{saludoSegunHora()}</Title>
+        <Title order={2} c="white">
+          {saludoSegunHora()}{nombreUsuario ? `, ${nombreUsuario}` : ''}
+        </Title>
         {/* Sobre marino nunca `dimmed`: el mínimo es rgba(255,255,255,0.82). */}
         <Text size="md" style={{ color: 'rgba(255,255,255,0.82)' }}>
           {nombreCampo} · {fechaLarga()}

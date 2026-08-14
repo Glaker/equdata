@@ -10,12 +10,16 @@ import {
   erroresGenealogia,
   esquemaCaballo,
   esquemaCredenciales,
+  esquemaEmailNuevo,
   esquemaEstablecimiento,
   esquemaEvento,
   esquemaMovimiento,
+  esquemaPasswordNueva,
+  esquemaPerfil,
   esquemaTarea,
   validar,
 } from '../src/validaciones';
+import { inicialesDe, nombreParaMostrar } from '../src/formato';
 
 let fallos = 0;
 function chequear(nombre: string, condicion: boolean, extra: unknown = '') {
@@ -258,6 +262,87 @@ console.log('\nCredenciales');
   })());
   chequear('contraseña de 5 se rechaza (mínimo de Supabase)',
     !validar(esquemaCredenciales, { email: 'a@b.com', password: '12345' }).ok);
+}
+
+console.log('\nMi cuenta — datos personales');
+{
+  const base = { nombre: 'Tomás', apellido: 'Terruli', telefono: '+54 9 11 5555-5555' };
+
+  chequear('perfil completo pasa', validar(esquemaPerfil, base).ok);
+  chequear('nombre obligatorio', !validar(esquemaPerfil, { ...base, nombre: '  ' }).ok);
+  chequear('apellido vacío pasa y va como null', (() => {
+    const r = validar(esquemaPerfil, { ...base, apellido: '' });
+    return r.ok && r.datos.apellido === null;
+  })());
+  chequear('teléfono vacío pasa y va como null', (() => {
+    const r = validar(esquemaPerfil, { ...base, telefono: '' });
+    return r.ok && r.datos.telefono === null;
+  })());
+  chequear('el teléfono se guarda tal cual se tipeó (no sólo dígitos)', (() => {
+    const r = validar(esquemaPerfil, base);
+    return r.ok && r.datos.telefono === '+54 9 11 5555-5555';
+  })());
+  chequear('teléfono con espacios y guiones pasa',
+    validar(esquemaPerfil, { ...base, telefono: '011 15 5555 5555' }).ok);
+  chequear('teléfono de 7 dígitos se rechaza',
+    !validar(esquemaPerfil, { ...base, telefono: '1234567' }).ok);
+  chequear('teléfono de 16 dígitos se rechaza',
+    !validar(esquemaPerfil, { ...base, telefono: '1234567890123456' }).ok);
+  chequear('el nombre se recorta', (() => {
+    const r = validar(esquemaPerfil, { ...base, nombre: '  Tomás  ' });
+    return r.ok && r.datos.nombre === 'Tomás';
+  })());
+}
+
+console.log('\nMi cuenta — email nuevo');
+{
+  const esquema = esquemaEmailNuevo('viejo@ejemplo.com');
+  chequear('un email distinto pasa', validar(esquema, { email: 'nuevo@ejemplo.com' }).ok);
+  chequear('el email actual se rechaza', !validar(esquema, { email: 'viejo@ejemplo.com' }).ok);
+  chequear('el actual con otras mayúsculas también se rechaza',
+    !validar(esquema, { email: 'Viejo@Ejemplo.com' }).ok);
+  chequear('email inválido se rechaza', !validar(esquema, { email: 'nuevo.ejemplo' }).ok);
+}
+
+console.log('\nMi cuenta — contraseña nueva');
+{
+  chequear('dos iguales pasan',
+    validar(esquemaPasswordNueva, { password: '123456', repetir: '123456' }).ok);
+  chequear('distintas se rechazan y el error cae en "repetir"', (() => {
+    const r = validar(esquemaPasswordNueva, { password: '123456', repetir: '123457' });
+    return !r.ok && r.errores.repetir === 'Las dos contraseñas tienen que ser iguales.';
+  })());
+  chequear('corta se rechaza',
+    !validar(esquemaPasswordNueva, { password: '12345', repetir: '12345' }).ok);
+  // El superRefine corre aunque el campo de adentro haya fallado: sin el guard
+  // se sumaría un "no coinciden" que no ayuda a nadie.
+  chequear('con la repetición vacía NO dice "no coinciden"', (() => {
+    const r = validar(esquemaPasswordNueva, { password: '123456', repetir: '' });
+    return !r.ok && r.errores.repetir === 'Repetí la contraseña.';
+  })());
+}
+
+console.log('\nMi cuenta — cómo se muestra el usuario');
+{
+  const vacio = { nombre: null, apellido: null, telefono: null };
+
+  chequear('nombre y apellido juntos',
+    nombreParaMostrar({ ...vacio, nombre: 'Tomás', apellido: 'Terruli' }, 'a@b.com')
+      === 'Tomás Terruli');
+  chequear('sólo nombre no deja el espacio colgando',
+    nombreParaMostrar({ ...vacio, nombre: 'Tomás' }, 'a@b.com') === 'Tomás');
+  chequear('sin nombre cae al email',
+    nombreParaMostrar(vacio, 'a@b.com') === 'a@b.com');
+  chequear('sin nombre y sin email no rompe', nombreParaMostrar(vacio, null) === '');
+
+  chequear('iniciales de nombre y apellido',
+    inicialesDe({ ...vacio, nombre: 'Tomás', apellido: 'Terruli' }, 'a@b.com') === 'TT');
+  chequear('iniciales sin tilde',
+    inicialesDe({ ...vacio, nombre: 'Ángel' }, 'a@b.com') === 'A');
+  chequear('sin nombre, la inicial sale del email',
+    inicialesDe(vacio, 'pedro@ejemplo.com') === 'P');
+  chequear('sin nada, un signo de pregunta y no una caja vacía',
+    inicialesDe(vacio, null) === '?');
 }
 
 console.log(fallos === 0 ? '\nTodo OK\n' : `\n${fallos} fallas\n`);

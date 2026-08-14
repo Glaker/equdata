@@ -359,13 +359,100 @@ export const esquemaEstablecimiento = z.object({
 /** Mínimo de Supabase Auth. Menos que esto lo rechaza el servidor igual. */
 const PASSWORD_MIN = 6;
 
+/** Un email obligatorio y bien formado. Dos mensajes distintos: "falta" no es
+ *  lo mismo que "está mal escrito". */
+const emailValido = z.string().min(1, 'El email es obligatorio.').pipe(
+  z.email('Ingresá un email válido.'),
+);
+
+const passwordValida = z.string()
+  .min(1, 'La contraseña es obligatoria.')
+  .min(PASSWORD_MIN, `La contraseña tiene que tener al menos ${PASSWORD_MIN} caracteres.`);
+
 export const esquemaCredenciales = z.object({
-  email: z.string().min(1, 'El email es obligatorio.').pipe(
-    z.email('Ingresá un email válido.'),
+  email: emailValido,
+  password: passwordValida,
+});
+
+// ---------------------------------------------------------------------------
+// Mi cuenta
+// ---------------------------------------------------------------------------
+
+/**
+ * Teléfono de contacto.
+ *
+ * Se valida por CANTIDAD de dígitos y no por formato: en el campo cada uno lo
+ * escribe como quiere (`+54 9 11 5555-5555`, `011 15 5555 5555`, `1155555555`)
+ * y rechazar una variante legítima traba a alguien que sólo quería dejar su
+ * número. El rango cubre desde un fijo del interior sin característica hasta
+ * un internacional completo.
+ *
+ * A diferencia del microchip, se guarda **tal cual lo tipeó**: los espacios y
+ * guiones son lo que lo hace legible de un vistazo, y acá no hay control de
+ * duplicados que dependa de que dos números se escriban igual.
+ */
+const TELEFONO_MIN_DIGITOS = 8;
+const TELEFONO_MAX_DIGITOS = 15;
+
+const telefonoOpcional = z.string().trim()
+  .max(30, 'Máximo 30 caracteres.')
+  .transform((v) => (v === '' ? null : v))
+  .refine(
+    (v) => {
+      if (v === null) return true;
+      const digitos = soloDigitos(v).length;
+      return digitos >= TELEFONO_MIN_DIGITOS && digitos <= TELEFONO_MAX_DIGITOS;
+    },
+    `El teléfono tiene que tener entre ${TELEFONO_MIN_DIGITOS} y ${TELEFONO_MAX_DIGITOS} números.`,
+  );
+
+/**
+ * Datos personales de "Mi cuenta".
+ *
+ * Sólo el nombre es obligatorio: es lo que se ve en el header y en el saludo
+ * de Inicio, así que guardarlo vacío deja la app hablándole a nadie. El
+ * apellido no —hay quien usa uno solo— y el teléfono tampoco: pedirlo para
+ * poder guardar el nombre sería cobrarle un dato que no vino a dar.
+ */
+export const esquemaPerfil = z.object({
+  nombre: textoObligatorio('El nombre es obligatorio.', 60),
+  apellido: textoOpcional(60),
+  telefono: telefonoOpcional,
+});
+
+/**
+ * Email nuevo. Es una fábrica y no un esquema suelto porque necesita saber
+ * cuál es el actual: pedir el cambio al mismo email manda un mail de
+ * confirmación que no cambia nada, y el usuario se queda esperando algo que
+ * ya pasó.
+ */
+export const esquemaEmailNuevo = (actual: string) => z.object({
+  email: emailValido.refine(
+    (v) => normalizarTexto(v) !== normalizarTexto(actual),
+    'Ese ya es tu email actual.',
   ),
-  password: z.string()
-    .min(1, 'La contraseña es obligatoria.')
-    .min(PASSWORD_MIN, `La contraseña tiene que tener al menos ${PASSWORD_MIN} caracteres.`),
+});
+
+/**
+ * Contraseña nueva, tipeada dos veces. Al no poder verla mientras la escribe,
+ * un dedazo dejaría al usuario afuera de su propia cuenta hasta pedir otro
+ * mail de recuperación.
+ */
+export const esquemaPasswordNueva = z.object({
+  password: passwordValida,
+  repetir: z.string().min(1, 'Repetí la contraseña.'),
+}).superRefine((v, ctx) => {
+  // superRefine corre aunque los campos de adentro hayan fallado: sin este
+  // guard, una contraseña corta sumaría también un "no coinciden" que no
+  // aporta nada.
+  if (v.password === '' || v.repetir === '') return;
+  if (v.password !== v.repetir) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['repetir'],
+      message: 'Las dos contraseñas tienen que ser iguales.',
+    });
+  }
 });
 
 // ---------------------------------------------------------------------------

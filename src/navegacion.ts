@@ -21,7 +21,14 @@ export type Vista =
   | 'caja'
   | 'actividad'
   | 'misEstablecimientos';
-export type VistaKey = Vista | 'altaCaballo' | 'fichaCaballo';
+
+/**
+ * Vistas que existen pero NO son destinos de la navegación: se llega a ellas
+ * desde adentro de otra pantalla. `miCuenta` está acá y no en `Vista` a
+ * propósito — se entra por el menú del círculo del header, que es donde todo
+ * el mundo la busca; meterla también en el navbar la duplicaba.
+ */
+export type VistaKey = Vista | 'altaCaballo' | 'fichaCaballo' | 'miCuenta';
 
 export interface DestinoNav {
   /** Label completo, usado en el sidebar de desktop. */

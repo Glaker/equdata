@@ -1,7 +1,7 @@
 // Presentación y normalización de texto: cómo se muestra un dato y cómo se
 // compara uno que el usuario tipeó a mano. Vive acá y no en types.ts porque
 // no es dominio.
-import type { CategoriaCaballo, EstadoCaballo, RolCampo } from './types';
+import type { CategoriaCaballo, EstadoCaballo, PerfilUsuario, RolCampo } from './types';
 
 /** Monto en pesos, sin decimales cuando son enteros. */
 export const formatoARS = (n: number): string =>
@@ -90,6 +90,45 @@ export const LABEL_ESTADO_PLURAL: Record<EstadoCaballo, string> = {
   MUERTO: 'Muertos',
   ELIMINADO: 'Eliminados',
 };
+
+/**
+ * Cómo se llama la persona en pantalla.
+ *
+ * Cae al email cuando todavía no cargó su nombre: alguien que se acaba de
+ * registrar tiene el perfil vacío, y un saludo a un espacio en blanco se lee
+ * como un error de la app. El email siempre existe — es con lo que entró.
+ */
+export function nombreParaMostrar(
+  perfil: PerfilUsuario,
+  email: string | null | undefined,
+): string {
+  const completo = [perfil.nombre, perfil.apellido]
+    .filter((p) => p != null && p.trim() !== '')
+    .join(' ');
+  return completo !== '' ? completo : (email ?? '');
+}
+
+/**
+ * Una o dos letras para el avatar. Del nombre y el apellido si están; si no,
+ * la primera letra del email.
+ *
+ * Sin tildes a propósito: una "Á" en una caja de 40px con el resto de las
+ * iniciales sin acento se ve como un manchón, no como una letra.
+ */
+export function inicialesDe(
+  perfil: PerfilUsuario,
+  email: string | null | undefined,
+): string {
+  const partes = [perfil.nombre, perfil.apellido]
+    .map((p) => normalizarTexto(p ?? ''))
+    .filter((p) => p !== '');
+
+  if (partes.length > 0) {
+    return partes.slice(0, 2).map((p) => p[0]).join('').toUpperCase();
+  }
+  const inicialEmail = normalizarTexto(email ?? '')[0];
+  return inicialEmail ? inicialEmail.toUpperCase() : '?';
+}
 
 /** Nombre legible del rol del usuario en un campo. "DUENO" no se muestra
  *  crudo: en pantalla se lee "Dueño". */

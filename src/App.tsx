@@ -7,13 +7,16 @@ import {
   Loader,
   Menu,
   Select,
+  Stack,
   Text,
   Title,
 } from '@mantine/core';
-import { IconLogout, IconUserCircle } from '@tabler/icons-react';
+import { IconLogout, IconUserCircle, IconUserCog } from '@tabler/icons-react';
 import { useAuth } from './hooks/useAuth';
 import { useEstablecimientos } from './hooks/useEstablecimientos';
 import LoginView from './views/LoginView';
+import NuevaPasswordView from './views/NuevaPasswordView';
+import MiCuentaView from './views/MiCuentaView';
 import CrearEstablecimientoView from './views/CrearEstablecimientoView';
 import InicioView from './views/InicioView';
 import HaciendaView from './views/HaciendaView';
@@ -29,6 +32,8 @@ import SidebarNav from './components/SidebarNav';
 import BottomNav from './components/BottomNav';
 import CampanaNotificaciones from './components/CampanaNotificaciones';
 import LogoEquData from './components/LogoEquData';
+import AvatarUsuario from './components/AvatarUsuario';
+import { nombreParaMostrar } from './formato';
 // Estado de UI puro: qué vista está activa. Los datos viven en hooks.
 // El catálogo de destinos vive en ./navegacion (fuente única para sidebar
 // de desktop y bottom nav de mobile).
@@ -48,7 +53,11 @@ import type { Vista, VistaKey } from './navegacion';
 const PADDING_HEADER = 16;
 
 function App() {
-  const { session, user, loading: authLoading, signIn, signUp, signOut } = useAuth();
+  const {
+    session, user, perfil, loading: authLoading, recuperandoPassword,
+    signIn, signUp, signOut,
+    actualizarPerfil, cambiarEmail, enviarResetPassword, cambiarPassword,
+  } = useAuth();
   const {
     establecimientos, rolesPorCampo, campoId, setCampoId,
     loadEstablecimientos, loading: estLoading,
@@ -67,6 +76,16 @@ function App() {
   const navegar = (v: Vista) => {
     setAgendaConModal(false);
     setVista(v);
+  };
+
+  /**
+   * Mi cuenta no es un destino del navbar: se entra por el menú del círculo.
+   * Limpia el atajo de la agenda igual que `navegar`, que no la acepta porque
+   * su tipo son los destinos de la navegación.
+   */
+  const irAMiCuenta = () => {
+    setAgendaConModal(false);
+    setVista('miCuenta');
   };
 
   /** Abre la ficha recordando desde qué listado se entró. */
@@ -88,8 +107,21 @@ function App() {
     );
   }
 
+  // Antes que cualquier otra cosa: el link de recuperación deja una sesión
+  // abierta igual que un login normal. Sin este corte, el usuario aterriza en
+  // el dashboard y nunca llega a elegir la contraseña nueva.
+  if (recuperandoPassword) {
+    return <NuevaPasswordView email={user?.email} cambiarPassword={cambiarPassword} />;
+  }
+
   if (!session) {
-    return <LoginView signIn={signIn} signUp={signUp} />;
+    return (
+      <LoginView
+        signIn={signIn}
+        signUp={signUp}
+        enviarResetPassword={enviarResetPassword}
+      />
+    );
   }
 
   if (establecimientos.length === 0) {
@@ -236,8 +268,25 @@ function App() {
                 </ActionIcon>
               </Menu.Target>
               <Menu.Dropdown>
-                <Menu.Label>{user?.email}</Menu.Label>
+                {/* Quién sos, antes de las acciones: con dos cuentas (la
+                    propia y la del campo de un familiar) el email suelto no
+                    alcanzaba para saber con cuál estabas adentro. */}
+                <Group gap="sm" p="xs" wrap="nowrap">
+                  <AvatarUsuario perfil={perfil} email={user?.email} size={40} />
+                  <Stack gap={0} style={{ minWidth: 0 }}>
+                    <Text fw={700} size="sm" truncate>
+                      {nombreParaMostrar(perfil, user?.email)}
+                    </Text>
+                    <Text size="xs" c="dimmed" truncate>{user?.email}</Text>
+                  </Stack>
+                </Group>
                 <Menu.Divider />
+                <Menu.Item
+                  leftSection={<IconUserCog size={18} />}
+                  onClick={irAMiCuenta}
+                >
+                  Mi cuenta
+                </Menu.Item>
                 <Menu.Item
                   color="red"
                   leftSection={<IconLogout size={18} />}
@@ -289,6 +338,7 @@ function App() {
               key={`${campoId}-${refreshKey}`}
               campoId={campoId}
               nombreCampo={nombreCampo}
+              nombreUsuario={perfil.nombre}
               onNavegar={navegar}
               onNuevoAnimal={() => setVista('altaCaballo')}
               onNuevaTarea={() => { setAgendaConModal(true); setVista('agenda'); }}
@@ -348,6 +398,15 @@ function App() {
             establecimientos={establecimientos}
             rolesPorCampo={rolesPorCampo}
             onCambios={() => loadEstablecimientos(user!.id)}
+          />
+        ) : vista === 'miCuenta' ? (
+          // No depende de campoId: son los datos de la persona, no del campo.
+          <MiCuentaView
+            email={user!.email!}
+            perfil={perfil}
+            actualizarPerfil={actualizarPerfil}
+            cambiarEmail={cambiarEmail}
+            enviarResetPassword={enviarResetPassword}
           />
         ) : vista === 'actividad' ? (
           campoId ? (

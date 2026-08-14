@@ -228,3 +228,56 @@
   conmutador eliminada) y `formato.ts` ganó `LABEL_ESTADO_PLURAL` para los
   títulos de las tarjetas de conteo.
 - `busqueda.ts` y su script no se tocaron: los 35 chequeos siguen pasando.
+
+## Hecho — rama `mi-cuenta` (14/08/2026)
+
+- **Pantalla "Mi cuenta"**, a la que se llega **sólo desde el círculo del
+  header**, arriba de "Cerrar sesión". No es un destino del navbar a propósito:
+  es donde todo el mundo la busca, y ponerla también en el sidebar la duplicaba.
+  Por eso vive en `VistaKey` y no en `Vista`, igual que el alta de caballo y la
+  ficha. Contenido centrado y angosto (640px): son dos tarjetas de datos cortos
+  y pegadas al borde izquierdo de un monitor ancho quedaban flotando.
+- Dos tarjetas: identidad (avatar, nombre y teléfono, con un botón que abre el
+  modal de edición) y **Acceso y seguridad** (email y contraseña).
+- **Nombre, apellido y teléfono viven en `user_metadata`**, no en una tabla:
+  `supabase.auth.updateUser({ data })`. Cero migraciones, cero RLS, cero consulta
+  extra al entrar. Como `updateUser` dispara `USER_UPDATED` y el
+  `onAuthStateChange` de `useAuth` ya lo escucha, el header se actualiza solo.
+- **El menú del círculo ahora dice quién sos**: avatar con iniciales, nombre y
+  email. Con dos cuentas (la propia y la del campo de un familiar) el email
+  suelto no alcanzaba para saber con cuál estabas adentro.
+- **El saludo de Inicio pasa a ser "Buen día, Tomás".** Si todavía no cargó el
+  nombre queda el saludo pelado: acá NO se cae al email como en el resto de la
+  app, porque "Buen día, tomas@ejemplo.com" se lee peor que nada.
+- **La contraseña se cambia por mail.** El botón manda el link y avisa qué va a
+  pasar antes de tocarlo. Eso obligó a una pantalla nueva,
+  `NuevaPasswordView`: el link deja una sesión abierta igual que un login
+  normal, así que sin ese aterrizaje el usuario caía en el dashboard y nunca
+  elegía la contraseña nueva. Se detecta por el evento `PASSWORD_RECOVERY` **y**
+  por `type=recovery` en la URL — el cliente de Supabase procesa la URL al
+  construirse, antes de que el hook se suscriba, así que el evento solo se puede
+  perder.
+- **De regalo: "¿Olvidaste tu contraseña?" en el Login.** Usa el mismo mail y el
+  mismo aterrizaje. Hasta ahora, alguien que se olvidaba la contraseña
+  simplemente no tenía cómo entrar.
+- **Cambiar el email avisa que no es inmediato.** Supabase manda confirmación a
+  la casilla nueva y hasta que no se abre se sigue entrando con la vieja: la
+  tarjeta lo dice en un bloque naranja, con las dos direcciones a la vista. Sin
+  eso, el usuario cierra sesión, prueba con el email nuevo y queda afuera.
+- **El teléfono se guarda tal cual se tipeó** (`+54 9 11 5555-5555`), al revés
+  del microchip: se valida por cantidad de dígitos (8 a 15) y no por formato,
+  porque los espacios y guiones son lo que lo hace legible y acá no hay control
+  de duplicados que dependa de que dos números se escriban igual.
+- **`components/AvatarUsuario.tsx` es el placeholder de la foto de perfil.** Hoy
+  son las iniciales sobre marino; la foto necesita un bucket de Storage (tarea
+  de Gero) y cuando exista se agrega **sólo en ese archivo**.
+- Esquemas nuevos en `validaciones.ts` (`esquemaPerfil`, `esquemaEmailNuevo`,
+  `esquemaPasswordNueva`) + los helpers `nombreParaMostrar` e `inicialesDe` en
+  `formato.ts`. `verificar-validaciones.ts` pasó de 78 a **103 chequeos**.
+- ⚠️ **Falta una config de Supabase (Gero, una sola vez):** las *Redirect URLs*
+  de Auth tienen que incluir `http://localhost:5173` y el dominio de producción.
+  Sin eso, el link del mail de recuperación rebota. Es configuración del
+  dashboard, no una migración.
+- **Se tocó CLAUDE.md**: cinco reglas nuevas (perfil en `user_metadata`,
+  `nombreParaMostrar`, contraseña por mail, la config de Redirect URLs y el
+  aviso del cambio de email) y la línea de `useAuth` en la estructura.
