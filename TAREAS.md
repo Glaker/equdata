@@ -112,20 +112,23 @@ Notas del contexto original que siguen valiendo:
   si el límite de miembros invitados también va a estar atado al
   plan pago (probablemente sí).
 
-#### 4. Storage: mapa de potreros + fotos de caballos
+#### 4. Storage: comprobantes de pago + fotos de caballos
 - **Por qué van juntas:** comparten la misma infraestructura
   (bucket de Supabase Storage, políticas de acceso) — configurarlo
   una sola vez para las dos evita hacerlo dos veces por separado.
-- **Mapa de potreros:** usa `imagen_mapa_url` (ya existe la
-  columna), hoy PotrerosView es solo cards sin imagen de fondo.
+- **Mapa de potreros: HECHO (14/08/2026) y NO necesitó Storage.**
+  Se resolvió dibujando polígonos sobre satelital en vez de subir
+  una imagen de croquis, así que guarda coordenadas y no archivos.
+  La columna `imagen_mapa_url` quedó sin uso: si nadie la reclama,
+  es candidata a borrarse en una migración futura. Ver HECHO.md.
 - **Fotos de caballos:** deferida desde el arranque del proyecto
   por su complejidad — confirmar con Gero si sigue en pie o se
   descarta, no está en el radar reciente.
 - **SUBIÓ DE PRIORIDAD (14/08/2026):** ya no es "cuando haya
   tiempo". La etapa 2 del punto 2 necesita un bucket para los
   comprobantes de pago, así que Storage pasó a ser prerrequisito
-  parcial de facturar. Conviene configurarlo una sola vez para las
-  tres cosas (comprobantes, mapa de potreros, fotos).
+  parcial de facturar. Ahora son dos cosas y no tres (comprobantes
+  y fotos): el mapa se resolvió sin Storage.
 - **Depende de:** nada. Es Gero-only por la configuración de
   Storage (regla ya en CLAUDE.md).
 
@@ -195,7 +198,6 @@ de Supabase, porque los default privileges quedaron revocados para
 
 ## TAREAS PARA ARRANCAR 
 
-- LOGO Y NOMBRE de la marca/pagina ( urgente )
 - mejoras funcionales/ esteticas: 
   (si no saben como mejorar una vista de un apartado le sacan captura 
   y le consultan a la ia, por fuera de la ia de la terminal por buenas practicas de disenio, etc.)

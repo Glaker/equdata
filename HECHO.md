@@ -1,4 +1,54 @@
 
+## Hecho — mapa de potreros sobre satelital (14/08/2026)
+
+Migración `009_geometria_potreros.sql`, **ya aplicada**. El usuario dibuja sus
+potreros sobre la imagen satelital siguiendo el alambrado y la app calcula las
+hectáreas del polígono.
+
+- **Se dibuja tocando esquina por esquina, no arrastrando el dedo**, y el mapa
+  NO se bloquea mientras tanto. Era la idea original, pero con la vista
+  congelada un potrero de 800 m no entra en la pantalla de un celular: habría
+  que alejar tanto el zoom que ya no se ve el alambre. Tocando de a un vértice,
+  entre toque y toque se puede mover y acercar el mapa, que es lo que hace falta.
+  Lo único que se congela es el arrastre al agarrar un vértice para corregirlo,
+  y de eso se encarga Geoman solo.
+- **Satelital de Esri**, sin API key ni tarjeta, sólo con atribución (que es
+  obligatoria: no sacarla). Google daría mejor imagen pero exige facturación
+  activa. Es un endpoint que Esri marcó como legacy — si algún día el mapa
+  aparece en gris, se cambia esa URL en `MapaPotreros.tsx` y listo.
+- **GeoJSON en `jsonb`, no PostGIS.** La extensión está disponible pero sin
+  consultas espaciales de por medio sólo agrega peso. Guardarlo en el formato
+  estándar deja la puerta abierta: el día que haga falta, un
+  `ST_GeomFromGeoJSON` convierte sin perder un dato.
+- **La superficie se calcula en `src/geo.ts`** (puro, 26 chequeos en
+  `scripts/verificar-geo.ts`) y llena la columna `hectareas`, que hasta ahora se
+  tipeaba de memoria. El caso que más importa: el área esférica sale **con
+  signo** según el sentido del trazo, así que sin valor absoluto la mitad de los
+  potreros del país tendrían hectáreas negativas. Hay un chequeo específico.
+- **El orden de las coordenadas está encapsulado en `geo.ts`**: GeoJSON usa
+  `[lng, lat]` y Leaflet `[lat, lng]`. Invertirlas no tira ninguna excepción,
+  sólo dibuja el potrero en China — la clase de bug que sobrevive meses.
+- **Esto NO necesitó Supabase Storage**, contra lo que suponía el backlog:
+  dibujar sobre satelital no sube ningún archivo, guarda coordenadas. La columna
+  `imagen_mapa_url` quedó sin uso.
+- De paso, `PotrerosView` pasó a validar con Zod (`esquemaPotrero`) en vez del
+  `if` suelto con toast que tenía.
+
+- **El mapa abre encuadrado sobre los potreros ya dibujados**, no en 25 de Mayo.
+  El respaldo (GPS, y si no 25 de Mayo) es sólo para el campo que todavía no
+  tiene nada marcado. Tenía un bug: los potreros llegan de Supabase DESPUÉS del
+  primer render, así que el encuadre veía la lista vacía, se iba al respaldo y
+  se marcaba como hecho — el mapa nunca abría sobre el campo. Ahora son dos
+  banderas (una para el GPS, otra para el encuadre) y el mapa no se monta hasta
+  que los potreros están, así no se ve el salto de 25 de Mayo al campo.
+- **Cambiar de establecimiento** remonta el mapa y cancela cualquier dibujo en
+  curso. Sin lo segundo, un trazo empezado en un campo y cerrado después de
+  cambiar de campo se guardaba en el potrero del campo ANTERIOR, sin ningún
+  error visible.
+
+**Falta probarlo en un celular real** — la extensión de Chrome no estaba
+conectada, así que no se verificó en el navegador.
+
 ## Hecho — endurecimiento de permisos (14/08/2026) — Gero
 
 Migración `008_endurecer_permisos.sql`, **ya aplicada**. No tapa ningún agujero

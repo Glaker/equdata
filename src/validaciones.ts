@@ -340,6 +340,36 @@ export const esquemaMovimiento = z.object({
 });
 
 // ---------------------------------------------------------------------------
+// Potrero
+// ---------------------------------------------------------------------------
+
+/**
+ * Tope de superficie de un potrero, en hectáreas.
+ *
+ * Es una guarda de cordura contra el dedazo (tipear 1000 y que salgan 10.000),
+ * no un límite real: 100.000 ha es más grande que cualquier establecimiento del
+ * país, así que no bloquea nada legítimo. Un potrero dibujado en el mapa nunca
+ * llega acá —la superficie la calcula `geo.ts` desde el polígono—; esto atrapa
+ * al que la escribe a mano.
+ */
+const MAX_HECTAREAS = 100_000;
+
+export const esquemaPotrero = z.object({
+  nombre: textoObligatorio('El nombre es obligatorio.', 80),
+  // Opcional a propósito: un potrero sin medir sigue siendo un potrero, y
+  // exigir el número obligaría a inventarlo. Si se dibujó en el mapa, viene
+  // calculado y el usuario no lo tipea.
+  hectareas: z.union([
+    z.literal(''),
+    z.coerce
+      .number('Tiene que ser un número.')
+      .positive('Las hectáreas tienen que ser mayores a 0.')
+      .max(MAX_HECTAREAS, `Máximo ${MAX_HECTAREAS.toLocaleString('es-AR')} ha.`),
+  ]).transform((v) => (v === '' ? null : Number(v))),
+  color: textoOpcional(20),
+});
+
+// ---------------------------------------------------------------------------
 // Establecimiento
 // ---------------------------------------------------------------------------
 

@@ -1,7 +1,16 @@
 import { useState } from 'react';
 import { notifications } from '@mantine/notifications';
 import { supabase } from '../supabase';
+import type { PoligonoPotrero } from '../geo';
 import type { Potrero } from '../types';
+
+/** Lo editable de un potrero. Sin `id` ni `establecimiento_id`: no se cambian. */
+export interface DatosPotrero {
+  nombre: string;
+  hectareas: number | null;
+  geometria: PoligonoPotrero | null;
+  color: string | null;
+}
 
 export function usePotreros() {
   const [potreros, setPotreros] = useState<Potrero[]>([]);
@@ -24,13 +33,14 @@ export function usePotreros() {
   };
 
   const addPotrero = async (
-    nombre: string,
-    hectareas: number | null,
+    datos: DatosPotrero,
     establecimientoId: string,
   ): Promise<boolean> => {
     const { error } = await supabase.from('potreros').insert({
-      nombre: nombre.trim(),
-      hectareas,
+      nombre: datos.nombre.trim(),
+      hectareas: datos.hectareas,
+      geometria: datos.geometria,
+      color: datos.color,
       establecimiento_id: establecimientoId,
     });
 
@@ -41,14 +51,40 @@ export function usePotreros() {
     return true;
   };
 
-  const updatePotrero = async (
+  const updatePotrero = async (id: string, datos: DatosPotrero): Promise<boolean> => {
+    const { error } = await supabase
+      .from('potreros')
+      .update({
+        nombre: datos.nombre.trim(),
+        hectareas: datos.hectareas,
+        geometria: datos.geometria,
+        color: datos.color,
+      })
+      .eq('id', id);
+
+    if (error) {
+      notifications.show({ color: 'red', message: error.message });
+      return false;
+    }
+    return true;
+  };
+
+  /**
+   * Guarda sólo la forma, sin tocar el nombre.
+   *
+   * Existe aparte de `updatePotrero` porque el mapa edita la geometría sin que
+   * haya un formulario abierto: al soltar un vértice se guarda y listo. Mandar
+   * el objeto entero desde el mapa obligaría a arrastrar el resto de los campos
+   * hasta ahí, y cualquiera que quedara desactualizado pisaría el valor bueno.
+   */
+  const updateGeometria = async (
     id: string,
-    nombre: string,
+    geometria: PoligonoPotrero | null,
     hectareas: number | null,
   ): Promise<boolean> => {
     const { error } = await supabase
       .from('potreros')
-      .update({ nombre: nombre.trim(), hectareas })
+      .update({ geometria, hectareas })
       .eq('id', id);
 
     if (error) {
@@ -68,5 +104,13 @@ export function usePotreros() {
     return true;
   };
 
-  return { potreros, loading, fetchPotreros, addPotrero, updatePotrero, deletePotrero };
+  return {
+    potreros,
+    loading,
+    fetchPotreros,
+    addPotrero,
+    updatePotrero,
+    updateGeometria,
+    deletePotrero,
+  };
 }

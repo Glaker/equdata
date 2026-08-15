@@ -1,0 +1,36 @@
+/* Estilo de la etiqueta con el nombre del potrero, encima del satelital.
+ *
+ * Leaflet dibuja los tooltips como una cajita blanca con borde y flecha, que
+ * sobre una foto aérea tapa justo lo que hay que ver. Acá se reemplaza por
+ * texto suelto: sin caja, pero con un contorno oscuro que lo mantiene legible
+ * tanto sobre un potrero seco y claro como sobre un monte oscuro. Ese contorno
+ * no es decoración — es lo que sostiene el contraste mínimo sobre un fondo que
+ * cambia de color en cada punto y que no controlamos.
+ *
+ * El selector arranca con `:global(.leaflet-tooltip)` para ganarle en
+ * especificidad al CSS de Leaflet, que se importa después. */
+:global(.leaflet-tooltip).etiqueta {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  padding: 0;
+
+  /* 14px es el piso de la app y acá también: se lee al sol, parado en el campo. */
+  font-size: 14px;
+  font-weight: 700;
+  color: #fff;
+  text-shadow:
+    0 0 3px rgba(0, 0, 0, 0.95),
+    0 1px 4px rgba(0, 0, 0, 0.9);
+
+  /* La etiqueta es un rótulo, no un botón: los toques tienen que pasar de
+   * largo hasta el polígono que está abajo. Sin esto, tocar justo el nombre del
+   * potrero no abre nada y parece que el mapa no responde. */
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+/* Leaflet dibuja la flechita del tooltip con un pseudo-elemento aparte. */
+:global(.leaflet-tooltip).etiqueta::before {
+  display: none;
+}

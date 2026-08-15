@@ -25,7 +25,9 @@ supabase/
   migrations/        # SQL versionado: 001 schema, 002 RLS, 003 RPCs,
                      # 004 raza, 005 corrección de ventas en caja,
                      # 006 eliminar_establecimiento,
-                     # 007 planes + vencimiento + cierre RLS de suscripciones
+                     # 007 planes + vencimiento + cierre RLS de suscripciones,
+                     # 008 endurecer permisos,
+                     # 009 geometría + color de potreros (mapa)
 scripts/
   verificar-busqueda.ts      # ejercita src/busqueda.ts (ver Comandos)
   verificar-informes.ts      # ejercita src/informes.ts (ver Comandos)
@@ -35,6 +37,7 @@ scripts/
   verificar-sanidad.ts       # ejercita la lógica pura de src/sanidad.ts (ver Comandos)
   verificar-validaciones.ts  # ejercita src/validaciones.ts (ver Comandos)
   verificar-suscripcion.ts   # ejercita src/suscripcion.ts (ver Comandos)
+  verificar-geo.ts           # ejercita src/geo.ts (ver Comandos)
 src/
   hooks/
     useAuth.ts             # session, user, perfil, loading, recuperandoPassword,
@@ -52,7 +55,10 @@ src/
     useActividad.ts        # items, loading, fetchActividad(establecimientoId) — altas + eventos + caja
                            # unificados. Cada item trae `etiqueta` (ALTA/VENTA/PARTO…), el tipo crudo
                            # que antes quedaba enterrado dentro de `titulo`
-    usePotreros.ts         # potreros, loading, fetchPotreros(establecimientoId)
+    usePotreros.ts         # potreros, loading, fetchPotreros(establecimientoId),
+                           # addPotrero, updatePotrero, deletePotrero,
+                           # updateGeometria(id, poligono, hectareas) — guarda sólo la
+                           # forma, que es lo que edita el mapa sin formulario abierto
     useSanidad.ts          # eventosSanidad, fetchSanidad(establecimientoId) — sólo los eventos, NO los caballos
     useNotificaciones.ts   # avisos, noLeidas, fetchNotificaciones(campoId, userId), marcarTodasLeidas
     useSuscripcion.ts      # suscripcion (la del DUEÑO del campo activo), planes,
@@ -73,6 +79,8 @@ src/
                      # normalizarTexto, soloDigitos, LABEL_CATEGORIA)
   sanidad.ts         # lógica pura de sanidad vencida + PLAZOS_SANIDAD
   suscripcion.ts     # vencimiento del plan (vencida / por vencer / vigente) — PURO
+  geo.ts             # superficie, centro y encuadre de los potreros del mapa — PURO.
+                     # Único lugar que traduce entre GeoJSON [lng,lat] y Leaflet [lat,lng]
   pago.ts            # CBU, alias, WhatsApp y mail de soporte — fuente única
   validaciones.ts    # esquemas Zod de TODOS los formularios + validar()
   supabase.ts        # cliente único de Supabase — NO TOCAR
@@ -105,7 +113,7 @@ true si el usuario es dueño del establecimiento o miembro en `campo_miembros`.
 |---|---|---|
 | `establecimientos` | nombre, renspa, user_id (dueño), imagen_mapa_url | user_id → auth.users |
 | `caballos` | nombre, fecha_nacimiento, generacion, sexo (MACHO/HEMBRA), categoria (PADRILLO/CAPADO/YEGUA/POTRILLO/POTRILLA/YEGUA_RECEPTORA), pelaje, tipo_origen (NATURAL/EMBRION/CLON), centro_transferencia, domador, microchip, estado (ACTIVO/VENDIDO/MUERTO/ELIMINADO), detalle_baja, notas | padre_id, madre_id, receptora_id, dador_id → caballos (self-ref); establecimiento_id; potrero_id |
-| `potreros` | nombre, hectareas | establecimiento_id |
+| `potreros` | nombre, hectareas, geometria JSONB (GeoJSON Polygon, CHECK sobre el `type`), color (nombre de la paleta, no un hex) | establecimiento_id |
 | `eventos` | tipo (VACUNACION, DESPARASITACION, ECOGRAFIA, TACTO, PREÑEZ, PARTO, DESTETE, DOMA, TRATAMIENTO, HERRADO, DENTADO, OTRO, BAJA, VENTA), fecha_evento, descripcion, resultado, costo, datos_extra JSONB | caballo_id, establecimiento_id |
 | `imagenes` | url, tipo (CROQUIS/FOTO/RADIOGRAFIA/ECOGRAFIA/OTRO), descripcion; CHECK: caballo_id o evento_id no nulos | caballo_id, evento_id, establecimiento_id |
 | `agenda` | titulo, descripcion, fecha_programada, tipo, completado, dias_anticipacion | caballo_id (opcional), establecimiento_id |
@@ -151,6 +159,9 @@ establecimiento sino del usuario y sobrevive a propósito.
 - **Caja automática:** si un evento se registra con `costo > 0`, se inserta automáticamente un movimiento en `caja` (con `caballo_nombre_en_momento` copiado). **De qué lado cae lo decide `tipoMovimientoDeEvento()` de `types.ts`, nunca un literal**: `VENTA` es INGRESO (el importe es el precio de venta), todo el resto EGRESO — incluida `BAJA`, que puede tener costo de disposición. Si aparece otro evento por el que entre plata, se agrega a `EVENTOS_QUE_INGRESAN` y a ningún otro lado. La UI usa la misma función para la etiqueta del campo ("Precio de venta" vs "Costo") y para el color del importe en el historial.
 - **`eventos.costo` no siempre es un costo.** En una VENTA esa columna guarda el precio de venta. Cualquier reporte que sume `costo` como si fuera gasto tiene que excluir los tipos de `EVENTOS_QUE_INGRESAN`.
 - **Movimiento automático vs manual:** los movimientos que genera un evento SIEMPRE traen `caballo_id`; los cargados a mano desde Caja lo dejan en NULL (`useCaja.addMovimiento`). Esa diferencia es lo que permite distinguirlos en SQL — la migración 005 la usa para corregir sólo las filas que generó el bug.
+- **Mapa de potreros:** la forma del potrero se guarda como **GeoJSON en `potreros.geometria`**, no en PostGIS (está disponible pero sin consultas espaciales sólo agrega peso; el GeoJSON convierte con `ST_GeomFromGeoJSON` el día que haga falta). **El orden de las coordenadas es la trampa**: GeoJSON usa `[lng, lat]` y Leaflet `[lat, lng]`. `src/geo.ts` es el ÚNICO lugar que traduce entre las dos — invertirlas no tira ninguna excepción, sólo dibuja el potrero en otro continente. Todo lo que venga de la columna pasa por `esPoligonoValido()` antes de usarse: es `jsonb` y el CHECK sólo mira el `type`, así que una fila tocada a mano puede romper el render del mapa y con él la vista entera.
+- **Las hectáreas del potrero salen del polígono** (`hectareasDe()` en `geo.ts`), redondeadas a un decimal — más decimales simulan una precisión que no existe cuando se marcó un alambrado con el dedo. El área esférica sale **con signo según el sentido del trazo**: sin valor absoluto, todo potrero dibujado al revés queda con hectáreas negativas. Un potrero **sin dibujar no es un error**: se puede seguir cargando la superficie a mano y la UI lo muestra con un badge neutro, nunca como una alerta.
+- **Se dibuja tocando esquina por esquina y el mapa NO se bloquea.** Con la vista congelada un potrero de 800 m no entra en la pantalla de un celular. Lo único que se congela es el arrastre al agarrar un vértice, y de eso se encarga Geoman solo. La capa satelital es Esri (sin API key, **atribución obligatoria**, endpoint legacy: si el mapa sale gris, se cambia esa URL y nada más).
 - **Imágenes:** siempre a Supabase Storage; guardar la URL en `imagenes.url`. NUNCA Base64 en la DB.
 - **Informes descargables:** el PDF exporta **exactamente lo que se está viendo**, con los mismos filtros aplicados. Y el encabezado **declara qué filtros había puestos** — un informe que no lo dice es peligroso: el que lo recibe lee un balance que no es el balance. Si no hay filtros, no se escribe nada: un informe sin filtrar no aclara que no filtró. En Actividad, el animal NO va entre los filtros sino **destacado en grande**: un informe de un solo caballo se lee muy distinto que uno de todo el campo. Los totales se calculan sobre lo exportado, nunca sobre el mes entero.
 - **Suscripción:** el DUEÑO del establecimiento paga; veterinarios y cuidadores acceden por invitación bajo la suscripción del dueño. `useSuscripcion().verificarLimite(establecimientoId)` consulta contra el `user_id` del dueño del campo, no del usuario logueado, y devuelve `{ permitido, limite, actual }`.
@@ -266,4 +277,5 @@ estructuralmente imposible, no "improbable". Si alguna vez hace falta, va con
   npx esbuild scripts/verificar-sanidad.ts      --bundle --platform=node --format=esm --outfile=tmp.mjs && node tmp.mjs
   npx esbuild scripts/verificar-validaciones.ts --bundle --platform=node --format=esm --outfile=tmp.mjs && node tmp.mjs
   npx esbuild scripts/verificar-suscripcion.ts  --bundle --platform=node --format=esm --outfile=tmp.mjs && node tmp.mjs
+  npx esbuild scripts/verificar-geo.ts          --bundle --platform=node --format=esm --outfile=tmp.mjs && node tmp.mjs
   ```

@@ -129,6 +129,18 @@ export interface Potrero {
   nombre: string;
   hectareas?: number | null;
   establecimiento_id: string;
+  /**
+   * El polígono que el usuario dibujó sobre el satelital, en GeoJSON.
+   *
+   * `null` es normal y no es un error: los potreros cargados antes del mapa, y
+   * los que el usuario prefiere no dibujar, siguen siendo potreros válidos. Se
+   * tipa como `unknown` porque viene de una columna `jsonb` y el CHECK de la
+   * base sólo mira el `type` — el que lo use tiene que pasarlo por
+   * `esPoligonoValido()` de `geo.ts` antes de confiar en la forma.
+   */
+  geometria?: unknown;
+  /** Nombre del color de la paleta (`COLORES_POTRERO` en `geo.ts`), no un hex. */
+  color?: string | null;
 }
 
 export interface AgendaItem {

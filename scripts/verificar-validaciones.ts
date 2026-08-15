@@ -16,6 +16,7 @@ import {
   esquemaMovimiento,
   esquemaPasswordNueva,
   esquemaPerfil,
+  esquemaPotrero,
   esquemaTarea,
   validar,
 } from '../src/validaciones';
@@ -239,6 +240,39 @@ console.log('\nMovimiento de caja');
   chequear('monto vacío se rechaza', !validar(esquemaMovimiento, { ...base, monto: '' }).ok);
   chequear('categoría vacía se rechaza', !validar(esquemaMovimiento, { ...base, categoria: '  ' }).ok);
   chequear('tipo inventado se rechaza', !validar(esquemaMovimiento, { ...base, tipo: 'REGALO' }).ok);
+}
+
+console.log('\nPotrero');
+{
+  const base = { nombre: 'Potrero Norte', hectareas: '', color: 'verde' };
+
+  chequear('potrero con nombre solo pasa', validar(esquemaPotrero, base).ok);
+  chequear('nombre vacío se rechaza', !validar(esquemaPotrero, { ...base, nombre: '  ' }).ok);
+
+  // Sin hectáreas es un potrero válido: exigirlas obligaría a inventar el
+  // número. Las que vienen del mapa llegan calculadas.
+  const sinMedir = validar(esquemaPotrero, base);
+  chequear('hectáreas vacías pasan y van como null',
+    sinMedir.ok && sinMedir.datos.hectareas === null);
+
+  const conDecimal = validar(esquemaPotrero, { ...base, hectareas: '12.4' });
+  chequear('hectáreas con decimal pasan como número',
+    conDecimal.ok && conDecimal.datos.hectareas === 12.4);
+
+  chequear('hectáreas en 0 se rechazan (un potrero de 0 ha no existe)',
+    !validar(esquemaPotrero, { ...base, hectareas: '0' }).ok);
+  chequear('hectáreas negativas se rechazan',
+    !validar(esquemaPotrero, { ...base, hectareas: '-5' }).ok);
+  // Dedazo clásico: tipear 1000 y que salgan 10.000. El tope es más grande que
+  // cualquier campo del país, así que no bloquea nada legítimo.
+  chequear('un dedazo enorme de hectáreas se rechaza',
+    !validar(esquemaPotrero, { ...base, hectareas: '999999' }).ok);
+  chequear('hectáreas no numéricas se rechazan',
+    !validar(esquemaPotrero, { ...base, hectareas: 'muchas' }).ok);
+
+  const sinColor = validar(esquemaPotrero, { ...base, color: '' });
+  chequear('sin color pasa y va como null (el mapa le da uno por defecto)',
+    sinColor.ok && sinColor.datos.color === null);
 }
 
 console.log('\nEstablecimiento');
