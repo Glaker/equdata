@@ -1,4 +1,15 @@
 
+## Hecho — rama `martina/filtro-tipo-evento` (15/08/2026) — Martina
+
+- **Filtro por tipo de evento** en el Historial de eventos de la Ficha del
+  caballo (`FichaCaballoView`). `Select` clearable arriba de la lista,
+  reutilizando el enum `TIPOS_EVENTO` que ya estaba declarado en el mismo
+  archivo — no se agregó ningún catálogo nuevo.
+- El vacío distingue **"sin eventos registrados"** de **"ningún evento de ese
+  tipo"** cuando el filtro no matchea nada.
+- Se resetea solo al cambiar de caballo: la ficha se desmonta al volver a
+  Hacienda/Bajas antes de entrar a otra, así que no hace falta lógica extra.
+
 ## Hecho — mapa de potreros sobre satelital (14/08/2026)
 
 Migración `009_geometria_potreros.sql`, **ya aplicada**. El usuario dibuja sus

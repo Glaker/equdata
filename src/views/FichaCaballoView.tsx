@@ -63,6 +63,7 @@ function FichaCaballoView({ caballoId, campoId, onVolver, onBaja }: Props) {
   // La edición reemplaza el contenido de la ficha en lugar de ser una vista
   // aparte: cancelar y guardar vuelven al mismo lugar sin pasar por App.
   const [editando, setEditando] = useState(false);
+  const [filtroTipo, setFiltroTipo] = useState<TipoEvento | ''>('');
 
   useEffect(() => {
     void fetchCaballos(campoId);
@@ -73,6 +74,10 @@ function FichaCaballoView({ caballoId, campoId, onVolver, onBaja }: Props) {
   }, [caballoId]);
 
   const caballo = caballos.find((c) => c.id === caballoId);
+
+  const eventosFiltrados = filtroTipo
+    ? eventos.filter((ev) => ev.tipo === filtroTipo)
+    : eventos;
 
   const [eForm, setEForm] = useState({
     tipo: '' as TipoEvento | '',
@@ -314,13 +319,28 @@ function FichaCaballoView({ caballoId, campoId, onVolver, onBaja }: Props) {
             )}
           </Group>
 
+          {eventos.length > 0 && (
+            <Select
+              label="Filtrar por tipo"
+              placeholder="Todos"
+              clearable
+              data={TIPOS_EVENTO}
+              value={filtroTipo || null}
+              onChange={(v) => setFiltroTipo((v ?? '') as TipoEvento | '')}
+              maw={260}
+              mb="sm"
+            />
+          )}
+
           {loadingEventos ? (
             <Center py="md"><Loader size="sm" /></Center>
           ) : eventos.length === 0 ? (
             <Text c="dimmed" py="sm">Sin eventos registrados.</Text>
+          ) : eventosFiltrados.length === 0 ? (
+            <Text c="dimmed" py="sm">Ningún evento de tipo {filtroTipo}.</Text>
           ) : (
             <Lista>
-              {eventos.map((ev) => {
+              {eventosFiltrados.map((ev) => {
                 // El importe se pinta con el mismo criterio que el movimiento
                 // que generó: una venta entra en verde y con "+", no en rojo
                 // como si fuera un gasto más.
