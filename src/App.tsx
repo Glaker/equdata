@@ -35,7 +35,7 @@ import MiPlanView from './views/MiPlanView';
 import SidebarNav from './components/SidebarNav';
 import BottomNav from './components/BottomNav';
 import CampanaNotificaciones from './components/CampanaNotificaciones';
-import LogoEquData from './components/LogoEquData';
+import LogoCabalData from './components/LogoCabalData';
 import AvatarUsuario from './components/AvatarUsuario';
 import { nombreParaMostrar } from './formato';
 // Estado de UI puro: qué vista está activa. Los datos viven en hooks.
@@ -182,7 +182,7 @@ function App() {
     );
   }
 
-  const tituloVista = VISTAS[vistaEfectiva as keyof typeof VISTAS]?.label ?? 'EquData';
+  const tituloVista = VISTAS[vistaEfectiva as keyof typeof VISTAS]?.label ?? 'CabalData';
   const variosCampos = establecimientos.length > 1;
   // Se calcula una vez: lo consumen el header y las vistas que lo imprimen en
   // los informes. Antes el mismo `find` estaba repetido en tres lugares.
@@ -240,8 +240,8 @@ function App() {
               wrap="nowrap" gap="xs"
               style={{ width: ANCHO_NAVBAR - PADDING_HEADER, flexShrink: 0 }}
             >
-              <LogoEquData />
-              <Title order={4} c="white">EquData</Title>
+              <LogoCabalData size={44} sobreOscuro />
+              <Title order={4} c="white">CabalData</Title>
             </Group>
 
             <div
@@ -377,6 +377,7 @@ function App() {
           <FichaCaballoView
             caballoId={caballoId}
             campoId={campoId!}
+            nombreCampo={nombreCampo}
             onVolver={() => setVista(origenFicha)}
             onBaja={() => {
               setRefreshKey((k) => k + 1);
@@ -411,6 +412,7 @@ function App() {
             <HaciendaView
               key={`${campoId}-${refreshKey}`}
               campoId={campoId!}
+              nombreCampo={nombreCampo}
               onNuevo={() => setVista('altaCaballo')}
               onVerFicha={(id) => abrirFicha(id)}
             />

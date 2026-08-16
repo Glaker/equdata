@@ -11,15 +11,19 @@ import { formatoARS } from './formato';
 import {
   COLUMNAS_ACTIVIDAD,
   COLUMNAS_CAJA,
+  COLUMNAS_EVENTOS_FICHA,
+  COLUMNAS_HACIENDA,
   filasDeActividad,
   filasDeCaja,
+  filasDeEventosFicha,
+  filasDeHacienda,
   nombreDeArchivo,
   totalDeActividad,
   totalesDeCaja,
 } from './informes';
 import type { DescripcionInforme } from './informes';
 import type { ActividadItem } from './hooks/useActividad';
-import type { MovimientoCaja } from './types';
+import type { Caballo, Evento, MovimientoCaja } from './types';
 
 // ---------------------------------------------------------------------------
 // Medidas y estilo
@@ -39,61 +43,60 @@ const GRIS_TEXTO = 90;
 const GRIS_LINEA = 200;
 const NEGRO = 20;
 
-/** Alto del logo, en mm. El ancho sale igual: el ícono es cuadrado. */
+/** Alto del logo, en mm. El ancho sale igual: el logo es cuadrado. */
 const LOGO_MM = 9;
 
 /**
- * El caballo de la marca, tal como lo dibuja `@tabler/icons-react`.
+ * El logo de la marca, servido desde `public/`.
  *
- * DUPLICADO A CONCIENCIA: `components/LogoEquData.tsx` renderiza el mismo
- * ícono para la pantalla, pero un PDF no puede montar un componente de React.
- * Cuando llegue el logo real hay que cambiar LOS DOS lugares — está anotado en
- * CLAUDE.md y en TAREAS.md.
+ * MISMO ARCHIVO que usa `components/LogoCabalData.tsx` en pantalla: antes el
+ * caballo estaba duplicado —un componente de React para la pantalla y los
+ * trazos SVG acá, porque un PDF no puede montar un componente—, y cambiar la
+ * marca obligaba a tocar los dos. Ahora el PNG es la única fuente y cambiarlo
+ * alcanza para los dos lados.
  */
-const TRAZOS_LOGO = [
-  'M7 10l-.85 8.507a1.357 1.357 0 0 0 1.35 1.493h.146a2 2 0 0 0 1.857 -1.257l.994 -2.486a2 2 0 0 1 1.857 -1.257h1.292a2 2 0 0 1 1.857 1.257l.994 2.486a2 2 0 0 0 1.857 1.257h.146a1.37 1.37 0 0 0 1.364 -1.494l-.864 -9.506h-8c0 -3 -3 -5 -6 -5l-3 6l2 2l3 -2',
-  'M22 14v-2a3 3 0 0 0 -3 -3',
-];
+const RUTA_LOGO = '/logo-cabaldata.png';
 
 /**
- * Convierte el ícono a PNG usando un canvas del navegador.
+ * Carga el logo y lo devuelve como PNG en escala de grises.
  *
- * jsPDF no dibuja SVG, así que hay que rasterizarlo. Se genera al triple de
- * tamaño para que no se vea pixelado al imprimir a 300 dpi.
+ * Va por canvas y no directo a `addImage` por el gris: el informe es en blanco
+ * y negro, y el turquesa de la marca impreso en una láser sale de un color que
+ * no es ni el de la marca ni negro.
  *
- * Si algo falla (un navegador raro, el canvas bloqueado) devuelve null y el
- * informe sale sin logo: quedarse sin el PDF entero por el dibujito sería
- * bastante peor que quedarse sin el dibujito.
+ * Si algo falla (el archivo todavía no subido, el canvas bloqueado) devuelve
+ * null y el informe sale sin logo: quedarse sin el PDF entero por el dibujito
+ * sería bastante peor que quedarse sin el dibujito.
  */
 async function logoComoPng(ladoPx: number): Promise<string | null> {
   try {
-    const trazos = TRAZOS_LOGO
-      .map((d) => `<path d="${d}" />`)
-      .join('');
-    const svg =
-      `<svg xmlns="http://www.w3.org/2000/svg" width="${ladoPx}" height="${ladoPx}" `
-      + `viewBox="0 0 24 24" fill="none" stroke="#141f27" stroke-width="1.7" `
-      + `stroke-linecap="round" stroke-linejoin="round">${trazos}</svg>`;
+    const imagen = await new Promise<HTMLImageElement>((resolver, rechazar) => {
+      const img = new Image();
+      img.onload = () => resolver(img);
+      img.onerror = rechazar;
+      img.src = RUTA_LOGO;
+    });
 
-    const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
-    try {
-      const imagen = await new Promise<HTMLImageElement>((resolver, rechazar) => {
-        const img = new Image();
-        img.onload = () => resolver(img);
-        img.onerror = rechazar;
-        img.src = url;
-      });
+    const canvas = document.createElement('canvas');
+    canvas.width = ladoPx;
+    canvas.height = ladoPx;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
 
-      const canvas = document.createElement('canvas');
-      canvas.width = ladoPx;
-      canvas.height = ladoPx;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) return null;
-      ctx.drawImage(imagen, 0, 0, ladoPx, ladoPx);
-      return canvas.toDataURL('image/png');
-    } finally {
-      URL.revokeObjectURL(url);
-    }
+    // El logo es transparente; sobre la hoja blanca hay que apoyarlo en blanco
+    // o el PNG sale con el fondo negro que trae el canvas vacío.
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, ladoPx, ladoPx);
+    ctx.filter = 'grayscale(1)';
+
+    // `contain`: el logo no es exactamente cuadrado y estirarlo al cuadro lo
+    // deforma.
+    const escala = Math.min(ladoPx / imagen.width, ladoPx / imagen.height);
+    const ancho = imagen.width * escala;
+    const alto = imagen.height * escala;
+    ctx.drawImage(imagen, (ladoPx - ancho) / 2, (ladoPx - alto) / 2, ancho, alto);
+
+    return canvas.toDataURL('image/png');
   } catch {
     return null;
   }
@@ -120,7 +123,7 @@ function dibujarEncabezado(doc: Doc, logo: string | null, campo: string): number
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(17);
   doc.setTextColor(NEGRO);
-  doc.text('EquData', xTexto, y + 6);
+  doc.text('CabalData', xTexto, y + 6);
 
   // El campo a la derecha, en la misma línea base que la marca.
   doc.setFont('helvetica', 'normal');
@@ -297,6 +300,45 @@ export async function descargarInformeCaja(
   doc.save(nombreDeArchivo('caja', ctx.sufijoArchivo));
 }
 
+/**
+ * Listado de la hacienda tal como se está viendo.
+ *
+ * Sin bloque de totales: acá no hay plata que sumar, la única cifra que
+ * importa es cuántos animales son, y esa va al pie de la tabla.
+ */
+export async function descargarInformeHacienda(
+  caballos: Caballo[],
+  ctx: ContextoInforme,
+): Promise<void> {
+  const [{ jsPDF }, { default: autoTable }] = await Promise.all([
+    import('jspdf'),
+    import('jspdf-autotable'),
+  ]);
+
+  const doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
+  const logo = await logoComoPng(LOGO_MM * 12);
+
+  let y = dibujarEncabezado(doc, logo, ctx.campo);
+  y = dibujarTitulo(doc, ctx.descripcion, y);
+
+  autoTable(doc, {
+    ...opcionesDeTabla(COLUMNAS_HACIENDA.length - 1),
+    startY: y,
+    head: [COLUMNAS_HACIENDA],
+    body: filasDeHacienda(caballos),
+    foot: [[
+      `${caballos.length} ${caballos.length === 1 ? 'animal' : 'animales'}`,
+      '', '', '', '', '',
+    ]],
+    // El total es un conteo, no un monto: alineado a la izquierda con el
+    // resto del texto, no a la derecha como una cifra de dinero.
+    columnStyles: {},
+  });
+
+  dibujarPies(doc);
+  doc.save(nombreDeArchivo('hacienda', ctx.sufijoArchivo));
+}
+
 export async function descargarInformeActividad(
   items: ActividadItem[],
   ctx: ContextoInforme,
@@ -322,4 +364,96 @@ export async function descargarInformeActividad(
 
   dibujarPies(doc);
   doc.save(nombreDeArchivo('actividad', ctx.sufijoArchivo));
+}
+
+/**
+ * Ficha individual del caballo: sus datos, la genealogía y todo su historial.
+ *
+ * Es el informe de UN animal, así que el nombre va destacado arriba —igual que
+ * en el de Actividad— y no escondido entre los filtros: quien lo recibe tiene
+ * que ver de qué caballo se trata antes que ninguna otra cosa.
+ *
+ * El croquis NO entra todavía: dibujarlo exige aplastar los trazos sobre la
+ * imagen de fondo, y eso es una pieza aparte (anotada en TAREAS.md).
+ */
+export async function descargarFichaCaballo(
+  caballo: Caballo,
+  eventos: Evento[],
+  datos: [string, string][],
+  genealogia: [string, string][],
+  ctx: ContextoInforme,
+): Promise<void> {
+  const [{ jsPDF }, { default: autoTable }] = await Promise.all([
+    import('jspdf'),
+    import('jspdf-autotable'),
+  ]);
+
+  const doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
+  const logo = await logoComoPng(LOGO_MM * 12);
+
+  let y = dibujarEncabezado(doc, logo, ctx.campo);
+  y = dibujarTitulo(doc, ctx.descripcion, y);
+
+  // Los datos van en DOS columnas de pares rótulo/valor y no en una tabla con
+  // encabezado: son campos de una ficha, no filas de un listado, y una tabla
+  // con doce filas de dos celdas se lee como una planilla de otra cosa.
+  const dibujarPares = (pares: [string, string][], yInicio: number): number => {
+    const anchoCol = ANCHO_UTIL / 2;
+    const altoFila = 6.5;
+    let yy = yInicio;
+
+    pares.forEach(([rotulo, valor], i) => {
+      const col = i % 2;
+      const x = MARGEN + anchoCol * col;
+      if (col === 0 && i > 0) yy += altoFila;
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8);
+      doc.setTextColor(GRIS_TEXTO);
+      doc.text(rotulo.toUpperCase(), x, yy);
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(10);
+      doc.setTextColor(NEGRO);
+      doc.text(valor, x, yy + 4.5);
+    });
+
+    return yy + altoFila + 5;
+  };
+
+  const subtitulo = (texto: string, yy: number): number => {
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(11);
+    doc.setTextColor(NEGRO);
+    doc.text(texto, MARGEN, yy);
+    doc.setDrawColor(GRIS_LINEA);
+    doc.setLineWidth(0.3);
+    doc.line(MARGEN, yy + 1.5, MARGEN + ANCHO_UTIL, yy + 1.5);
+    return yy + 7;
+  };
+
+  y = subtitulo('Datos principales', y);
+  y = dibujarPares(datos, y);
+
+  y = subtitulo('Genealogía', y);
+  y = dibujarPares(genealogia, y);
+
+  y = subtitulo('Historial de eventos', y);
+
+  if (eventos.length === 0) {
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(10);
+    doc.setTextColor(GRIS_TEXTO);
+    doc.text('Sin eventos registrados.', MARGEN, y + 2);
+  } else {
+    autoTable(doc, {
+      ...opcionesDeTabla(COLUMNAS_EVENTOS_FICHA.length - 1),
+      startY: y,
+      head: [COLUMNAS_EVENTOS_FICHA],
+      body: filasDeEventosFicha(eventos),
+    });
+  }
+
+  dibujarPies(doc);
+  doc.save(nombreDeArchivo(`ficha-${caballo.nombre}`, ctx.sufijoArchivo));
 }

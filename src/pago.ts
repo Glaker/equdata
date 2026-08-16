@@ -1,4 +1,4 @@
-/* Datos de cobro de EquData.
+/* Datos de cobro de CabalData.
  *
  * Viven acá y no adentro de un componente porque el CBU se muestra en más de un
  * lugar en cuanto exista el modal de solicitud de pago (la card "Datos para
@@ -7,7 +7,7 @@
  * pantallas y una transferencia perdida.
  *
  * SON LOS MISMOS DE RODEOCONTROL, por decisión de Gero (14/08/2026): es la misma
- * cuenta la que cobra. Si algún día EquData factura por separado, se cambian acá
+ * cuenta la que cobra. Si algún día CabalData factura por separado, se cambian acá
  * y en ningún otro lado. */
 
 export const CBU_COBRO = '0000003100012241790004';

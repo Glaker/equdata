@@ -1,6 +1,6 @@
 ---
 name: feature
-description: Implementar una feature o fix en EquData siguiendo las convenciones del proyecto. Usar para cualquier cambio de código no trivial.
+description: Implementar una feature o fix en CabalData siguiendo las convenciones del proyecto. Usar para cualquier cambio de código no trivial.
 ---
 
 Antes de tocar código: leer completo cada archivo mencionado

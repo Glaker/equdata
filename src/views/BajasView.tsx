@@ -1,7 +1,9 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Paper, SimpleGrid, Stack, Text, Title } from '@mantine/core';
 import { useCaballos } from '../hooks/useCaballos';
 import ListadoCaballos from '../components/ListadoCaballos';
+import { CRITERIOS_VACIOS, filtrarCaballos } from '../busqueda';
+import type { CriteriosBusqueda } from '../busqueda';
 import { LABEL_ESTADO_PLURAL } from '../formato';
 import { ESTADOS_INACTIVOS, esCaballoActivo } from '../types';
 
@@ -31,6 +33,12 @@ function BajasView({ campoId, onVerFicha }: Props) {
   // Contrario exacto de la hacienda activa, derivado del mismo helper: si
   // algún día se agrega un estado nuevo, las dos vistas se enteran juntas.
   const bajas = caballos.filter((c) => !esCaballoActivo(c));
+
+  // Los criterios viven en la vista para que el listado sea el mismo
+  // componente controlado que usa Hacienda. Acá no hay orden ni favoritos:
+  // fijar arriba un animal vendido no le sirve a nadie.
+  const [criterios, setCriterios] = useState<CriteriosBusqueda>(CRITERIOS_VACIOS);
+  const visibles = filtrarCaballos(bajas, criterios);
 
   return (
     <Stack gap="md">
@@ -62,6 +70,9 @@ function BajasView({ campoId, onVerFicha }: Props) {
 
       <ListadoCaballos
         caballos={bajas}
+        visibles={visibles}
+        criterios={criterios}
+        onCriterios={setCriterios}
         loading={loading}
         conMotivoBaja
         textoSinAnimales="No hay animales dados de baja."

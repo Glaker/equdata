@@ -1,9 +1,9 @@
 ---
 name: equdata-diseno-y-estructura
 description: >
-  Reglas de diseño visual y principios estructurales de EquData (adaptados de
+  Reglas de diseño visual y principios estructurales de CabalData (adaptados de
   RodeoControl). Consultar SIEMPRE que Claude Code vaya a crear o modificar un
-  componente, vista, modal, hook o tabla de EquData; al decidir cómo mostrar
+  componente, vista, modal, hook o tabla de CabalData; al decidir cómo mostrar
   feedback o errores al usuario; al decidir si ocultar o deshabilitar algo en
   la UI; al evaluar si extraer un hook o duplicar código; o ante pedidos como
   "crear formulario", "agregar botón", "nueva vista", "refactorizar",
@@ -12,7 +12,7 @@ description: >
   arquitectura.
 ---
 
-# Diseño y Estructura — EquData
+# Diseño y Estructura — CabalData
 
 > **Estado**: la matriz de permisos por rol (DUENO / VETERINARIO / CUIDADOR) todavía no
 > está definida. Las reglas que dependen de ella quedan marcadas **PENDIENTE** más abajo,
@@ -34,7 +34,7 @@ mantenerlo como regla no negociable, no solo como estilo actual.
 - Para confirmaciones destructivas (ej. dar de baja un establecimiento, eliminar un
   caballo definitivamente si alguna vez existiera esa acción): usar un `Modal` de Mantine
   con dos botones explícitos ("Sí, borrar" / "Cancelar") y texto claro de qué se pierde.
-  **No usar `prompt()` nativo del navegador ni siquiera como excepción** — en EquData no
+  **No usar `prompt()` nativo del navegador ni siquiera como excepción** — en CabalData no
   dejamos ninguna superficie de UI fuera de nuestro control visual, porque el perfil de
   usuario (baja alfabetización tecnológica) es más sensible a un diálogo nativo del
   navegador que no reconoce.
@@ -115,7 +115,7 @@ duplicar la lista de destinos.
 
 ### 1.9 Componente de lista compartido
 **`src/components/ItemLista.tsx`** exporta `ItemLista` (fila) y `Lista` (contenedor con
-10px de separación). Es la única forma de listar en EquData: reemplazó a las `Table`
+10px de separación). Es la única forma de listar en CabalData: reemplazó a las `Table`
 densas y a los `Paper` ad-hoc.
 
 Forma: texto primario en negrita (identidad) + hasta 2 líneas secundarias tenues +
@@ -137,7 +137,7 @@ señal. No es cosmético para este perfil de usuario.
 ### 1.11 Ayuda contextual
 Un ícono de ayuda ("?") fijo por vista que abre un panel lateral con 2-3 líneas de texto
 explicando esa pantalla, alimentado por un diccionario central de textos. Dado que
-EquData hoy tiene pocas vistas, **no hace falta un onboarding tour tipo wizard todavía**
+CabalData hoy tiene pocas vistas, **no hace falta un onboarding tour tipo wizard todavía**
 — sería sobre-ingeniería para el tamaño actual. Si el número de vistas crece
 significativamente, revisar esta decisión.
 
@@ -146,7 +146,7 @@ significativamente, revisar esta decisión.
 ## 2. Principios estructurales (arquitectura)
 
 ### 2.1 Hooks extraídos desde el principio, no God Component
-EquData ya extrajo `useAuth`, `useEstablecimientos`, `useSuscripcion`, `useCaballos`,
+CabalData ya extrajo `useAuth`, `useEstablecimientos`, `useSuscripcion`, `useCaballos`,
 `useEventos` y `useAgenda` — buen punto de partida. **Mantener el criterio**: en cuanto un
 pedazo de estado se use en 3+ lugares o gane un efecto propio, extraerlo a un hook
 dedicado antes de que `App.tsx` crezca. La ventana para hacerlo barato es ahora, con

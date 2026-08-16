@@ -4,9 +4,16 @@
 // filtrado. NO sabe dibujar un PDF — de eso se ocupa pdf.ts. La separación no
 // es capricho: esto es lo que hay que verificar (los números y los textos), y
 // se puede ejercitar desde un script sin abrir un visor de PDF.
-import { formatoARS, horaArgentina } from './formato';
+import { LABEL_CATEGORIA, formatoARS, horaArgentina, LABEL_ESTADO } from './formato';
+import { tipoMovimientoDeEvento } from './types';
 import type { ActividadItem } from './hooks/useActividad';
-import type { MovimientoCaja } from './types';
+import type {
+  Caballo,
+  CategoriaCaballo,
+  Evento,
+  MovimientoCaja,
+  SexoCaballo,
+} from './types';
 
 // ---------------------------------------------------------------------------
 // Período
@@ -181,10 +188,128 @@ export function descripcionActividad(
   };
 }
 
+// ---------------------------------------------------------------------------
+// Hacienda
+// ---------------------------------------------------------------------------
+
+export const COLUMNAS_HACIENDA = [
+  'Nombre', 'Categoría', 'Sexo', 'Nacimiento', 'Generación', 'Potrero',
+];
+
+export function filasDeHacienda(caballos: Caballo[]): string[][] {
+  return caballos.map((c) => [
+    c.nombre,
+    LABEL_CATEGORIA[c.categoria],
+    c.sexo === 'MACHO' ? 'Macho' : 'Hembra',
+    c.fecha_nacimiento ? fechaCorta(c.fecha_nacimiento) : '',
+    c.generacion ?? '',
+    c.potrero?.nombre ?? '',
+  ]);
+}
+
+/**
+ * Qué filtros había puestos al exportar la hacienda.
+ *
+ * El potrero llega ya resuelto a nombre: acá sólo hay ids, y un informe que
+ * dijera "Potrero: 3f2a-…" no le sirve a nadie.
+ */
+export function descripcionHacienda(
+  criterios: {
+    texto: string;
+    categoria: CategoriaCaballo | null;
+    sexo: SexoCaballo | null;
+    generacion: string | null;
+    soloFavoritos: boolean;
+  },
+  nombrePotrero: string | null,
+): DescripcionInforme {
+  const filtros: string[] = [];
+  if (criterios.texto.trim() !== '') filtros.push(`Búsqueda: "${criterios.texto.trim()}"`);
+  if (criterios.categoria) filtros.push(`Categoría: ${LABEL_CATEGORIA[criterios.categoria]}`);
+  if (criterios.sexo) filtros.push(`Sexo: ${criterios.sexo === 'MACHO' ? 'Macho' : 'Hembra'}`);
+  if (nombrePotrero) filtros.push(`Potrero: ${nombrePotrero}`);
+  if (criterios.generacion) filtros.push(`Generación: ${criterios.generacion}`);
+  // Va declarado como cualquier otro filtro: un listado de 3 animales que no
+  // dice que son sólo los marcados se lee como si el campo tuviera 3.
+  if (criterios.soloFavoritos) filtros.push('Sólo favoritos');
+
+  return { titulo: 'Hacienda activa', filtros };
+}
+
 /**
  * Nombre del archivo. Sin espacios ni tildes: viaja por WhatsApp y por mail.
  * `sufijo` identifica el período exportado ('2026-03', '2026-08-12'…).
  */
 export function nombreDeArchivo(base: string, sufijo: string): string {
   return `${base}-${sufijo}.pdf`;
+}
+
+// ---------------------------------------------------------------------------
+// Ficha individual del caballo
+// ---------------------------------------------------------------------------
+
+/**
+ * Los datos del animal como pares rótulo/valor, en el orden en que se leen en
+ * la ficha. El PDF los dibuja en dos columnas.
+ *
+ * `edad` y `sanidad` llegan ya calculados desde `ficha.ts`: este módulo arma
+ * los textos del informe, no deriva datos.
+ */
+export function datosDeFicha(
+  caballo: Caballo,
+  extra: { edad: string | null; altaEnSistema: string },
+): [string, string][] {
+  const g = (v: string | null | undefined) => (v && v !== '' ? v : '—');
+
+  return [
+    ['Categoría', LABEL_CATEGORIA[caballo.categoria]],
+    ['Sexo', caballo.sexo === 'MACHO' ? 'Macho' : 'Hembra'],
+    ['Generación', g(caballo.generacion)],
+    ['Fecha de nacimiento', caballo.fecha_nacimiento ? fechaCorta(caballo.fecha_nacimiento) : '—'],
+    ['Edad', g(extra.edad)],
+    ['Pelaje', g(caballo.pelaje)],
+    ['Raza', g(caballo.raza)],
+    ['Tipo de origen', caballo.tipo_origen],
+    ['Potrero', g(caballo.potrero?.nombre)],
+    ['Microchip', g(caballo.microchip)],
+    ['Alta en el sistema', extra.altaEnSistema],
+    ['Estado', LABEL_ESTADO[caballo.estado]],
+  ];
+}
+
+/** Padre, madre y —según el origen— receptora y dador. */
+export function genealogiaDeFicha(caballo: Caballo): [string, string][] {
+  const g = (v: string | null | undefined) => (v && v !== '' ? v : '—');
+  const filas: [string, string][] = [
+    ['Padre', g(caballo.padre?.nombre)],
+    ['Madre', g(caballo.madre?.nombre)],
+  ];
+  if (caballo.tipo_origen === 'EMBRION') {
+    filas.push(['Receptora', g(caballo.receptora?.nombre)]);
+    filas.push(['Dador', g(caballo.dador?.nombre)]);
+  }
+  if (caballo.tipo_origen === 'CLON') filas.push(['Dador', g(caballo.dador?.nombre)]);
+  return filas;
+}
+
+export const COLUMNAS_EVENTOS_FICHA = ['Fecha', 'Tipo', 'Descripción', 'Resultado', 'Monto'];
+
+/**
+ * Los eventos del animal, más nuevos primero.
+ *
+ * El signo del importe sale de `tipoMovimientoDeEvento()` y no de un literal:
+ * en una VENTA la columna `costo` guarda el precio de venta, que ENTRA.
+ */
+export function filasDeEventosFicha(eventos: Evento[]): string[][] {
+  return [...eventos]
+    .sort((a, b) => b.fecha_evento.localeCompare(a.fecha_evento))
+    .map((ev) => [
+      fechaCorta(ev.fecha_evento),
+      ev.tipo,
+      ev.descripcion ?? '',
+      ev.resultado ?? '',
+      ev.costo
+        ? montoConSigno(Number(ev.costo), tipoMovimientoDeEvento(ev.tipo) === 'INGRESO')
+        : '',
+    ]);
 }

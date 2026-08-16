@@ -2,9 +2,23 @@
 <html lang="es">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <!--
+      Favicon generado a partir de public/favicon-origen.png, que NO es el
+      mismo archivo que el logo del header (public/logo-cabaldata.png). Es a
+      propósito: la pestaña lo dibuja a 16px, y ahí la versión de línea del
+      logo se convierte en una mancha. La del favicon va rellena, que a ese
+      tamaño se lee como una figura sólida.
+
+      Se sirven los PNG de 64 y 180 y no el original de 1254px: mandar casi un
+      mega para un ícono de 16px castiga la primera carga.
+
+      SI CAMBIA EL FAVICON: se reemplaza favicon-origen.png y se REGENERAN los
+      dos tamaños. Pisar sólo el archivo grande no hace nada.
+    -->
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>EquData</title>
+    <title>CabalData</title>
   </head>
   <body>
     <div id="root"></div>

@@ -242,7 +242,7 @@ function MiCuentaView({
           <FilaSeguridad
             titulo="Email"
             valor={email}
-            ayuda="Es con el que entrás a EquData."
+            ayuda="Es con el que entrás a CabalData."
             boton={(
               <Button
                 variant="default"

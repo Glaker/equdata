@@ -23,7 +23,6 @@ import {
   erroresDuplicados,
   erroresGenealogia,
   esquemaCaballo,
-  microchipObligatorioPorRaza,
   sinError,
   validar,
 } from '../validaciones';
@@ -218,6 +217,7 @@ function CaballoForm({ campoId, caballo, titulo, textoBoton, onVolver, onGuardar
           />
           <TextInput
             label="Fecha de nacimiento"
+            required
             type="date"
             value={form.fecha_nacimiento}
             onChange={(e) => set('fecha_nacimiento')(e.currentTarget.value)}
@@ -225,6 +225,7 @@ function CaballoForm({ campoId, caballo, titulo, textoBoton, onVolver, onGuardar
           />
           <TextInput
             label="Generación"
+            required
             placeholder="P-24"
             description="Texto libre — no se calcula automáticamente."
             value={form.generacion}
@@ -233,6 +234,7 @@ function CaballoForm({ campoId, caballo, titulo, textoBoton, onVolver, onGuardar
           />
           <TextInput
             label="Pelaje"
+            required
             placeholder="Alazán"
             value={form.pelaje}
             onChange={(e) => set('pelaje')(e.currentTarget.value)}
@@ -240,18 +242,15 @@ function CaballoForm({ campoId, caballo, titulo, textoBoton, onVolver, onGuardar
           />
           <TextInput
             label="Raza"
+            required
             placeholder="Árabe"
-            description={
-              microchipObligatorioPorRaza(form.raza)
-                ? 'Microchip obligatorio para esta raza.'
-                : undefined
-            }
             value={form.raza}
             onChange={(e) => set('raza')(e.currentTarget.value)}
             error={errores.raza}
           />
           <TextInput
             label="Microchip"
+            required
             placeholder="123456789012345"
             description="15 dígitos."
             value={form.microchip}
@@ -260,6 +259,7 @@ function CaballoForm({ campoId, caballo, titulo, textoBoton, onVolver, onGuardar
           />
           <Select
             label="Potrero"
+            required
             placeholder="Sin asignar"
             clearable
             data={potreros.map((p) => ({ value: p.id, label: p.nombre }))}
@@ -275,6 +275,7 @@ function CaballoForm({ campoId, caballo, titulo, textoBoton, onVolver, onGuardar
 
         <Select
           label="Tipo de origen"
+          required
           mb="md"
           data={[
             { value: 'NATURAL', label: 'Natural' },
@@ -290,6 +291,7 @@ function CaballoForm({ campoId, caballo, titulo, textoBoton, onVolver, onGuardar
             <>
               <Select
                 label="Padre"
+                required
                 placeholder="Seleccioná (macho)"
                 clearable
                 data={opciones('MACHO', form.padre_id)}
@@ -299,6 +301,7 @@ function CaballoForm({ campoId, caballo, titulo, textoBoton, onVolver, onGuardar
               />
               <Select
                 label="Madre"
+                required
                 placeholder="Seleccioná (hembra)"
                 clearable
                 data={opciones('HEMBRA', form.madre_id)}
@@ -313,6 +316,7 @@ function CaballoForm({ campoId, caballo, titulo, textoBoton, onVolver, onGuardar
             <>
               <Select
                 label="Receptora"
+                required
                 placeholder="Seleccioná (hembra)"
                 clearable
                 data={opciones('HEMBRA', form.receptora_id)}
@@ -322,6 +326,7 @@ function CaballoForm({ campoId, caballo, titulo, textoBoton, onVolver, onGuardar
               />
               <Select
                 label="Dador"
+                required
                 placeholder="Seleccioná (macho)"
                 clearable
                 data={opciones('MACHO', form.dador_id)}
@@ -335,6 +340,7 @@ function CaballoForm({ campoId, caballo, titulo, textoBoton, onVolver, onGuardar
           {form.tipo_origen === 'CLON' && (
             <Select
               label="Dador"
+              required
               placeholder="Seleccioná (macho)"
               clearable
               data={opciones('MACHO', form.dador_id)}
