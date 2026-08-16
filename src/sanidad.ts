@@ -48,7 +48,7 @@ export interface EstadoSanidad {
   vencida: boolean;
   /**
    * Nunca se registró la práctica. NO es lo mismo que vencida: un campo que
-   * recién empieza a usar EquData no tiene historial cargado, y tratar eso
+   * recién empieza a usar CabalData no tiene historial cargado, y tratar eso
    * como "42 animales vencidos" sería mentirle al usuario.
    */
   sinRegistro: boolean;

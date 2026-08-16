@@ -1,4 +1,4 @@
-# Backlog — EquData
+# Backlog — CabalData
 > Se actualiza seguido. A diferencia de CLAUDE.md (reglas estables), este
 > archivo cambia todo el tiempo.
 **Solo Gero:** ( pq no se puede compartir el acceso a supabase, igualmente gran parte de la bdd ya la hice )
@@ -17,6 +17,10 @@
 6. una vez hecha la tarea ahcer un resumen chico en HECHO.md con la fecha de realizacion
 
 ## pendiente gero
+
+- **APLICAR LA MIGRACIÓN `010_croquis.sql`.** Sin esto el croquis no guarda nada y el botón de subir foto falla. Crea la columna `caballos.croquis` y el PRIMER bucket de Storage del proyecto (`croquis`: privado, 5 MB, sólo PNG/JPG/WEBP) con sus cuatro policies. El bucket se crea desde el SQL — no hace falta tocar el dashboard.
+- **APLICAR LA MIGRACIÓN `011_potrero_desde.sql`.** Agrega `caballos.potrero_desde` y el trigger que la mantiene. Sin esto, la tarjeta "Días en potrero actual" de la ficha muestra un guión para todos los animales (no rompe nada, sólo no tiene el dato).
+- **Poner la plantilla de reseña en `public/plantilla-croquis.png`.** Es el dibujo del caballo sobre el que marca el veterinario cuando no sube una foto. Mientras no esté, el croquis cae a una hoja en blanco: se puede dibujar igual, pero sin la silueta de referencia.
 
 ### Grandes pendientes (arquitectura — orden de prioridad y conveniencia)
 
@@ -198,35 +202,23 @@ de Supabase, porque los default privileges quedaron revocados para
 
 ## TAREAS PARA ARRANCAR 
 
-- mejoras funcionales/ esteticas: 
-  (si no saben como mejorar una vista de un apartado le sacan captura 
-  y le consultan a la ia, por fuera de la ia de la terminal por buenas practicas de disenio, etc.)
-  - que todos los campos cuando das de alta un caballo sean OBLIGATORIOS.
+- **Campos del mockup de la ficha que necesitan datos que hoy no existen.** Se dejaron afuera a propósito en vez de inventarlos: **Estado reproductivo** (columna nueva en `caballos`), **Estado corporal** (idem, o un evento de condición corporal), **"Responsable" de cada evento** con su avatar (`eventos` no guarda quién lo cargó — hace falta un `user_id`). Mientras tanto el Resumen muestra Eventos del mes, Días en el sistema y Próxima tarea, que sí son reales.
+
+- Mejoras funcionales/ esteticas: 
+  (si no saben como mejorar una vista de un apartado le sacan captura  y le consultan a la ia, por fuera de la ia de la terminal por buenas practicas de disenio, etc.)
   - Registro de actividad sea no solo el dia sino la hora, ver si se puede agregar mas filtros
-  - AUDITORIA: que las ultimas actividades lleven 
-        QUIEN LAS HIZO(ROL) FECHA Y HORA.
+  - AUDITORIA: FALTA ROL PERO ESO ES A FUTURO.
   - descargar un excel de la hacienda. 
-  - sacar o mejorar el recuento de animales de arriba, mejorar el boton de nuevo animal 
   - mejorar las cards de los caballos, simualar que es una tabla, que tenga mas info y mas legible
 
+- Opción "Sin registro" en padre/madre/potrero del alta: hoy son obligatorios sin excepción, así que un establecimiento recién creado NO puede cargar su primer animal (no hay ningún caballo para elegir como padre). La salida es una opción explícita en el select, no aflojar la validación.
 
-- Filtro por tipo de evento en el historial de la Ficha: cuando un
-  animal tiene muchos eventos cargados, poder filtrar por tipo
-  (VACUNACION, TRATAMIENTO, etc.) usando el mismo enum TipoEvento
-  que ya existe.
 
-- Ficha individual en PDF: informes.ts/pdf.ts ya tiene el patrón
-  armado para los informes generales — extenderlo a un PDF de un
-  solo animal (útil para llevar a una feria o mostrarle a un
-  comprador).
-
-- QA de responsive: revisar cada vista en un celular real (no en
-  el navegador achicado) y reportar lo que se vea mal — no es
-  código, pero es tan valioso como el resto.
+- QA de responsive: revisar cada vista en un celular real (no en el navegador achicado) y reportar lo que se vea mal 
 
 - Próximos partos en el dashboard (ver "a confirmar" arriba — necesita la fecha de servicio)
-- Pasada de estética general (seguir skill equdata-diseno-y-estructura)
-    mejorar (sigan el estilo de la pagina) los disenios por seccion para no hacer un pr grande 
+
+- Pasada de estética general (seguir skill equdata-diseno-y-estructura) mejorar (sigan el estilo de la pagina) los disenios por seccion para no hacer un pr grande 
 - Limpiar los 2 errores de `no-explicit-any` que tienen roto `npm run lint`
 - `CajaView` (líneas ~60 y ~103) todavía usa
   `new Date().toISOString()` para el default de fecha, que después de las 21hs

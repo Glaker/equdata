@@ -153,8 +153,8 @@ function MiPlanView({
   const hayCatalogo = planes.length > 0;
 
   const mensajeContacto = esTitular
-    ? `Hola! Quiero activar un plan en EquData. Mi campo es "${nombreCampo}" y mi ID de cuenta es ${userId.substring(0, 8)}.`
-    : `Hola! Consulto por el plan del campo "${nombreCampo}" en EquData.`;
+    ? `Hola! Quiero activar un plan en CabalData. Mi campo es "${nombreCampo}" y mi ID de cuenta es ${userId.substring(0, 8)}.`
+    : `Hola! Consulto por el plan del campo "${nombreCampo}" en CabalData.`;
 
   return (
     <Stack gap="md">
@@ -298,7 +298,7 @@ function MiPlanView({
               </Button>
               <Button
                 component="a"
-                href={`mailto:${EMAIL_SOPORTE}?subject=${encodeURIComponent('Plan EquData')}&body=${encodeURIComponent(mensajeContacto)}`}
+                href={`mailto:${EMAIL_SOPORTE}?subject=${encodeURIComponent('Plan CabalData')}&body=${encodeURIComponent(mensajeContacto)}`}
                 leftSection={<IconMail size={20} />}
                 variant="light"
                 color="marino"

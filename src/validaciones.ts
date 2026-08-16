@@ -60,8 +60,20 @@ const opcionEntre = <T extends string>(valores: T[], falta: string) =>
     .min(1, falta)
     .refine((v): v is T => (valores as string[]).includes(v), 'Valor inválido.');
 
+/**
+ * Texto obligatorio que NO admite números.
+ *
+ * Para campos que describen algo con palabras —pelaje, raza—: "Alazán" o
+ * "Cuarto de Milla" no llevan cifras, y un "3" ahí adentro es siempre un
+ * dedazo o un campo rellenado de apuro. La generación queda afuera de esta
+ * regla a propósito: "P-24" es justamente un código con número.
+ */
 const textoObligatorio = (falta: string, max: number) =>
   z.string().trim().min(1, falta).max(max, `Máximo ${max} caracteres.`);
+
+const textoSinNumeros = (falta: string, max: number, queEs: string) =>
+  textoObligatorio(falta, max)
+    .refine((v) => !/[0-9]/.test(v), `${queEs} no puede tener números.`);
 
 /** Texto libre: se recorta y el vacío se guarda como NULL, no como "". */
 const textoOpcional = (max: number) =>
@@ -110,17 +122,21 @@ const fechaObligatoria = (falta: string) =>
     .regex(FORMATO_FECHA, 'Fecha inválida.')
     .refine(anioSensato, `El año tiene que estar entre ${ANIO_MIN} y ${ANIO_MAX}.`);
 
-/** Fecha de nacimiento, opcional pero acotada a la ventana de arriba. */
-const fechaNacimiento = () =>
-  z.union([
-    z.literal(''),
-    z.string()
-      .regex(FORMATO_FECHA, 'Fecha inválida.')
-      .refine(
-        anioDeNacimiento,
-        `El año de nacimiento tiene que estar entre ${NACIMIENTO_DESDE} y ${ANIO_ACTUAL}.`,
-      ),
-  ]).transform((v) => (v === '' ? null : v));
+/**
+ * Fecha de nacimiento OBLIGATORIA, con la misma ventana que la opcional.
+ *
+ * OJO con la combinación: obligatoria + ventana de 20 años significa que un
+ * animal comprado de más de 20 años no se puede cargar de ninguna manera. Si
+ * aparece el caso, lo que hay que subir es ANIOS_HACIA_ATRAS.
+ */
+const fechaNacimientoObligatoria = () =>
+  z.string()
+    .min(1, 'La fecha de nacimiento es obligatoria.')
+    .regex(FORMATO_FECHA, 'Fecha inválida.')
+    .refine(
+      anioDeNacimiento,
+      `El año de nacimiento tiene que estar entre ${NACIMIENTO_DESDE} y ${ANIO_ACTUAL}.`,
+    );
 
 const idOpcional = () => z.uuid('Selección inválida.').nullable();
 
@@ -131,40 +147,45 @@ const idOpcional = () => z.uuid('Selección inválida.').nullable();
 export const MICROCHIP_DIGITOS = 15;
 
 /**
- * Razas exceptuadas de microchip obligatorio (regla de CLAUDE.md).
- * La comparación ignora mayúsculas y tildes — venía así del formulario.
+ * Microchip OBLIGATORIO, siempre 15 dígitos.
+ *
+ * OJO: esto ANULA la excepción de Criollo y Mestizo que documenta CLAUDE.md.
+ * Fue decisión explícita —"que todos los campos sean obligatorios"—, pero es
+ * una regla de negocio que cambió, no un detalle: si vuelve a haber criollos
+ * sin chip, lo que hay que revisar es esta pieza.
  */
-const RAZAS_SIN_MICROCHIP_OBLIGATORIO = ['criollo', 'mestizo'];
-
-export const microchipObligatorioPorRaza = (raza: string): boolean => {
-  const normalizada = normalizarTexto(raza);
-  return normalizada !== '' && !RAZAS_SIN_MICROCHIP_OBLIGATORIO.includes(normalizada);
-};
-
-/**
- * Microchip: se guardan SÓLO los dígitos. El usuario puede tipearlo con
- * puntos o guiones (el formulario ya lo aceptaba así), pero a la base va
- * normalizado — si no, dos cargas del mismo chip con distinta puntuación
- * quedan como dos chips distintos y no hay forma de detectar el duplicado.
- */
-const microchip = z.string()
+const microchipObligatorio = z.string()
   .transform(soloDigitos)
+  .refine((v) => v !== '', 'El microchip es obligatorio.')
   .refine(
     (v) => v === '' || v.length === MICROCHIP_DIGITOS,
     `El microchip debe tener ${MICROCHIP_DIGITOS} dígitos.`,
-  )
-  .transform((v) => (v === '' ? null : v));
+  );
 
+/**
+ * Esquema del formulario de caballo, con TODOS los campos obligatorios.
+ *
+ * No hay excepciones por lo que exista en el campo: si un caballo se carga sin
+ * padre, sin madre o sin potrero, la ficha queda incompleta y la genealogía no
+ * sirve para nada. Decisión de Tomás, tomada dos veces.
+ *
+ * CONSECUENCIA CONOCIDA: un establecimiento recién creado no tiene ningún
+ * caballo cargado, así que el PRIMER animal no se puede dar de alta hasta que
+ * haya un macho y una hembra para elegir como padres. Cuando aparezca el caso,
+ * la salida es una opción explícita "Sin registro" en los selects, no aflojar
+ * esta regla en silencio.
+ */
 export const esquemaCaballo = z.object({
   nombre: textoObligatorio('El nombre es obligatorio.', 80),
   sexo: opcionEntre(SEXOS, 'El sexo es obligatorio.'),
   categoria: opcionEntre(CATEGORIAS, 'La categoría es obligatoria.'),
   tipo_origen: opcionEntre(ORIGENES, 'El tipo de origen es obligatorio.'),
-  fecha_nacimiento: fechaNacimiento(),
-  pelaje: textoOpcional(60),
-  raza: textoOpcional(60),
-  generacion: textoOpcional(20),
-  microchip,
+  fecha_nacimiento: fechaNacimientoObligatoria(),
+  pelaje: textoSinNumeros('El pelaje es obligatorio.', 60, 'El pelaje'),
+  raza: textoSinNumeros('La raza es obligatoria.', 60, 'La raza'),
+  generacion: textoObligatorio('La generación es obligatoria.', 20),
+  microchip: microchipObligatorio,
+  // Las observaciones NO entran: son notas libres, no un dato del animal.
   notas: textoOpcional(2000),
   padre_id: idOpcional(),
   madre_id: idOpcional(),
@@ -172,20 +193,11 @@ export const esquemaCaballo = z.object({
   dador_id: idOpcional(),
   potrero_id: idOpcional(),
 })
-  // Cross-field: depende de dos campos a la vez, por eso va acá y no en el
-  // campo suelto. El error se cuelga de `microchip`, que es el input que el
-  // usuario tiene que ir a completar.
   .superRefine((valores, ctx) => {
-    if (valores.raza && microchipObligatorioPorRaza(valores.raza) && !valores.microchip) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['microchip'],
-        message: 'El microchip es obligatorio para esta raza (sólo Criollo y Mestizo quedan exceptuados).',
-      });
-    }
+    const falta = (campo: string, mensaje: string) =>
+      ctx.addIssue({ code: 'custom', path: [campo], message: mensaje });
 
-    // Coherencia categoría/sexo. Va acá y no en el campo suelto porque
-    // depende de los dos a la vez.
+    // Coherencia categoría/sexo.
     //
     // OJO: Zod corre este bloque AUNQUE la validación de los campos de adentro
     // haya fallado, así que `sexo` puede llegar vacío. Sin este guard,
@@ -194,13 +206,27 @@ export const esquemaCaballo = z.object({
     const categoriasDelSexo = CATEGORIAS_POR_SEXO[valores.sexo];
     if (categoriasDelSexo && valores.categoria
         && !categoriasDelSexo.includes(valores.categoria)) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['categoria'],
-        message: valores.sexo === 'MACHO'
-          ? 'Un macho puede ser Padrillo, Capado o Potrillo.'
-          : 'Una hembra puede ser Yegua, Potrilla o Yegua receptora.',
-      });
+      falta('categoria', valores.sexo === 'MACHO'
+        ? 'Un macho puede ser Padrillo, Capado o Potrillo.'
+        : 'Una hembra puede ser Yegua, Potrilla o Yegua receptora.');
+    }
+
+    if (!valores.potrero_id) falta('potrero_id', 'El potrero es obligatorio.');
+
+    // La genealogía se exige SÓLO por los campos que el formulario muestra
+    // para ese tipo de origen: un clon no tiene padre ni madre, y pedírselos
+    // sería exigir un dato que ni siquiera está en pantalla.
+    const origen = valores.tipo_origen;
+
+    if (origen === 'NATURAL' || origen === 'EMBRION') {
+      if (!valores.padre_id) falta('padre_id', 'El padre es obligatorio.');
+      if (!valores.madre_id) falta('madre_id', 'La madre es obligatoria.');
+    }
+    if (origen === 'EMBRION' && !valores.receptora_id) {
+      falta('receptora_id', 'La receptora es obligatoria.');
+    }
+    if ((origen === 'EMBRION' || origen === 'CLON') && !valores.dador_id) {
+      falta('dador_id', 'El dador es obligatorio.');
     }
   });
 

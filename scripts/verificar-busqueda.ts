@@ -7,6 +7,8 @@
 import {
   CRITERIOS_VACIOS,
   SIN_POTRERO,
+  conFavoritosArriba,
+  ordenarCaballos,
   coincideTexto,
   contarFiltros,
   filtrarCaballos,
@@ -15,6 +17,7 @@ import {
   opcionesDePotrero,
 } from '../src/busqueda';
 import { ESTADOS_INACTIVOS } from '../src/types';
+import type { Orden } from '../src/busqueda';
 import type { Caballo } from '../src/types';
 
 let fallos = 0;
@@ -153,6 +156,92 @@ console.log('\nFiltro de estado (listado de bajas)');
     contarFiltros({ ...CRITERIOS_VACIOS, estado: 'MUERTO' }) === 1);
   chequear('ESTADOS_INACTIVOS cubre las tres opciones del select',
     ESTADOS_INACTIVOS.length === 3, ESTADOS_INACTIVOS);
+}
+
+console.log('\nOrden');
+{
+  const conEdad: Caballo[] = [
+    caballo({ id: 'v', nombre: 'Viejo', fecha_nacimiento: '2010-01-01' }),
+    caballo({ id: 'j', nombre: 'Joven', fecha_nacimiento: '2024-06-01' }),
+    caballo({ id: 'm', nombre: 'Medio', fecha_nacimiento: '2018-03-15' }),
+    caballo({ id: 's', nombre: 'Anonimo', fecha_nacimiento: null }),
+  ];
+  const orden = (o: Orden) => ordenarCaballos(conEdad, o).map((c) => c.id).join(',');
+
+  chequear('por nombre, alfabético', orden('nombre') === 's,j,m,v', orden('nombre'));
+  chequear('más viejos primero', orden('masViejos') === 'v,m,j,s', orden('masViejos'));
+  chequear('más jóvenes primero', orden('masJovenes') === 'j,m,v,s', orden('masJovenes'));
+
+  // El borde que arruina la lista: sin fecha, ordenado como cadena vacía,
+  // el animal quedaría PRIMERO en "más viejos" — la app diría que el más
+  // viejo del campo es uno del que no sabemos nada.
+  chequear('sin fecha va al final en "más viejos"', orden('masViejos').endsWith('s'));
+  chequear('sin fecha va al final TAMBIÉN en "más jóvenes"', orden('masJovenes').endsWith('s'));
+
+  chequear('no muta la lista original', conEdad[0].id === 'v');
+  chequear('lista vacía no rompe', ordenarCaballos([], 'masViejos').length === 0);
+}
+
+console.log('\nFavoritos');
+{
+  const lista: Caballo[] = [
+    caballo({ id: 'a', nombre: 'Alfa', fecha_nacimiento: '2020-01-01' }),
+    caballo({ id: 'b', nombre: 'Beta', fecha_nacimiento: '2012-01-01' }),
+    caballo({ id: 'c', nombre: 'Gama', fecha_nacimiento: '2023-01-01' }),
+  ];
+  const con = (favs: string[], o: Orden) =>
+    conFavoritosArriba(lista, favs, o).map((c) => c.id).join(',');
+
+  chequear('sin favoritos ordena normal', con([], 'masViejos') === 'b,a,c', con([], 'masViejos'));
+  chequear('el favorito sube al tope', con(['c'], 'masViejos') === 'c,b,a', con(['c'], 'masViejos'));
+
+  // Lo que pidió Tomás: cambiar el orden NO tiene que mover a los favoritos.
+  chequear('el favorito queda arriba con cualquier orden',
+    con(['c'], 'masJovenes').startsWith('c') && con(['c'], 'nombre').startsWith('c'));
+  chequear('el resto sí cambia con el orden',
+    con(['c'], 'masViejos') === 'c,b,a' && con(['c'], 'masJovenes') === 'c,a,b',
+    con(['c'], 'masJovenes'));
+
+  chequear('varios favoritos van entre ellos por nombre, no por edad',
+    con(['b', 'c'], 'masViejos') === 'b,c,a', con(['b', 'c'], 'masViejos'));
+  chequear('un favorito que no está en la lista se ignora',
+    con(['zzz'], 'nombre') === 'a,b,c');
+  // Con TODOS marcados no hay nada que separar, así que manda el orden
+  // elegido. Es el caso de "Sólo favoritos": si se forzara el alfabético, el
+  // botón de ordenar dejaría de hacer efecto justo ahí.
+  chequear('todos favoritos: manda el orden elegido, no el alfabético',
+    con(['a', 'b', 'c'], 'masJovenes') === con([], 'masJovenes'),
+    con(['a', 'b', 'c'], 'masJovenes'));
+
+  console.log('\nFiltro "Sólo favoritos"');
+  {
+    const soloFav = { ...CRITERIOS_VACIOS, soloFavoritos: true };
+    const ids2 = (cs: typeof lista) => cs.map((c) => c.id).join(',');
+
+    chequear('deja sólo los marcados',
+      ids2(filtrarCaballos(lista, soloFav, ['a', 'c'])) === 'a,c',
+      ids2(filtrarCaballos(lista, soloFav, ['a', 'c'])));
+    chequear('sin ninguno marcado no queda nada',
+      filtrarCaballos(lista, soloFav, []).length === 0);
+    chequear('apagado no filtra nada',
+      filtrarCaballos(lista, CRITERIOS_VACIOS, ['a']).length === lista.length);
+
+    // Se combina con el resto, no los reemplaza.
+    const favYHembra = { ...soloFav, sexo: 'HEMBRA' as const };
+    const r = filtrarCaballos(lista, favYHembra, ['a', 'b', 'c']);
+    chequear('se combina con los otros filtros',
+      r.every((c) => c.sexo === 'HEMBRA') && r.length < lista.length, ids2(r));
+
+    chequear('cuenta como filtro puesto', contarFiltros(soloFav) === 1);
+    chequear('y "Limpiar todo" lo apaga', CRITERIOS_VACIOS.soloFavoritos === false);
+  }
+
+  // Los filtros SÍ los afectan: la lista llega ya filtrada, así que un
+  // favorito que no pasa el filtro simplemente no está.
+  const soloHembras = filtrarCaballos(lista, { ...CRITERIOS_VACIOS, sexo: 'HEMBRA' });
+  chequear('un favorito que no pasa el filtro no aparece',
+    conFavoritosArriba(soloHembras, ['a'], 'nombre').length === 0,
+    soloHembras.length);
 }
 
 console.log('\nOpciones derivadas de la lista');

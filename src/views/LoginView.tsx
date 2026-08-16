@@ -13,7 +13,7 @@ import {
   Title,
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
-import LogoEquData from '../components/LogoEquData';
+import LogoCabalData from '../components/LogoCabalData';
 import { NAV_ACENTO, NAV_COLOR_INACTIVO } from '../navegacion';
 import { esquemaCredenciales, sinError, validar } from '../validaciones';
 import type { ErroresCampo } from '../validaciones';
@@ -97,7 +97,7 @@ function LoginView({ signIn, signUp, enviarResetPassword }: Props) {
       {/*
         Panel de marca. Al costado en desktop, banda compacta arriba en mobile.
         Es el único lugar de toda la app donde se le puede explicar a alguien
-        que llega por primera vez qué es EquData — adentro ya se asume que sabe.
+        que llega por primera vez qué es CabalData — adentro ya se asume que sabe.
       */}
       <Stack
         className={classes.panel}
@@ -110,7 +110,7 @@ function LoginView({ signIn, signUp, enviarResetPassword }: Props) {
         justify="center"
       >
         <Box className={classes.logo}>
-          <LogoEquData size={88} />
+          <LogoCabalData size={168} sobreOscuro />
         </Box>
 
         <Title
@@ -120,7 +120,7 @@ function LoginView({ signIn, signUp, enviarResetPassword }: Props) {
           fz={{ base: '2.5rem', sm: '3.75rem' }}
           lh={1.05}
         >
-          EquData
+          CabalData
         </Title>
 
         {/* Debajo de la marca y más chica: acompaña, no compite. */}

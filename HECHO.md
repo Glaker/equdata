@@ -1,3 +1,192 @@
+## Hecho — días en el potrero y ajuste del Resumen (16/08/2026)
+
+Migración `011_potrero_desde.sql`, **PENDIENTE DE APLICAR** (ver TAREAS.md).
+
+- **"Días en el sistema" pasó a "Días en potrero actual".** Ese dato NO se
+  podía calcular: `caballos.potrero_id` guarda dónde está el animal hoy y nada
+  más. Se agregó `caballos.potrero_desde`, que **escribe un trigger** y no el
+  cliente — el potrero se puede cambiar desde varios lugares y cada uno tendría
+  que acordarse de tocar la fecha; en la base no se puede desincronizar.
+- El trigger usa `IS DISTINCT FROM` (con `<>`, pasar de un potrero a NULL daba
+  NULL y el cambio se escapaba) y **conserva la fecha cuando el potrero no
+  cambió**: sin eso, corregir un microchip reseteaba el contador y el animal
+  aparecía recién llegado.
+- Los animales ya cargados se rellenaron con `created_at`, que es una cota real
+  —no pudo entrar al potrero antes de existir en el sistema— y no un invento.
+  Los que no tienen potrero quedan en NULL y muestran un guión: **un "0 días"
+  para un animal sin potrero es falso**, y no se distinguiría de uno movido hoy.
+- **La fecha de "Próxima tarea" ya no se sale de la tarjeta.** Con tres tiles en
+  una columna de ~400px cada uno queda en ~110px, y el padding grande dejaba
+  menos de 80px útiles. Se bajó el padding, la cifra y el rótulo, y la fecha va
+  con `nowrap`: partida en dos líneas dejaba de leerse como una fecha.
+
+## Hecho — ajustes de la ficha del caballo (16/08/2026)
+
+Segunda pasada sobre el rediseño, siguiendo la referencia de Tomás.
+
+- **Salud y manejo dice "Sin registro" en vez de un guión.** El guión se lee
+  como "falta cargar este dato"; lo cierto es que la práctica nunca se hizo o
+  nunca se anotó. Y no se pinta de rojo: sin registro NO es vencida.
+- **Resumen más grande y con color vivo:** tarjetas con borde, ícono en pastilla
+  llena y cifra de 2rem. Verde = actividad, dorado = tiempo, violeta = lo que
+  viene. El texto va en el tono 8 de cada color porque sobre fondo teñido
+  `dimmed` cae por debajo de 4.5:1.
+- **Botón "Exportar caballo"** debajo del Resumen: genera el PDF de la ficha
+  individual con datos, genealogía e historial completo.
+  `datosDeFicha()` / `genealogiaDeFicha()` / `filasDeEventosFicha()` en
+  `informes.ts`, dibujo en `descargarFichaCaballo()` de `pdf.ts`. Exporta
+  **todos** los eventos y no los filtrados: es el documento del animal, no un
+  informe de pantalla.
+- **El historial pasó a línea de tiempo de verdad:** los puntos de color ahora
+  van unidos por una línea vertical. Sueltos se leían como viñetas. La línea no
+  baja del último punto, para no sugerir que hay más eventos abajo.
+- **El croquis sin plantilla ni foto ya no es una hoja en blanco:** se dibuja
+  sobre una silueta de caballo en gris claro. Es un respaldo — la plantilla de
+  reseña real (`public/plantilla-croquis.png`) le gana en cuanto exista.
+
+## Hecho — rediseño de la ficha del caballo (16/08/2026)
+
+Rehecha entera siguiendo el mockup de Tomás, sin tocar el navbar.
+
+- **Dos columnas en escritorio.** Izquierda: Datos principales, Genealogía,
+  Salud y manejo, Historial de eventos. Derecha: el croquis y el Resumen. En
+  mobile se apila y el croquis queda abajo — a campo se buscan los datos
+  primero.
+- Cada tarjeta lleva **ícono en pastilla + título**, y "Datos principales" pasó
+  a una grilla de tres columnas separada por líneas.
+- **El croquis se dibuja en un modal grande y centrado** (pantalla completa en
+  el celular). En la ficha se ve chico y sólo para mirar: marcar un remolino
+  con el dedo dentro de una columna de 300px es imposible. La superficie de
+  dibujo es un solo componente usado en los dos lugares, para que el croquis no
+  se vea distinto según dónde se lo mire.
+- **Historial de eventos con buscador, filtro por tipo y orden.** El buscador
+  usa `coincideEnCampos()`, el mismo de Hacienda, Agenda y Caja. Las filas
+  pasaron a línea de tiempo: punto de color al margen, fecha, badge del tipo,
+  descripción e importe.
+- **Se terminaron los enums crudos en la ficha.** Antes se leía
+  `YEGUA_RECEPTORA`, `DESPARASITACION` y `NATURAL`; era la única pantalla que
+  seguía mostrándolos, contra la regla de CLAUDE.md.
+- **Campos nuevos, todos derivados** (`src/ficha.ts`, con
+  `scripts/verificar-ficha.ts`): **Edad** (en meses hasta el año), **Alta en el
+  sistema**, últimas vacunación y desparasitación con su estado, eventos
+  registrados, y el Resumen de tres cifras.
+- **Nada se inventa.** Donde falta el dato va un guión, y "sin registro" NO se
+  pinta como vencido: un animal recién cargado no tiene historial y decirle que
+  está vencido es falso.
+
+**Del mockup quedó afuera lo que no tiene de dónde salir** (ver TAREAS.md):
+Estado reproductivo, Estado corporal, "Responsable" de cada evento con su
+avatar, y "Días en potrero actual" —que necesita historial de cambios de
+potrero, y hoy sólo se guarda el potrero actual—. En su lugar van cifras
+reales: Días en el sistema y Próxima tarea.
+
+## Hecho — croquis / reseña gráfica del caballo (16/08/2026)
+
+Migración `010_croquis.sql`, **PENDIENTE DE APLICAR** (ver TAREAS.md). Trae dos
+cosas: la columna `caballos.croquis` y el **primer bucket de Storage del
+proyecto** — hasta hoy la app no subía ningún archivo.
+
+- El veterinario dibuja sobre la **plantilla que trae la app** o sobre una
+  **foto del animal** que suba él, con el dedo en el celular o con el mouse en
+  la computadora. Cuatro colores, tres grosores, deshacer y borrar todo.
+- **Los trazos se guardan como DATOS, no como imagen aplastada.** Mismo
+  criterio que `potreros.geometria`: un croquis se corrige, y con las marcas
+  quemadas sobre la foto hay que rehacerlo entero. Además pesa unos KB contra
+  otra foto, que a campo con mala señal es la diferencia entre que la ficha
+  cargue o no.
+- **Los puntos van normalizados 0..1**, no en píxeles. Es la trampa del módulo
+  y no tira ninguna excepción: en píxeles, un croquis dibujado en un celular
+  aparece corrido en una computadora.
+- Se dibuja en **SVG y no en canvas**: los trazos se redibujan nítidos en
+  cualquier tamaño, mientras que un canvas fija la resolución para siempre.
+- **Modo Ver / modo Dibujar, arrancando en Ver.** Dibujar con el dedo exige
+  bloquear el scroll táctil; dejarlo bloqueado siempre dejaba el dedo atrapado
+  en el croquis y no se podía pasar de largo la ficha en el celular.
+- El bucket es **privado**, con URLs firmadas de una hora. La ruta
+  (`{campo}/{caballo}.{ext}`) es lo que usan las policies para decidir quién ve
+  qué, así que la arma un solo lugar: `rutaFotoCroquis()`.
+- Lógica pura en `src/croquis.ts`, cubierta por `scripts/verificar-croquis.ts`.
+
+## Hecho — rama `Rediseño-hacienda` (16/08/2026)
+
+**Rediseño de Hacienda Activa.** Se sacaron las tres tarjetas de conteo
+(hacienda / machos / hembras) y el número de animales del campo pasó a una
+tarjeta chica en marino, al lado del título. Los filtros no se tocaron.
+
+- **Botón de orden** al final de la fila de filtros (cuadrado, `IconArrowsSort`
+  + `Menu`): nombre A-Z, más viejos primero, más jóvenes primero. Lógica pura
+  en `ordenarCaballos()` de `busqueda.ts`; los caballos sin fecha de nacimiento
+  van siempre al final, ordenados por nombre.
+- **Favoritos con estrella** por fila (`useFavoritos.ts`, uno por campo en
+  `localStorage`). Suben al tope con posición fija —el orden elegido NO los
+  mueve— pero **sí respetan los filtros**: si filtrás por Potrillo, una yegua
+  favorita no aparece. `conFavoritosArriba()` en `busqueda.ts`.
+- **"Sólo favoritos" en el mismo botón cuadrado**, abajo del orden y con su
+  propio título: recorta la lista, así que no podía leerse como una cuarta
+  forma de ordenar. Es un criterio más (`soloFavoritos`), no un prop suelto,
+  así que lo cuenta "Mostrando N de M", lo borra "Limpiar todo" y el PDF lo
+  declara en el encabezado. Con el filtro puesto el botón se marca en dorado
+  y cambia a estrella. Si nunca marcaste ninguno, el vacío te explica cómo
+  se marca en vez de decir "ninguno coincide".
+- **Botón "Generar PDF"** a la izquierda de "Nuevo animal", con el listado
+  exportado tal cual se ve (filtros declarados en el encabezado, total de
+  animales al pie). `filasDeHacienda()` / `descripcionHacienda()` en
+  `informes.ts`, dibujo en `pdf.ts`.
+- `ListadoCaballos.tsx` pasó a **componente controlado**: Hacienda y Bajas
+  manejan sus propios criterios, así que cambiar de sección arranca sin
+  filtros puestos sin tener que limpiarlos a mano.
+
+**Todos los campos del alta de un caballo pasaron a obligatorios.** Nombre,
+sexo, categoría, tipo de origen, fecha de nacimiento, pelaje, raza,
+generación, microchip, potrero y la genealogía del tipo de origen. Las
+observaciones quedan como el único campo libre.
+
+- Un primer intento exigía padre y madre **sólo si el campo tenía machos y
+  hembras cargados**, para no bloquear el alta del primer animal. Se rechazó:
+  con dos yeguas en el campo se podía guardar un caballo sin padre. Ahora se
+  exigen siempre, con la consecuencia asumida de que **un establecimiento
+  recién creado no puede cargar su primer animal** (la salida futura es una
+  opción "Sin registro" en los selects, no aflojar la regla).
+- **Cayó la excepción de microchip para Criollo y Mestizo**: ahora son 15
+  dígitos siempre. `microchipObligatorioPorRaza()` se eliminó.
+- **Pelaje y raza rechazan números** (`textoSinNumeros`). La generación no,
+  a propósito: `P-24` es un código.
+- Todo en `esquemaCaballo` de `validaciones.ts` —una constante, ya no una
+  fábrica con opciones— y cubierto en `scripts/verificar-validaciones.ts`.
+
+**La marca pasó de EquData a CabalData**, con logo propio.
+
+- `components/LogoEquData.tsx` → `components/LogoCabalData.tsx`, que ahora
+  muestra `public/logo-cabaldata.png` (cabeza de caballo sobre flecha
+  ascendente). Va en `public/` y no en `src/assets/` a propósito: desde ahí no
+  pasa por el bundler, así que un archivo faltante no rompe el build. El
+  `IconHorse` de tabler quedó SÓLO como respaldo si la imagen no carga.
+- **El logo va en blanco sobre el marino** (prop `sobreOscuro`): en su
+  turquesa original contra el header `#2C3E50` daba 1.4:1 y el caballo se
+  perdía adentro del fondo. En blanco da 10.8:1. Sobre la tarjeta blanca de
+  la pantalla de contraseña nueva va en su color, sin filtro.
+- **Favicon con imagen propia, distinta a la del header.** La pestaña usa
+  `public/favicon-origen.png` —la versión RELLENA del caballo— y no
+  `logo-cabaldata.png`, que es de línea: a los 16px de la pestaña, un dibujo
+  de líneas finas se convierte en una mancha, mientras que una figura sólida
+  se sigue leyendo. De ahí salen `favicon.png` (64px) y
+  `apple-touch-icon.png` (180px, para cuando alguien agrega la app a la
+  pantalla de inicio del celular). **Si cambia el favicon hay que regenerar
+  los dos tamaños** — pisar el archivo grande no hace nada. Se borró el
+  `favicon.svg` viejo (el `IconHorse` de tabler en dorado).
+- **Se terminó la duplicación del logo.** `pdf.ts` dibujaba el caballo por
+  separado como trazos SVG, porque un PDF no puede montar un componente de
+  React; ahora carga el mismo PNG y lo pasa a escala de grises por canvas (la
+  hoja del informe es en blanco y negro). Cambiar la marca es reemplazar un
+  archivo, no dos.
+- El texto "EquData" se renombró en toda la app —header, login, PDF, título de
+  la pestaña, mensajes de WhatsApp y mail de Mi plan— y en la documentación.
+- **NO se tocaron:** las claves de `localStorage` (`equdata:favoritos:`,
+  `equdata:avisos-leidos:`), porque renombrarlas le borra a cada usuario sus
+  favoritos y sus avisos leídos; el `name` de `package.json`; ni los
+  comentarios de las migraciones SQL ya aplicadas, que son registro histórico.
+
+
 
 ## Hecho — rama `martina/hora-registro-actividad` (15/08/2026) — Martina
 
@@ -160,7 +349,7 @@ incluye el circuito de pago: sin precios definidos no hay monto que transferir.
 - **Informes en PDF** descargables en Caja y en Registro de actividad, con un
   botón "Generar informe". Exportan exactamente lo que se está viendo, con los
   mismos filtros aplicados.
-- A4 vertical, blanco y negro. Logo y "EquData" arriba a la izquierda, el campo
+- A4 vertical, blanco y negro. Logo y "CabalData" arriba a la izquierda, el campo
   a la derecha. Los filtros se declaran **sólo si hay alguno**.
 - Caja: ingresos, egresos y balance en tres casillas antes de la tabla, y el
   total al pie de la columna Monto.

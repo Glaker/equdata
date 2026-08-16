@@ -21,19 +21,25 @@
 /*
  * El tamaño del logo va por CSS y no por la prop `size` del componente porque
  * tiene que cambiar con el breakpoint, y esa prop no acepta valores
- * responsive. El CSS le gana a los atributos width/height del SVG.
+ * responsive. El CSS le gana a los atributos width/height del <img>.
  * En mobile va más chico para que la banda no empuje el formulario fuera de
  * pantalla.
+ *
+ * Apunta a img Y a svg: el logo es un <img> (public/logo-cabaldata.png) pero
+ * cae a un <svg> de tabler si la imagen no carga. Con el selector sólo en
+ * svg —como estaba— el tamaño de mobile no se aplicaba.
  */
+.logo img,
 .logo svg {
-  width: 60px;
-  height: 60px;
+  width: 108px;
+  height: 108px;
 }
 
 @media (min-width: 48em) {
+  .logo img,
   .logo svg {
-    width: 88px;
-    height: 88px;
+    width: 168px;
+    height: 168px;
   }
 }
 

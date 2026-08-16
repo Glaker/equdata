@@ -9,7 +9,7 @@ import {
   Title,
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
-import LogoEquData from '../components/LogoEquData';
+import LogoCabalData from '../components/LogoCabalData';
 import { esquemaPasswordNueva, sinError, validar } from '../validaciones';
 import type { ErroresCampo } from '../validaciones';
 
@@ -59,7 +59,7 @@ function NuevaPasswordView({ email, cambiarPassword }: Props) {
     <Flex mih="100dvh" align="center" justify="center" bg="gray.0" p="md">
       <Paper withBorder radius="md" p="xl" w="100%" maw={420}>
         <Stack gap="sm" align="center">
-          <LogoEquData size={56} />
+          <LogoCabalData size={56} />
           <Title order={2} fz="1.5rem" ta="center">Elegí tu contraseña nueva</Title>
           {email && (
             <Text size="sm" c="dimmed" ta="center">

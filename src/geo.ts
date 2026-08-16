@@ -51,7 +51,7 @@ export interface Limites {
  * 25 de Mayo, provincia de Buenos Aires.
  *
  * Es el respaldo de último recurso para encuadrar el mapa la primera vez, y no
- * es una coordenada arbitraria: la mayoría de los usuarios de EquData son de
+ * es una coordenada arbitraria: la mayoría de los usuarios de CabalData son de
  * la zona, así que abrir ahí les deja el campo a un par de arrastres en vez de
  * a media vuelta al mundo. El orden de preferencia lo aplica `MapaPotreros`:
  *

@@ -67,7 +67,7 @@ interface Props {
 }
 
 /**
- * Fila de lista única de EquData. Reemplaza a las Table densas y a los Paper
+ * Fila de lista única de CabalData. Reemplaza a las Table densas y a los Paper
  * ad-hoc: mismo alto de toque, misma jerarquía tipográfica en toda la app.
  */
 function ItemLista({
@@ -102,20 +102,27 @@ function ItemLista({
           </Box>
         )}
 
+        {/* Un respiro de 4px entre la identidad y el detalle. Sin él las dos
+            líneas se tocan y se leen como un bloque de texto corrido, que es
+            justamente lo contrario de lo que hace una fila: primero el nombre,
+            después lo demás. Va acá y no en una vista porque la jerarquía
+            tipográfica tiene que ser la misma en TODAS las listas de la app. */}
         <Box style={{ flex: 1, minWidth: 0 }}>
-          <Group gap={8} wrap="wrap">
-            <Text
-              fw={700}
-              size="md"
-              c={tachado ? 'dimmed' : undefined}
-              td={tachado ? 'line-through' : undefined}
-            >
-              {primario}
-            </Text>
-            {badges}
-          </Group>
-          {secundario && <Text size="sm" c="dimmed">{secundario}</Text>}
-          {terciario && <Text size="sm" c="dimmed">{terciario}</Text>}
+          <Stack gap={4}>
+            <Group gap={8} wrap="wrap">
+              <Text
+                fw={700}
+                size="md"
+                c={tachado ? 'dimmed' : undefined}
+                td={tachado ? 'line-through' : undefined}
+              >
+                {primario}
+              </Text>
+              {badges}
+            </Group>
+            {secundario && <Text size="sm" c="dimmed">{secundario}</Text>}
+            {terciario && <Text size="sm" c="dimmed">{terciario}</Text>}
+          </Stack>
         </Box>
 
         {valor != null && (

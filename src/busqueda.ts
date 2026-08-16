@@ -24,6 +24,19 @@ export interface CriteriosBusqueda {
    * discriminaría nada y la vista no lo muestra.
    */
   estado: EstadoCaballo | null;
+  /**
+   * Deja SÓLO los animales marcados con estrella.
+   *
+   * Es un criterio y no un prop suelto para que entre en las mismas reglas que
+   * el resto: lo cuenta "Mostrando N de M", lo borra "Limpiar todo" y hace que
+   * el vacío diga "ninguno coincide" en vez de "no hay animales".
+   *
+   * Vive acá aunque la lista de favoritos NO esté en los criterios: quién es
+   * favorito se guarda por dispositivo (useFavoritos) y se le pasa aparte a
+   * filtrarCaballos. Meter los ids acá obligaría a cada vista a inyectarlos en
+   * el estado del filtro, que es peor.
+   */
+  soloFavoritos: boolean;
 }
 
 export const CRITERIOS_VACIOS: CriteriosBusqueda = {
@@ -33,12 +46,14 @@ export const CRITERIOS_VACIOS: CriteriosBusqueda = {
   potreroId: null,
   generacion: null,
   estado: null,
+  soloFavoritos: false,
 };
 
 /** Cuántos filtros hay puestos. El buscador NO cuenta: se ve solo. */
 export function contarFiltros(c: CriteriosBusqueda): number {
-  return [c.categoria, c.sexo, c.potreroId, c.generacion, c.estado]
+  const selects = [c.categoria, c.sexo, c.potreroId, c.generacion, c.estado]
     .filter((v) => v !== null).length;
+  return selects + (c.soloFavoritos ? 1 : 0);
 }
 
 export const hayAlgoAplicado = (c: CriteriosBusqueda): boolean =>
@@ -80,8 +95,14 @@ export function coincideTexto(caballo: Pick<Caballo, 'nombre' | 'microchip'>, te
 export function filtrarCaballos(
   caballos: Caballo[],
   criterios: CriteriosBusqueda,
+  /**
+   * Los ids marcados con estrella. Sólo se usa si `soloFavoritos` está puesto.
+   * Es opcional porque el historial de bajas no ofrece favoritos.
+   */
+  favoritos: string[] = [],
 ): Caballo[] {
   return caballos.filter((c) => {
+    if (criterios.soloFavoritos && !favoritos.includes(c.id)) return false;
     if (!coincideTexto(c, criterios.texto)) return false;
     if (criterios.categoria && c.categoria !== criterios.categoria) return false;
     if (criterios.sexo && c.sexo !== criterios.sexo) return false;
@@ -97,6 +118,80 @@ export function filtrarCaballos(
 
     return true;
   });
+}
+
+// ---------------------------------------------------------------------------
+// Orden y favoritos
+// ---------------------------------------------------------------------------
+
+export type Orden = 'nombre' | 'masViejos' | 'masJovenes';
+
+export const ORDEN_POR_DEFECTO: Orden = 'nombre';
+
+export const LABEL_ORDEN: Record<Orden, string> = {
+  nombre: 'Nombre (A-Z)',
+  masViejos: 'Más viejos primero',
+  masJovenes: 'Más jóvenes primero',
+};
+
+const porNombre = (a: Caballo, b: Caballo) => a.nombre.localeCompare(b.nombre, 'es');
+
+/**
+ * Ordena la lista según el criterio elegido.
+ *
+ * Los animales SIN fecha de nacimiento van siempre al final, en los dos
+ * sentidos. No es un detalle: si se los dejara ordenar como cadena vacía
+ * quedarían primeros en "más viejos", o sea la app diría que el animal más
+ * viejo del campo es uno del que no sabemos cuándo nació. Entre ellos, por
+ * nombre, para que la lista no baile en cada render.
+ */
+export function ordenarCaballos(caballos: Caballo[], orden: Orden): Caballo[] {
+  const copia = [...caballos];
+  if (orden === 'nombre') return copia.sort(porNombre);
+
+  return copia.sort((a, b) => {
+    const fa = a.fecha_nacimiento;
+    const fb = b.fecha_nacimiento;
+    if (!fa && !fb) return porNombre(a, b);
+    if (!fa) return 1;
+    if (!fb) return -1;
+    // Formato ISO: comparar como texto equivale a comparar fechas. Fecha
+    // menor = nació antes = más viejo.
+    return orden === 'masViejos' ? fa.localeCompare(fb) : fb.localeCompare(fa);
+  });
+}
+
+/**
+ * Los favoritos primero, siempre, y el resto según el orden elegido.
+ *
+ * Dos reglas que no son obvias:
+ *
+ * - **El orden NO mueve a los favoritos.** Si cambiar a "más jóvenes primero"
+ *   los reacomodara, dejarían de estar donde el usuario los dejó, que es todo
+ *   el punto de fijarlos arriba. Entre ellos van por nombre, que es estable.
+ * - **Los filtros SÍ los afectan.** La lista que llega acá ya viene filtrada:
+ *   si filtrás por potrillos y tus favoritos son yeguas, no aparecen. Un
+ *   favorito que se saltea el filtro convierte la lista en una mentira.
+ */
+export function conFavoritosArriba(
+  caballos: Caballo[],
+  favoritos: string[],
+  orden: Orden,
+): Caballo[] {
+  const esFavorito = (c: Caballo) => favoritos.includes(c.id);
+  const marcados = caballos.filter(esFavorito);
+
+  // Sin nada que separar —ningún favorito, o TODOS favoritos porque está
+  // puesto "Sólo favoritos"— fijar arriba no significa nada, y lo único que
+  // lograría es pisar el orden que el usuario eligió con el mismo botón.
+  if (marcados.length === 0 || marcados.length === caballos.length) {
+    return ordenarCaballos(caballos, orden);
+  }
+
+  return [
+    ...marcados.sort(porNombre),
+    ...ordenarCaballos(caballos.filter((c) => !esFavorito(c)), orden),
+  ];
 }
 
 /**

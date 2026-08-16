@@ -1,10 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import type { ReactNode } from 'react';
 import {
-  ActionIcon,
+  Anchor,
   Badge,
   Box,
   Button,
   Center,
+  Divider,
+  Grid,
   Group,
   Loader,
   Modal,
@@ -16,26 +19,48 @@ import {
   Text,
   TextInput,
   Textarea,
+  ThemeIcon,
   Title,
 } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import { notifications } from '@mantine/notifications';
-import { IconArrowLeft, IconPencil, IconPlus } from '@tabler/icons-react';
+import {
+  IconArrowLeft,
+  IconCalendarEvent,
+  IconChartBar,
+  IconChevronRight,
+  IconClock,
+  IconClockHour4,
+  IconDownload,
+  IconFileDescription,
+  IconHeartbeat,
+  IconPencil,
+  IconPlus,
+  IconSearch,
+  IconSitemap,
+} from '@tabler/icons-react';
 import dayjs from 'dayjs';
 import { supabase } from '../supabase';
 import { esquemaEvento, sinError, validar } from '../validaciones';
 import type { ErroresCampo } from '../validaciones';
 import { useCaballos } from '../hooks/useCaballos';
 import { useEventos } from '../hooks/useEventos';
+import { useAgenda } from '../hooks/useAgenda';
 import CaballoForm from '../components/CaballoForm';
-import ItemLista, { Lista } from '../components/ItemLista';
-import { formatoARS } from '../formato';
+import CroquisCaballo from '../components/CroquisCaballo';
+import { LABEL_CATEGORIA, LABEL_ESTADO, coincideEnCampos, formatoARS } from '../formato';
+import { croquisDe } from '../croquis';
+import { LABEL_SANIDAD } from '../sanidad';
+import { edadDe, estadoDePractica, fechaCorta, resumenDeFicha } from '../ficha';
+import type { ResumenFicha } from '../ficha';
 import { colorEstado, esCaballoActivo, tipoMovimientoDeEvento } from '../types';
 import type { CaballoPayload, EstadoCaballo, TipoEvento } from '../types';
 
 interface Props {
   caballoId: string;
   campoId: string;
+  /** Va impreso en el encabezado del PDF de la ficha. */
+  nombreCampo: string;
   onVolver: () => void;
   onBaja: () => void;
 }
@@ -46,6 +71,36 @@ const TIPOS_EVENTO: TipoEvento[] = [
   'HERRADO', 'DENTADO', 'BAJA', 'VENTA', 'OTRO',
 ];
 
+/**
+ * Etiquetas legibles de los eventos y los orígenes.
+ *
+ * En pantalla nunca va el valor crudo del enum: se lee "Desparasitación", no
+ * `DESPARASITACION`. Antes la ficha mostraba los enums pelados, que es la
+ * única pantalla donde había quedado así.
+ */
+const LABEL_EVENTO: Record<TipoEvento, string> = {
+  VACUNACION: 'Vacunación',
+  DESPARASITACION: 'Desparasitación',
+  ECOGRAFIA: 'Ecografía',
+  TACTO: 'Tacto',
+  PREÑEZ: 'Preñez',
+  PARTO: 'Parto',
+  DESTETE: 'Destete',
+  DOMA: 'Doma',
+  TRATAMIENTO: 'Tratamiento',
+  HERRADO: 'Herrado',
+  DENTADO: 'Dentado',
+  BAJA: 'Baja',
+  VENTA: 'Venta',
+  OTRO: 'Otro',
+};
+
+const LABEL_ORIGEN: Record<string, string> = {
+  NATURAL: 'Natural',
+  EMBRION: 'Embrión',
+  CLON: 'Clon',
+};
+
 function colorEvento(tipo: TipoEvento): string {
   if (['VACUNACION', 'DESPARASITACION', 'TRATAMIENTO'].includes(tipo)) return 'verde';
   if (['PREÑEZ', 'PARTO', 'DESTETE'].includes(tipo)) return 'dorado';
@@ -54,19 +109,83 @@ function colorEvento(tipo: TipoEvento): string {
   return 'marino';
 }
 
-function FichaCaballoView({ caballoId, campoId, onVolver, onBaja }: Props) {
+interface TileResumen {
+  color: string;
+  icono: ReactNode;
+  valor: string;
+  rotulo: string;
+  /** Una fecha necesita menos cuerpo que un número de dos dígitos. */
+  chico?: boolean;
+}
+
+/**
+ * Las tres cifras del Resumen.
+ *
+ * Nada se inventa: donde falta el dato va un guión. Un 0 fabricado no se
+ * distingue de un 0 real, y en una ficha veterinaria eso es peor que no
+ * mostrar nada.
+ */
+const TILES_RESUMEN = (r: ResumenFicha): TileResumen[] => [
+  {
+    color: 'verde',
+    icono: <IconCalendarEvent size={22} />,
+    valor: String(r.eventosDelMes),
+    rotulo: 'Eventos del mes',
+  },
+  {
+    color: 'dorado',
+    icono: <IconClock size={22} />,
+    valor: r.diasEnPotrero === null ? '—' : String(r.diasEnPotrero),
+    rotulo: 'Días en potrero actual',
+  },
+  {
+    color: 'violet',
+    icono: <IconClockHour4 size={22} />,
+    valor: r.proximaTarea ? fechaCorta(r.proximaTarea) : '—',
+    rotulo: 'Próxima tarea',
+    chico: Boolean(r.proximaTarea),
+  },
+];
+
+/** Encabezado de tarjeta: ícono en pastilla + título. El mismo en las cuatro. */
+function TituloTarjeta({ icono, texto }: { icono: ReactNode; texto: string }) {
+  return (
+    <Group gap="xs" wrap="nowrap">
+      <ThemeIcon variant="light" color="marino" size={32} radius="md">
+        {icono}
+      </ThemeIcon>
+      <Text fw={700} size="lg">{texto}</Text>
+    </Group>
+  );
+}
+
+/** Rótulo chico arriba, valor abajo. La unidad de "Datos principales". */
+function Dato({ rotulo, children }: { rotulo: string; children: ReactNode }) {
+  return (
+    <Box>
+      <Text size="sm" c="dimmed">{rotulo}</Text>
+      <Box mt={2}>{children}</Box>
+    </Box>
+  );
+}
+
+function FichaCaballoView({ caballoId, campoId, nombreCampo, onVolver, onBaja }: Props) {
   const { caballos, loading, fetchCaballos } = useCaballos();
   const {
     eventos, loading: loadingEventos, fetchEventos, addEvento, updateEstadoCaballo,
   } = useEventos();
+  const { tareas, fetchAgenda } = useAgenda();
   const [modalOpened, { open: openModal, close: closeModal }] = useDisclosure();
   // La edición reemplaza el contenido de la ficha en lugar de ser una vista
   // aparte: cancelar y guardar vuelven al mismo lugar sin pasar por App.
   const [editando, setEditando] = useState(false);
   const [filtroTipo, setFiltroTipo] = useState<TipoEvento | ''>('');
+  const [buscado, setBuscado] = useState('');
+  const [orden, setOrden] = useState<'recientes' | 'antiguos'>('recientes');
 
   useEffect(() => {
     void fetchCaballos(campoId);
+    void fetchAgenda(campoId);
   }, [campoId]);
 
   useEffect(() => {
@@ -75,15 +194,39 @@ function FichaCaballoView({ caballoId, campoId, onVolver, onBaja }: Props) {
 
   const caballo = caballos.find((c) => c.id === caballoId);
 
-  const eventosFiltrados = filtroTipo
-    ? eventos.filter((ev) => ev.tipo === filtroTipo)
-    : eventos;
+  // Buscador, filtro y orden, en ese orden. El buscador se comporta IGUAL que
+  // en Hacienda, Agenda y Caja —`coincideEnCampos`, por comienzo de palabra y
+  // sin tildes—: se aprende una vez y sirve en toda la app.
+  const eventosVisibles = useMemo(() => {
+    const filtrados = eventos.filter((ev) => {
+      if (filtroTipo && ev.tipo !== filtroTipo) return false;
+      return coincideEnCampos(buscado, [
+        LABEL_EVENTO[ev.tipo],
+        ev.descripcion ?? '',
+        ev.resultado ?? '',
+      ]);
+    });
+    return [...filtrados].sort((a, b) => (orden === 'recientes'
+      ? b.fecha_evento.localeCompare(a.fecha_evento)
+      : a.fecha_evento.localeCompare(b.fecha_evento)));
+  }, [eventos, filtroTipo, buscado, orden]);
+
+  // Todo lo de "Salud y manejo" y "Resumen" se DERIVA de lo que ya está
+  // cargado: no hay ninguna columna nueva ni ninguna cifra inventada.
+  const vacunacion = estadoDePractica(eventos, 'VACUNACION');
+  const desparasitacion = estadoDePractica(eventos, 'DESPARASITACION');
+  const resumen = resumenDeFicha(
+    eventos,
+    caballo?.potrero_desde,
+    tareas
+      .filter((t) => t.caballo_id === caballoId && !t.completado)
+      .map((t) => t.fecha_programada),
+  );
 
   const [eForm, setEForm] = useState({
     tipo: '' as TipoEvento | '',
     // dayjs y no toISOString(): con toISOString() el default se corre al día
-    // siguiente para cualquiera que cargue un evento después de las 21hs
-    // (regla de fechas locales de CLAUDE.md).
+    // siguiente para cualquiera que cargue un evento después de las 21hs.
     fecha_evento: dayjs().format('YYYY-MM-DD'),
     descripcion: '',
     resultado: '',
@@ -92,6 +235,52 @@ function FichaCaballoView({ caballoId, campoId, onVolver, onBaja }: Props) {
   });
   const [eSaving, setESaving] = useState(false);
   const [eErrores, setEErrores] = useState<ErroresCampo>({});
+  const [exportando, setExportando] = useState(false);
+
+  /**
+   * PDF de la ficha completa.
+   *
+   * Exporta TODOS los eventos, no `eventosVisibles`: los filtros de arriba son
+   * para buscar en pantalla, y el PDF de un animal es su documento — uno que
+   * omite media historia porque quedó un filtro puesto es peligroso.
+   *
+   * jspdf entra por `import()` dinámico dentro de `pdf.ts`: pesa ~130 KB gzip
+   * y no tiene por qué viajar en el bundle de alguien que nunca exporta.
+   */
+  const handleExportar = async () => {
+    if (!caballo) return;
+    setExportando(true);
+    try {
+      const { descargarFichaCaballo } = await import('../pdf');
+      const { datosDeFicha, genealogiaDeFicha } = await import('../informes');
+      await descargarFichaCaballo(
+        caballo,
+        eventos,
+        datosDeFicha(caballo, {
+          edad: edadDe(caballo.fecha_nacimiento),
+          altaEnSistema: fechaCorta(caballo.created_at),
+        }),
+        genealogiaDeFicha(caballo),
+        {
+          campo: nombreCampo,
+          sufijoArchivo: dayjs().format('YYYY-MM-DD'),
+          descripcion: {
+            titulo: 'Ficha del animal',
+            destacado: caballo.nombre,
+            filtros: [],
+          },
+        },
+      );
+    } catch (e) {
+      notifications.show({
+        title: 'No se pudo generar el PDF',
+        message: e instanceof Error ? e.message : 'Probá de nuevo.',
+        color: 'red',
+      });
+    } finally {
+      setExportando(false);
+    }
+  };
 
   // Editar un campo borra su error mientras el usuario lo está corrigiendo.
   const setCampoEvento = <K extends keyof typeof eForm>(key: K, val: (typeof eForm)[K]) => {
@@ -203,17 +392,44 @@ function FichaCaballoView({ caballoId, campoId, onVolver, onBaja }: Props) {
     );
   }
 
+  const activo = esCaballoActivo(caballo);
+  const colorDelEstado = colorEstado(caballo.estado);
+
+  /** Las dos prácticas de sanidad, que se dibujan igual. */
+  const practicas = [
+    { tipo: 'VACUNACION' as const, estado: vacunacion },
+    { tipo: 'DESPARASITACION' as const, estado: desparasitacion },
+  ];
+
   return (
     <>
-      <Stack gap="md" p="md" maw={860} mx="auto">
-        <Group>
-          <ActionIcon variant="subtle" onClick={onVolver} aria-label="Volver">
-            <IconArrowLeft size={22} />
-          </ActionIcon>
-          <Title order={3}>{caballo.nombre}</Title>
-          <Badge color={colorEstado(caballo.estado)} variant="light">
-            {caballo.estado}
-          </Badge>
+      <Stack gap="md" p="md" maw={1280} mx="auto">
+        <Anchor component="button" type="button" onClick={onVolver} c="marino.6" fw={500} ta="left">
+          <Group gap={6} wrap="nowrap">
+            <IconArrowLeft size={18} />
+            <span>Volver a Hacienda Activa</span>
+          </Group>
+        </Anchor>
+
+        <Group justify="space-between" align="center" wrap="wrap" gap="sm">
+          <Group gap="sm" align="center" wrap="nowrap">
+            <Title order={1} fz="2rem" lh={1.1}>{caballo.nombre}</Title>
+            <Badge
+              color={colorDelEstado}
+              variant="light"
+              size="lg"
+              leftSection={(
+                <Box
+                  w={8}
+                  h={8}
+                  bg={`${colorDelEstado}.6`}
+                  style={{ borderRadius: '50%' }}
+                />
+              )}
+            >
+              {LABEL_ESTADO[caballo.estado]}
+            </Badge>
+          </Group>
           {/* Disponible también para animales dados de baja: corregir un
               microchip mal cargado sigue siendo válido después de la venta. */}
           <Button
@@ -225,147 +441,336 @@ function FichaCaballoView({ caballoId, campoId, onVolver, onBaja }: Props) {
           </Button>
         </Group>
 
-        <Paper withBorder p="md" radius="md">
-          <Text fw={700} size="lg" mb="sm">Datos principales</Text>
-          <SimpleGrid cols={{ base: 2, sm: 3 }} spacing="sm">
-            <Box>
-              <Text size="sm" c="dimmed" fw={500}>Categoría</Text>
-              <Text>{caballo.categoria}</Text>
-            </Box>
-            <Box>
-              <Text size="sm" c="dimmed" fw={500}>Sexo</Text>
-              <Text>{caballo.sexo}</Text>
-            </Box>
-            <Box>
-              <Text size="sm" c="dimmed" fw={500}>Generación</Text>
-              <Text>{caballo.generacion ?? '—'}</Text>
-            </Box>
-            <Box>
-              <Text size="sm" c="dimmed" fw={500}>Fecha de nacimiento</Text>
-              <Text>
-                {caballo.fecha_nacimiento
-                  ? new Date(caballo.fecha_nacimiento + 'T12:00:00').toLocaleDateString('es-AR')
-                  : '—'}
-              </Text>
-            </Box>
-            <Box>
-              <Text size="sm" c="dimmed" fw={500}>Pelaje</Text>
-              <Text>{caballo.pelaje ?? '—'}</Text>
-            </Box>
-            <Box>
-              <Text size="sm" c="dimmed" fw={500}>Raza</Text>
-              <Text>{caballo.raza ?? '—'}</Text>
-            </Box>
-            <Box>
-              <Text size="sm" c="dimmed" fw={500}>Microchip</Text>
-              <Text>{caballo.microchip ?? '—'}</Text>
-            </Box>
-            <Box>
-              <Text size="sm" c="dimmed" fw={500}>Tipo de origen</Text>
-              <Text>{caballo.tipo_origen}</Text>
-            </Box>
-            <Box>
-              <Text size="sm" c="dimmed" fw={500}>Potrero</Text>
-              <Text>{caballo.potrero?.nombre ?? '—'}</Text>
-            </Box>
-            {caballo.notas && (
-              <Box style={{ gridColumn: 'span 3' }}>
-                <Text size="sm" c="dimmed" fw={500}>Observaciones</Text>
-                <Text>{caballo.notas}</Text>
-              </Box>
-            )}
-          </SimpleGrid>
-        </Paper>
+        {/* Dos columnas en escritorio: a la izquierda lo que se lee en detalle,
+            a la derecha la identidad visual y las cifras al golpe. En mobile se
+            apila y el croquis queda abajo — parado en el campo lo primero que
+            se busca son los datos, no el dibujo. */}
+        <Grid gutter="md">
+          <Grid.Col span={{ base: 12, lg: 8 }}>
+            <Stack gap="md">
+              <Paper withBorder p="md" radius="md">
+                <TituloTarjeta
+                  icono={<IconFileDescription size={18} />}
+                  texto="Datos principales"
+                />
+                <Stack gap={0} mt="sm">
+                  <SimpleGrid cols={{ base: 2, sm: 3 }} spacing="sm">
+                    <Dato rotulo="Categoría">
+                      <Text>{LABEL_CATEGORIA[caballo.categoria]}</Text>
+                    </Dato>
+                    <Dato rotulo="Sexo">
+                      <Text>{caballo.sexo === 'MACHO' ? 'Macho' : 'Hembra'}</Text>
+                    </Dato>
+                    <Dato rotulo="Generación">
+                      <Text>{caballo.generacion ?? '—'}</Text>
+                    </Dato>
+                  </SimpleGrid>
+                  <Divider my="sm" />
+                  <SimpleGrid cols={{ base: 2, sm: 3 }} spacing="sm">
+                    <Dato rotulo="Fecha de nacimiento">
+                      <Text>{fechaCorta(caballo.fecha_nacimiento)}</Text>
+                    </Dato>
+                    <Dato rotulo="Edad">
+                      <Text>{edadDe(caballo.fecha_nacimiento) ?? '—'}</Text>
+                    </Dato>
+                    <Dato rotulo="Pelaje">
+                      <Text>{caballo.pelaje ?? '—'}</Text>
+                    </Dato>
+                  </SimpleGrid>
+                  <Divider my="sm" />
+                  <SimpleGrid cols={{ base: 2, sm: 3 }} spacing="sm">
+                    <Dato rotulo="Raza"><Text>{caballo.raza ?? '—'}</Text></Dato>
+                    <Dato rotulo="Tipo de origen">
+                      <Text>{LABEL_ORIGEN[caballo.tipo_origen] ?? caballo.tipo_origen}</Text>
+                    </Dato>
+                    <Dato rotulo="Potrero">
+                      <Text>{caballo.potrero?.nombre ?? '—'}</Text>
+                    </Dato>
+                  </SimpleGrid>
+                  <Divider my="sm" />
+                  <SimpleGrid cols={{ base: 2, sm: 3 }} spacing="sm">
+                    <Dato rotulo="Microchip">
+                      <Text>{caballo.microchip ?? '—'}</Text>
+                    </Dato>
+                    {/* Es la fecha en que se CARGÓ en la app, que no
+                        necesariamente es cuando entró al campo. Se dice así de
+                        claro y no como "ingreso a la hacienda" a secas. */}
+                    <Dato rotulo="Alta en el sistema">
+                      <Text>{fechaCorta(caballo.created_at)}</Text>
+                    </Dato>
+                    {caballo.notas && (
+                      <Dato rotulo="Observaciones"><Text>{caballo.notas}</Text></Dato>
+                    )}
+                  </SimpleGrid>
+                </Stack>
+              </Paper>
 
-        <Paper withBorder p="md" radius="md">
-          <Text fw={700} size="lg" mb="sm">Genealogía</Text>
-          <SimpleGrid cols={{ base: 2, sm: 4 }} spacing="sm">
-            <Box>
-              <Text size="sm" c="dimmed" fw={500}>Padre</Text>
-              <Text>{caballo.padre?.nombre ?? '—'}</Text>
-            </Box>
-            <Box>
-              <Text size="sm" c="dimmed" fw={500}>Madre</Text>
-              <Text>{caballo.madre?.nombre ?? '—'}</Text>
-            </Box>
-            {caballo.tipo_origen === 'EMBRION' && (
-              <>
-                <Box>
-                  <Text size="sm" c="dimmed" fw={500}>Receptora</Text>
-                  <Text>{caballo.receptora?.nombre ?? '—'}</Text>
-                </Box>
-                <Box>
-                  <Text size="sm" c="dimmed" fw={500}>Dador</Text>
-                  <Text>{caballo.dador?.nombre ?? '—'}</Text>
-                </Box>
-              </>
-            )}
-            {caballo.tipo_origen === 'CLON' && (
-              <Box>
-                <Text size="sm" c="dimmed" fw={500}>Dador</Text>
-                <Text>{caballo.dador?.nombre ?? '—'}</Text>
-              </Box>
-            )}
-          </SimpleGrid>
-        </Paper>
+              <Paper withBorder p="md" radius="md">
+                <TituloTarjeta icono={<IconSitemap size={18} />} texto="Genealogía" />
+                <SimpleGrid cols={{ base: 2, sm: 4 }} spacing="sm" mt="sm">
+                  <Dato rotulo="Padre"><Text>{caballo.padre?.nombre ?? '—'}</Text></Dato>
+                  <Dato rotulo="Madre"><Text>{caballo.madre?.nombre ?? '—'}</Text></Dato>
+                  {caballo.tipo_origen === 'EMBRION' && (
+                    <>
+                      <Dato rotulo="Receptora">
+                        <Text>{caballo.receptora?.nombre ?? '—'}</Text>
+                      </Dato>
+                      <Dato rotulo="Dador"><Text>{caballo.dador?.nombre ?? '—'}</Text></Dato>
+                    </>
+                  )}
+                  {caballo.tipo_origen === 'CLON' && (
+                    <Dato rotulo="Dador"><Text>{caballo.dador?.nombre ?? '—'}</Text></Dato>
+                  )}
+                </SimpleGrid>
+              </Paper>
 
-        <Paper withBorder p="md" radius="md">
-          <Group justify="space-between" mb="sm">
-            <Text fw={700} size="lg">Historial de eventos</Text>
-            {esCaballoActivo(caballo) && (
-              <Button leftSection={<IconPlus size={18} />} onClick={openModal}>
-                Nuevo evento
-              </Button>
-            )}
-          </Group>
+              {/* Salud y manejo: TODO derivado del historial de eventos, igual
+                  que el bloque de sanidad del dashboard. "Sin registro" NO se
+                  pinta como vencido: un animal recién cargado no tiene
+                  historial, y decirle que está vencido es sencillamente falso. */}
+              <Paper withBorder p="md" radius="md">
+                <TituloTarjeta icono={<IconHeartbeat size={18} />} texto="Salud y manejo" />
+                <SimpleGrid cols={{ base: 1, xs: 3 }} spacing="md" mt="sm">
+                  {practicas.map(({ tipo, estado }) => (
+                    <Box key={tipo}>
+                      <Text size="sm" c="dimmed">
+                        Última {LABEL_SANIDAD[tipo].toLowerCase()}
+                      </Text>
+                      {/* Sin historial va "Sin registro" y no un guión: el
+                          guión se lee como "acá falta cargar un dato", cuando
+                          lo cierto es que esa práctica nunca se le hizo, o
+                          nunca se anotó. Y NO se pinta de rojo: un animal
+                          recién cargado no tiene nada vencido. */}
+                      <Text fw={600} c={estado.ultima ? undefined : 'dimmed'}>
+                        {estado.ultima ? fechaCorta(estado.ultima) : 'Sin registro'}
+                      </Text>
+                      {estado.vencida !== null && (
+                        <Badge
+                          size="sm"
+                          mt={6}
+                          variant="light"
+                          color={estado.vencida ? 'red' : 'verde'}
+                        >
+                          {estado.vencida ? 'Vencida' : 'Al día'}
+                        </Badge>
+                      )}
+                    </Box>
+                  ))}
+                  <Box>
+                    <Text size="sm" c="dimmed">Eventos registrados</Text>
+                    <Text fw={600}>{eventos.length}</Text>
+                  </Box>
+                </SimpleGrid>
+              </Paper>
 
-          {eventos.length > 0 && (
-            <Select
-              label="Filtrar por tipo"
-              placeholder="Todos"
-              clearable
-              data={TIPOS_EVENTO}
-              value={filtroTipo || null}
-              onChange={(v) => setFiltroTipo((v ?? '') as TipoEvento | '')}
-              maw={260}
-              mb="sm"
-            />
-          )}
-
-          {loadingEventos ? (
-            <Center py="md"><Loader size="sm" /></Center>
-          ) : eventos.length === 0 ? (
-            <Text c="dimmed" py="sm">Sin eventos registrados.</Text>
-          ) : eventosFiltrados.length === 0 ? (
-            <Text c="dimmed" py="sm">Ningún evento de tipo {filtroTipo}.</Text>
-          ) : (
-            <Lista>
-              {eventosFiltrados.map((ev) => {
-                // El importe se pinta con el mismo criterio que el movimiento
-                // que generó: una venta entra en verde y con "+", no en rojo
-                // como si fuera un gasto más.
-                const entra = tipoMovimientoDeEvento(ev.tipo) === 'INGRESO';
-                return (
-                  <ItemLista
-                    key={ev.id}
-                    primario={new Date(ev.fecha_evento + 'T12:00:00').toLocaleDateString('es-AR')}
-                    badges={
-                      <Badge color={colorEvento(ev.tipo)} variant="light">
-                        {ev.tipo}
-                      </Badge>
-                    }
-                    secundario={ev.descripcion ?? undefined}
-                    terciario={ev.resultado ? `Resultado: ${ev.resultado}` : undefined}
-                    valor={ev.costo
-                      ? `${entra ? '+' : '-'}${formatoARS(Number(ev.costo))}`
-                      : undefined}
-                    colorValor={entra ? 'verde.7' : 'red.7'}
+              <Paper withBorder p="md" radius="md">
+                <Group justify="space-between" mb="sm" wrap="wrap" gap="sm">
+                  <TituloTarjeta
+                    icono={<IconCalendarEvent size={18} />}
+                    texto="Historial de eventos"
                   />
-                );
-              })}
-            </Lista>
-          )}
-        </Paper>
+                  {activo && (
+                    <Button leftSection={<IconPlus size={18} />} onClick={openModal}>
+                      Nuevo evento
+                    </Button>
+                  )}
+                </Group>
+
+                {eventos.length > 0 && (
+                  <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="sm" mb="sm">
+                    <TextInput
+                      placeholder="Buscar evento..."
+                      aria-label="Buscar evento"
+                      leftSection={<IconSearch size={16} />}
+                      value={buscado}
+                      onChange={(e) => setBuscado(e.currentTarget.value)}
+                    />
+                    <Select
+                      placeholder="Todos"
+                      aria-label="Filtrar por tipo"
+                      clearable
+                      data={TIPOS_EVENTO.map((t) => ({ value: t, label: LABEL_EVENTO[t] }))}
+                      value={filtroTipo || null}
+                      onChange={(v) => setFiltroTipo((v ?? '') as TipoEvento | '')}
+                    />
+                    <Select
+                      aria-label="Ordenar por"
+                      data={[
+                        { value: 'recientes', label: 'Más recientes' },
+                        { value: 'antiguos', label: 'Más antiguos' },
+                      ]}
+                      value={orden}
+                      onChange={(v) => setOrden((v ?? 'recientes') as 'recientes' | 'antiguos')}
+                      allowDeselect={false}
+                    />
+                  </SimpleGrid>
+                )}
+
+                {loadingEventos ? (
+                  <Center py="md"><Loader size="sm" /></Center>
+                ) : eventos.length === 0 ? (
+                  <Text c="dimmed" py="sm">Sin eventos registrados.</Text>
+                ) : eventosVisibles.length === 0 ? (
+                  <Text c="dimmed" py="sm">Ningún evento coincide con la búsqueda.</Text>
+                ) : (
+                  <Stack gap={0}>
+                    {eventosVisibles.map((ev, i) => {
+                      // El importe se pinta con el mismo criterio que el
+                      // movimiento que generó: una venta entra en verde y con
+                      // "+", no en rojo como si fuera un gasto más.
+                      const entra = tipoMovimientoDeEvento(ev.tipo) === 'INGRESO';
+                      const ultimo = i === eventosVisibles.length - 1;
+                      return (
+                        <Box key={ev.id}>
+                          <Group gap="sm" wrap="nowrap" py="sm" align="stretch">
+                            {/* Punto UNIDO por una línea. Los puntos sueltos se
+                                leían como viñetas de una lista cualquiera;
+                                unidos, la columna se lee como lo que es, una
+                                línea de tiempo. El color repite al margen la
+                                señal del badge para no tener que ir leyendo
+                                cada etiqueta.
+
+                                La línea NO baja del último punto: colgando
+                                hacia la nada sugiere que hay más eventos abajo
+                                cuando en realidad se terminaron. */}
+                            <Box style={{ position: 'relative', width: 12, flexShrink: 0 }}>
+                              <Box
+                                w={12}
+                                h={12}
+                                mt={6}
+                                bg={`${colorEvento(ev.tipo)}.6`}
+                                style={{ borderRadius: '50%', position: 'relative', zIndex: 1 }}
+                              />
+                              {!ultimo && (
+                                <Box
+                                  style={{
+                                    position: 'absolute',
+                                    left: 5,
+                                    top: 18,
+                                    bottom: -16,
+                                    width: 2,
+                                    backgroundColor: 'var(--mantine-color-gray-3)',
+                                  }}
+                                />
+                              )}
+                            </Box>
+                            <Box w={86} style={{ flexShrink: 0 }}>
+                              <Text size="sm" fw={600}>{fechaCorta(ev.fecha_evento)}</Text>
+                            </Box>
+                            <Box w={132} style={{ flexShrink: 0 }}>
+                              <Badge color={colorEvento(ev.tipo)} variant="light">
+                                {LABEL_EVENTO[ev.tipo]}
+                              </Badge>
+                            </Box>
+                            <Box style={{ flex: 1, minWidth: 0 }}>
+                              <Text size="sm">{ev.descripcion ?? '—'}</Text>
+                              {ev.resultado && (
+                                <Text size="sm" c="dimmed">Resultado: {ev.resultado}</Text>
+                              )}
+                            </Box>
+                            {ev.costo && (
+                              <Text
+                                size="sm"
+                                fw={700}
+                                c={entra ? 'verde.7' : 'red.7'}
+                                style={{ whiteSpace: 'nowrap', flexShrink: 0 }}
+                              >
+                                {entra ? '+' : '-'}{formatoARS(Number(ev.costo))}
+                              </Text>
+                            )}
+                            <IconChevronRight
+                              size={18}
+                              color="var(--mantine-color-gray-5)"
+                              style={{ flexShrink: 0 }}
+                            />
+                          </Group>
+                        </Box>
+                      );
+                    })}
+                  </Stack>
+                )}
+              </Paper>
+            </Stack>
+          </Grid.Col>
+
+          <Grid.Col span={{ base: 12, lg: 4 }}>
+            <Stack gap="md">
+              <CroquisCaballo
+                campoId={campoId}
+                caballoId={caballo.id}
+                inicial={croquisDe(caballo.croquis)}
+                puedeEditar={activo}
+                onGuardado={() => { void fetchCaballos(campoId); }}
+              />
+
+              <Paper withBorder p="md" radius="md">
+                <TituloTarjeta icono={<IconChartBar size={18} />} texto="Resumen" />
+                {/* Fondo teñido = significado, no decoración: cada tarjeta toma
+                    el color de su familia (verde = actividad, dorado = tiempo,
+                    violeta = lo que viene). El texto va en el tono 8 del mismo
+                    color porque sobre un fondo teñido `dimmed` cae por debajo
+                    del piso de contraste de 4.5:1. */}
+                <SimpleGrid cols={3} spacing="sm" mt="sm">
+                  {TILES_RESUMEN(resumen).map((t) => (
+                    <Paper
+                      key={t.rotulo}
+                      bg={`${t.color}.0`}
+                      // Padding chico y no "md": con tres tarjetas dentro de
+                      // una columna de ~400px, cada una queda en ~110px y el
+                      // padding grande dejaba menos de 80px de texto útil —
+                      // ahí la fecha "03/09/2026" se salía de la caja.
+                      px="xs"
+                      py="sm"
+                      radius="lg"
+                      ta="center"
+                      style={{
+                        border: `1px solid var(--mantine-color-${t.color}-2)`,
+                        minWidth: 0,
+                      }}
+                    >
+                      <ThemeIcon
+                        variant="filled"
+                        color={`${t.color}.6`}
+                        size={40}
+                        radius="md"
+                        mb={6}
+                      >
+                        {t.icono}
+                      </ThemeIcon>
+                      <Text
+                        fz={t.chico ? '0.95rem' : '1.9rem'}
+                        fw={700}
+                        lh={1.15}
+                        c={`${t.color}.8`}
+                        // La fecha no se parte al medio: "03/09/" en una línea
+                        // y "2026" en la otra no se lee como una fecha.
+                        style={{ whiteSpace: 'nowrap' }}
+                      >
+                        {t.valor}
+                      </Text>
+                      <Text size="xs" c={`${t.color}.8`} mt={4} lh={1.3}>
+                        {t.rotulo}
+                      </Text>
+                    </Paper>
+                  ))}
+                </SimpleGrid>
+              </Paper>
+
+              {/* Exporta la ficha ENTERA de este animal, no lo que se ve
+                  filtrado en pantalla: es el documento del caballo, no un
+                  informe de la vista. */}
+              <Button
+                size="md"
+                leftSection={<IconDownload size={20} />}
+                loading={exportando}
+                onClick={handleExportar}
+                fullWidth
+              >
+                Exportar caballo
+              </Button>
+            </Stack>
+          </Grid.Col>
+        </Grid>
       </Stack>
 
       <Modal
@@ -379,7 +784,7 @@ function FichaCaballoView({ caballoId, campoId, onVolver, onBaja }: Props) {
             label="Tipo"
             required
             placeholder="Seleccioná"
-            data={TIPOS_EVENTO}
+            data={TIPOS_EVENTO.map((t) => ({ value: t, label: LABEL_EVENTO[t] }))}
             value={eForm.tipo || null}
             onChange={(v) => setCampoEvento('tipo', (v ?? '') as TipoEvento | '')}
             error={eErrores.tipo}
@@ -412,10 +817,8 @@ function FichaCaballoView({ caballoId, campoId, onVolver, onBaja }: Props) {
           />
           {/* El mismo campo cambia de nombre según el evento: en una venta el
               importe es lo que ENTRA, no un gasto. Con la etiqueta "Costo"
-              fija, el usuario cargaba el precio de venta ahí igual —era el
-              único campo numérico del formulario— y terminaba registrado como
-              egreso. La descripción dice a dónde va la plata para que no haya
-              que adivinarlo. */}
+              fija, el usuario cargaba el precio de venta ahí igual y terminaba
+              registrado como egreso. */}
           <NumberInput
             label={esVenta ? 'Precio de venta' : 'Costo'}
             description={eForm.costo !== ''

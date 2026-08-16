@@ -1,4 +1,4 @@
-// EquData — tipos del dominio.
+// CabalData — tipos del dominio.
 // TODA interface o tipo compartido vive acá. No definir tipos de dominio
 // dentro de componentes ni hooks.
 import dayjs from 'dayjs';
@@ -64,6 +64,24 @@ export interface Caballo {
   notas?: string | null;
   establecimiento_id: string;
   potrero_id?: string | null;
+  /**
+   * Desde cuándo el animal está en su potrero actual.
+   *
+   * La escribe un TRIGGER (migración 011), nunca el cliente: el potrero se
+   * puede cambiar desde varios lugares y cada uno tendría que acordarse de
+   * tocar esta fecha. Es NULL cuando el animal no tiene potrero.
+   */
+  potrero_desde?: string | null;
+  /**
+   * Reseña gráfica: los trazos que dibujó el veterinario y la foto opcional
+   * sobre la que se dibujaron.
+   *
+   * Va como `unknown` a propósito, igual que `potreros.geometria`: es una
+   * columna `jsonb` cuyo CHECK sólo mira lo grueso, así que tiparla como
+   * `Croquis` sería mentir sobre lo que puede llegar. Todo lo que la lee pasa
+   * primero por `croquisDe()` de `croquis.ts`.
+   */
+  croquis?: unknown;
   created_at?: string;
   // Relaciones embebidas (joins de Supabase)
   padre?: Pick<Caballo, 'id' | 'nombre'> | null;

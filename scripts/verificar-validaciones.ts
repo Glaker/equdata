@@ -32,22 +32,31 @@ function chequear(nombre: string, condicion: boolean, extra: unknown = '') {
   }
 }
 
+const UUID_A = '11111111-1111-4111-8111-111111111111';
+const UUID_B = '22222222-2222-4222-8222-222222222222';
+const UUID_C = '33333333-3333-4333-8333-333333333333';
+
+/**
+ * Caballo completo y válido. Con TODOS los campos obligatorios, el camino
+ * feliz ya no puede tener ningún vacío: cada chequeo de abajo parte de acá y
+ * rompe un solo campo por vez.
+ */
 const caballoBase = {
   nombre: '  Trueno  ',
   sexo: 'MACHO',
   categoria: 'PADRILLO',
   tipo_origen: 'NATURAL',
-  fecha_nacimiento: '',
-  pelaje: '',
-  raza: '',
-  generacion: '',
-  microchip: '',
+  fecha_nacimiento: `${new Date().getFullYear() - 2}-03-15`,
+  pelaje: 'Alazán',
+  raza: 'Criollo',
+  generacion: 'P-24',
+  microchip: '111222333444555',
   notas: '',
-  padre_id: null,
-  madre_id: null,
+  padre_id: UUID_A,
+  madre_id: UUID_B,
   receptora_id: null,
   dador_id: null,
-  potrero_id: null,
+  potrero_id: UUID_C,
 };
 
 console.log('\nCaballo — camino feliz');
@@ -56,8 +65,9 @@ console.log('\nCaballo — camino feliz');
   chequear('un caballo mínimo válido pasa', r.ok, r.ok ? '' : r.errores);
   if (r.ok) {
     chequear('recorta el nombre', r.datos.nombre === 'Trueno', r.datos.nombre);
-    chequear('los opcionales vacíos van como null', r.datos.pelaje === null);
-    chequear('fecha vacía va como null', r.datos.fecha_nacimiento === null);
+    chequear('el pelaje llega completo', r.datos.pelaje === 'Alazán', r.datos.pelaje);
+    chequear('la fecha llega completa', r.datos.fecha_nacimiento !== null);
+    chequear('las observaciones SIGUEN siendo opcionales', r.datos.notas === null);
   }
 }
 
@@ -96,12 +106,14 @@ console.log('\nCaballo — microchip');
   }
 }
 {
+  // La vieja excepción de Criollo y Mestizo YA NO EXISTE: se decidió que
+  // todos los campos son obligatorios, y el microchip no es la excepción.
   const r = validar(esquemaCaballo, { ...caballoBase, raza: 'Criollo', microchip: '' });
-  chequear('Criollo sin microchip pasa', r.ok, r.ok ? '' : r.errores);
+  chequear('Criollo sin microchip AHORA se rechaza', !r.ok, r.ok ? '' : r.errores);
 }
 {
   const r = validar(esquemaCaballo, { ...caballoBase, raza: '  MESTIZO ', microchip: '' });
-  chequear('la excepción ignora mayúsculas y espacios', r.ok, r.ok ? '' : r.errores);
+  chequear('Mestizo sin microchip también', !r.ok);
 }
 
 console.log('\nCaballo — categoría según sexo');
@@ -144,6 +156,84 @@ console.log('\nCaballo — fechas');
     !validar(esquemaCaballo, { ...caballoBase, fecha_nacimiento: '3025-03-15' }).ok);
   chequear('formato no ISO se rechaza',
     !validar(esquemaCaballo, { ...caballoBase, fecha_nacimiento: '15/03/2020' }).ok);
+}
+
+console.log('\nCaballo — TODOS los campos obligatorios');
+{
+  // Cada campo, roto de a uno, partiendo del caballo completo.
+  const sinEl = (campo: string) =>
+    validar(esquemaCaballo, { ...caballoBase, [campo]: '' });
+
+  for (const campo of ['nombre', 'sexo', 'categoria', 'tipo_origen',
+                       'fecha_nacimiento', 'pelaje', 'raza', 'generacion', 'microchip']) {
+    const r = sinEl(campo);
+    chequear(`${campo} vacío se rechaza`, !r.ok, r.ok ? 'PASÓ' : '');
+    if (!r.ok) {
+      chequear(`  y el error se cuelga de ${campo}`, campo in r.errores, r.errores);
+    }
+  }
+
+  // La única excepción declarada: las observaciones son notas libres.
+  chequear('las observaciones NO son obligatorias',
+    validar(esquemaCaballo, { ...caballoBase, notas: '' }).ok);
+}
+
+console.log('\nCaballo — genealogía y potrero SIEMPRE obligatorios');
+{
+  const sinEl = (campo: string) => validar(esquemaCaballo, { ...caballoBase, [campo]: null });
+
+  for (const campo of ['padre_id', 'madre_id', 'potrero_id']) {
+    const r = sinEl(campo);
+    chequear(`${campo} vacío se rechaza`, !r.ok, r.ok ? 'PASÓ' : '');
+    if (!r.ok) chequear(`  y el error se cuelga de ${campo}`, campo in r.errores, r.errores);
+  }
+
+  // No hay excepción por campo vacío: si el establecimiento todavía no tiene
+  // machos ni hembras cargados, el primer animal NO se puede dar de alta.
+  // Es la consecuencia aceptada de que la genealogía sea obligatoria siempre.
+  const sinNada = validar(esquemaCaballo, {
+    ...caballoBase, padre_id: null, madre_id: null, potrero_id: null,
+  });
+  chequear('un campo recién creado NO puede cargar el primer animal', !sinNada.ok);
+  if (!sinNada.ok) {
+    chequear('  y dice los tres que faltan',
+      ['padre_id', 'madre_id', 'potrero_id'].every((c) => c in sinNada.errores), sinNada.errores);
+  }
+
+  // Un CLON no muestra padre ni madre en el formulario: pedírselos sería
+  // exigir un dato que ni siquiera está en pantalla.
+  const clon = validar(esquemaCaballo, {
+    ...caballoBase, tipo_origen: 'CLON', padre_id: null, madre_id: null, dador_id: UUID_A,
+  });
+  chequear('un CLON no necesita padre ni madre', clon.ok, clon.ok ? '' : clon.errores);
+  chequear('un CLON sí necesita dador',
+    !validar(esquemaCaballo, {
+      ...caballoBase, tipo_origen: 'CLON', padre_id: null, madre_id: null,
+    }).ok);
+
+  const embrion = validar(esquemaCaballo, { ...caballoBase, tipo_origen: 'EMBRION' });
+  chequear('un EMBRIÓN pide además receptora y dador', !embrion.ok);
+  if (!embrion.ok) {
+    chequear('  pide la receptora', 'receptora_id' in embrion.errores);
+    chequear('  pide el dador', 'dador_id' in embrion.errores);
+  }
+  chequear('un EMBRIÓN con todo pasa',
+    validar(esquemaCaballo, {
+      ...caballoBase, tipo_origen: 'EMBRION', receptora_id: UUID_A, dador_id: UUID_B,
+    }).ok);
+}
+
+console.log('\nCaballo — pelaje y raza son SÓLO texto');
+{
+  // "Alazán 3" o "Criollo 2" son siempre un dedazo: describen con palabras.
+  for (const [campo, valor] of [['pelaje', 'Alazán 3'], ['raza', 'Criollo 2'], ['pelaje', '123']]) {
+    const r = validar(esquemaCaballo, { ...caballoBase, [campo]: valor });
+    chequear(`${campo} = "${valor}" se rechaza`, !r.ok, r.ok ? 'PASÓ' : '');
+    if (!r.ok) chequear(`  y el error se cuelga de ${campo}`, campo in r.errores, r.errores);
+  }
+  // La generación queda AFUERA de la regla: "P-24" es un código con número.
+  chequear('la generación SÍ puede tener números',
+    validar(esquemaCaballo, { ...caballoBase, generacion: 'P-24' }).ok);
 }
 
 console.log('\nDuplicados en el mismo campo');

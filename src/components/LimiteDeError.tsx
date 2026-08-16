@@ -37,7 +37,7 @@ class LimiteDeError extends Component<Props, Estado> {
   componentDidCatch(error: Error, info: ErrorInfo) {
     // A la consola además de a la pantalla: el stack de componentes es lo que
     // dice en qué vista pasó, y no tiene sentido mostrárselo al usuario.
-    console.error('[EquData] Se cayó una vista:', error, info.componentStack);
+    console.error('[CabalData] Se cayó una vista:', error, info.componentStack);
   }
 
   render() {
