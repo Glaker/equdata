@@ -37,7 +37,7 @@ import BottomNav from './components/BottomNav';
 import CampanaNotificaciones from './components/CampanaNotificaciones';
 import LogoCabalData from './components/LogoCabalData';
 import AvatarUsuario from './components/AvatarUsuario';
-import { nombreParaMostrar } from './formato';
+import { nombreParaMostrar, tituloPestana } from './formato';
 // Estado de UI puro: qué vista está activa. Los datos viven en hooks.
 // El catálogo de destinos vive en ./navegacion (fuente única para sidebar
 // de desktop y bottom nav de mobile).
@@ -127,6 +127,24 @@ function App() {
     void cargarPlanes();
   }, [cargarPlanes]);
 
+  // Se calcula una vez: lo consumen el header y las vistas que lo imprimen en
+  // los informes. Antes el mismo `find` estaba repetido en tres lugares.
+  const nombreCampo =
+    establecimientos.find((e) => e.id === campoId)?.nombre
+    ?? establecimientos[0]?.nombre
+    ?? '';
+
+  // La pestaña del navegador dice con qué campo se está trabajando. Va acá,
+  // entre los demás hooks y ANTES de cualquier return temprano: un hook que
+  // queda después de un return no corre siempre en el mismo orden y React lo
+  // rechaza.
+  //
+  // Y va en App y no en cada vista porque el título es de la VENTANA, no de la
+  // pantalla: si lo tocara cada vista, cambiar de sección lo pisaría.
+  useEffect(() => {
+    document.title = tituloPestana(nombreCampo);
+  }, [nombreCampo]);
+
   // Con la fecha local, nunca con `toISOString()`: pasadas las 21hs el ISO ya
   // está en el día siguiente y el plan se daría por vencido una noche antes.
   const planVencido =
@@ -184,12 +202,6 @@ function App() {
 
   const tituloVista = VISTAS[vistaEfectiva as keyof typeof VISTAS]?.label ?? 'CabalData';
   const variosCampos = establecimientos.length > 1;
-  // Se calcula una vez: lo consumen el header y las vistas que lo imprimen en
-  // los informes. Antes el mismo `find` estaba repetido en tres lugares.
-  const nombreCampo =
-    establecimientos.find((e) => e.id === campoId)?.nombre
-    ?? establecimientos[0]?.nombre
-    ?? '';
 
   // Vacío mientras el plan esté al día: no hay nada bloqueado que mostrar.
   const destinosBloqueados = planVencido ? DESTINOS_BLOQUEABLES : [];

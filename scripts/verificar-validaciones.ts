@@ -20,7 +20,7 @@ import {
   esquemaTarea,
   validar,
 } from '../src/validaciones';
-import { inicialesDe, nombreParaMostrar } from '../src/formato';
+import { inicialesDe, nombreParaMostrar, tituloPestana } from '../src/formato';
 
 let fallos = 0;
 function chequear(nombre: string, condicion: boolean, extra: unknown = '') {
@@ -234,6 +234,25 @@ console.log('\nCaballo — pelaje y raza son SÓLO texto');
   // La generación queda AFUERA de la regla: "P-24" es un código con número.
   chequear('la generación SÍ puede tener números',
     validar(esquemaCaballo, { ...caballoBase, generacion: 'P-24' }).ok);
+}
+
+console.log('\nTitulo de la pestana del navegador');
+{
+  chequear('lleva la marca y el campo',
+    tituloPestana('Haras El Nandu') === 'CabalData | Haras El Nandu',
+    tituloPestana('Haras El Nandu'));
+
+  // La marca va PRIMERO: la pestana se corta por la derecha cuando hay muchas
+  // abiertas, y lo que sobrevive al recorte tiene que identificar a la app.
+  chequear('la marca va primero', tituloPestana('haras1').startsWith('CabalData'));
+
+  // Sin campo NO queda un separador colgando: eso se lee como un error.
+  chequear('sin campo va solo la marca', tituloPestana('') === 'CabalData');
+  chequear('null va solo la marca', tituloPestana(null) === 'CabalData');
+  chequear('undefined va solo la marca', tituloPestana(undefined) === 'CabalData');
+  chequear('solo espacios va solo la marca', tituloPestana('   ') === 'CabalData');
+  chequear('recorta los espacios de sobra',
+    tituloPestana('  haras2  ') === 'CabalData | haras2');
 }
 
 console.log('\nDuplicados en el mismo campo');

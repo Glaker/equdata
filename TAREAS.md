@@ -20,7 +20,6 @@
 
 - **APLICAR LA MIGRACIÓN `010_croquis.sql`.** Sin esto el croquis no guarda nada y el botón de subir foto falla. Crea la columna `caballos.croquis` y el PRIMER bucket de Storage del proyecto (`croquis`: privado, 5 MB, sólo PNG/JPG/WEBP) con sus cuatro policies. El bucket se crea desde el SQL — no hace falta tocar el dashboard.
 - **APLICAR LA MIGRACIÓN `011_potrero_desde.sql`.** Agrega `caballos.potrero_desde` y el trigger que la mantiene. Sin esto, la tarjeta "Días en potrero actual" de la ficha muestra un guión para todos los animales (no rompe nada, sólo no tiene el dato).
-- **Poner la plantilla de reseña en `public/plantilla-croquis.png`.** Es el dibujo del caballo sobre el que marca el veterinario cuando no sube una foto. Mientras no esté, el croquis cae a una hoja en blanco: se puede dibujar igual, pero sin la silueta de referencia.
 
 ### Grandes pendientes (arquitectura — orden de prioridad y conveniencia)
 
@@ -208,7 +207,6 @@ de Supabase, porque los default privileges quedaron revocados para
   (si no saben como mejorar una vista de un apartado le sacan captura  y le consultan a la ia, por fuera de la ia de la terminal por buenas practicas de disenio, etc.)
   - Registro de actividad sea no solo el dia sino la hora, ver si se puede agregar mas filtros
   - AUDITORIA: FALTA ROL PERO ESO ES A FUTURO.
-  - descargar un excel de la hacienda. 
   - mejorar las cards de los caballos, simualar que es una tabla, que tenga mas info y mas legible
 
 - Opción "Sin registro" en padre/madre/potrero del alta: hoy son obligatorios sin excepción, así que un establecimiento recién creado NO puede cargar su primer animal (no hay ningún caballo para elegir como padre). La salida es una opción explícita en el select, no aflojar la validación.

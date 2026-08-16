@@ -64,6 +64,24 @@ interface Props {
   tachado?: boolean;
   /** Sin borde ni fondo propios: la fila vive dentro de una tarjeta. */
   plano?: boolean;
+  /**
+   * Pone el detalle en la MISMA línea que el nombre, en vez de debajo.
+   *
+   * Sirve cuando el detalle ya viene repartido en columnas: así la fila entera
+   * se lee como el renglón de una tabla y las columnas se alinean entre filas.
+   * Sin esto, el detalle va abajo, que es lo que corresponde cuando es texto
+   * corrido (una descripción, un resultado).
+   */
+  enLinea?: boolean;
+  /**
+   * Cuánto ancho se llevan el nombre y el detalle cuando `enLinea` está puesto.
+   *
+   * Son proporciones, no píxeles, y van juntas porque una sin la otra no dice
+   * nada: lo que importa es la relación entre las dos. El detalle suele llevar
+   * varias columnas adentro, así que normalmente pesa bastante más.
+   */
+  anchoPrimario?: number;
+  anchoSecundario?: number;
 }
 
 /**
@@ -74,8 +92,21 @@ function ItemLista({
   primario, secundario, terciario, badges,
   izquierda, derecha, fin, valor, colorValor,
   onClick, tachado, plano,
+  enLinea, anchoPrimario = 1.4, anchoSecundario = 4.9,
 }: Props) {
   const clickeable = onClick !== undefined;
+
+  const nombre = (
+    <Text
+      fw={700}
+      size="md"
+      c={tachado ? 'dimmed' : undefined}
+      td={tachado ? 'line-through' : undefined}
+      truncate={enLinea}
+    >
+      {primario}
+    </Text>
+  );
 
   return (
     <Paper
@@ -102,28 +133,41 @@ function ItemLista({
           </Box>
         )}
 
-        {/* Un respiro de 4px entre la identidad y el detalle. Sin él las dos
-            líneas se tocan y se leen como un bloque de texto corrido, que es
-            justamente lo contrario de lo que hace una fila: primero el nombre,
-            después lo demás. Va acá y no en una vista porque la jerarquía
-            tipográfica tiene que ser la misma en TODAS las listas de la app. */}
-        <Box style={{ flex: 1, minWidth: 0 }}>
-          <Stack gap={4}>
-            <Group gap={8} wrap="wrap">
-              <Text
-                fw={700}
-                size="md"
-                c={tachado ? 'dimmed' : undefined}
-                td={tachado ? 'line-through' : undefined}
-              >
-                {primario}
-              </Text>
-              {badges}
-            </Group>
-            {secundario && <Text size="sm" c="dimmed">{secundario}</Text>}
-            {terciario && <Text size="sm" c="dimmed">{terciario}</Text>}
-          </Stack>
-        </Box>
+        {enLinea ? (
+          /* Todo en un renglón: el nombre es una columna más y el detalle se
+             lleva el resto del ancho. Los dos pesos van acá afuera y no
+             adentro del detalle para que el nombre entre en el mismo reparto
+             que las demás columnas — si no, quedaría alineado con una regla
+             distinta y las filas no se leerían como una tabla. */
+          <Group gap="sm" wrap="nowrap" align="center" style={{ flex: 1, minWidth: 0 }}>
+            <Box style={{ flex: anchoPrimario, minWidth: 0 }}>{nombre}</Box>
+            {badges}
+            {secundario && (
+              <Box style={{ flex: anchoSecundario, minWidth: 0 }}>{secundario}</Box>
+            )}
+          </Group>
+        ) : (
+          /* Un respiro de 4px entre la identidad y el detalle. Sin él las dos
+             líneas se tocan y se leen como un bloque de texto corrido, que es
+             justamente lo contrario de lo que hace una fila: primero el nombre,
+             después lo demás. Va acá y no en una vista porque la jerarquía
+             tipográfica tiene que ser la misma en TODAS las listas de la app. */
+          <Box style={{ flex: 1, minWidth: 0 }}>
+            <Stack gap={4}>
+              <Group gap={8} wrap="wrap">
+                {nombre}
+                {badges}
+              </Group>
+              {/* `component="div"` y no el <p> por defecto de Text: el detalle
+                  de una fila no siempre es texto suelto —la hacienda le mete
+                  una fila de campos con badges adentro— y un <div> dentro de un
+                  <p> es HTML inválido, que el navegador "arregla" partiendo el
+                  párrafo y rompiendo el renglón. */}
+              {secundario && <Text component="div" size="sm" c="dimmed">{secundario}</Text>}
+              {terciario && <Text component="div" size="sm" c="dimmed">{terciario}</Text>}
+            </Stack>
+          </Box>
+        )}
 
         {valor != null && (
           <Text fw={700} size="md" c={colorValor} style={{ whiteSpace: 'nowrap' }}>
