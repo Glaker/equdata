@@ -6,6 +6,9 @@ import { tipoMovimientoDeEvento } from '../types';
 export interface ActividadItem {
   id: string;
   fecha: string;
+  /** Timestamp completo de cuándo se cargó el registro (`created_at`), no
+   *  el día del evento/movimiento que tipeó el usuario — ese es `fecha`. */
+  registradoEn: string;
   categoria: 'ALTA' | 'EVENTO' | 'CAJA';
   /**
    * Qué pasó, en una palabra (ALTA, VENTA, PARTO, INGRESO…). Sale del tipo
@@ -33,10 +36,10 @@ export function useActividad() {
         .select('id, nombre, created_at')
         .eq('establecimiento_id', establecimientoId),
       supabase.from('eventos')
-        .select('id, tipo, fecha_evento, descripcion, costo, caballo_id, caballos:caballo_id(nombre)')
+        .select('id, tipo, fecha_evento, descripcion, costo, caballo_id, created_at, caballos:caballo_id(nombre)')
         .eq('establecimiento_id', establecimientoId),
       supabase.from('caja')
-        .select('id, tipo, categoria, detalle, monto, fecha')
+        .select('id, tipo, categoria, detalle, monto, fecha, created_at')
         .eq('establecimiento_id', establecimientoId)
         .is('caballo_id', null),
     ]);
@@ -54,6 +57,7 @@ export function useActividad() {
     const deAltas: ActividadItem[] = (altasRes.data ?? []).map((c) => ({
       id: `alta-${c.id}`,
       fecha: (c.created_at as string).slice(0, 10),
+      registradoEn: c.created_at as string,
       categoria: 'ALTA' as const,
       etiqueta: 'ALTA',
       titulo: `Alta de ${c.nombre}`,
@@ -64,6 +68,7 @@ export function useActividad() {
     const deEventos: ActividadItem[] = (eventosRes.data ?? []).map((e: any) => ({
       id: `evento-${e.id}`,
       fecha: e.fecha_evento,
+      registradoEn: e.created_at,
       categoria: 'EVENTO' as const,
       etiqueta: e.tipo,
       titulo: `${e.tipo} — ${e.caballos?.nombre ?? 'Animal eliminado'}`,
@@ -80,6 +85,7 @@ export function useActividad() {
     const deCaja: ActividadItem[] = (cajaRes.data ?? []).map((m) => ({
       id: `caja-${m.id}`,
       fecha: m.fecha,
+      registradoEn: m.created_at,
       categoria: 'CAJA' as const,
       etiqueta: m.tipo,
       titulo: `${m.tipo === 'INGRESO' ? 'Ingreso' : 'Egreso'}: ${m.categoria}`,

@@ -10,6 +10,7 @@ import {
   descripcionActividad,
   descripcionCaja,
   fechaCorta,
+  fechaHoraCorta,
   filasDeActividad,
   filasDeCaja,
   montoConSigno,
@@ -52,6 +53,12 @@ chequear('diciembre no se pasa de índice', nombreDeMes('2026-12') === 'Diciembr
 chequear('enero es el primero', nombreDeMes('2026-01') === 'Enero 2026');
 chequear('un mes inválido no rompe', nombreDeMes('2026-13') === '2026-13');
 chequear('fecha al formato de acá', fechaCorta('2026-03-07') === '07/03/2026');
+chequear('fecha y hora juntas',
+  fechaHoraCorta('2026-03-07', '2026-03-07T14:05:00.000Z') === '07/03/2026 · 11:05',
+  fechaHoraCorta('2026-03-07', '2026-03-07T14:05:00.000Z'));
+chequear('la hora cruza la medianoche hacia atrás (UTC-3)',
+  fechaHoraCorta('2026-03-25', '2026-03-25T01:30:00.000Z') === '25/03/2026 · 22:30',
+  fechaHoraCorta('2026-03-25', '2026-03-25T01:30:00.000Z'));
 
 console.log('\nMontos');
 chequear('entrada con signo +', montoConSigno(1500, true) === '+$1.500', montoConSigno(1500, true));
@@ -92,15 +99,17 @@ console.log('\nFilas de caja');
 console.log('\nActividad');
 {
   const items: ActividadItem[] = [
-    { id: '1', fecha: '2026-03-07', categoria: 'EVENTO', titulo: 'VACUNACION — Tormenta', detalle: 'Influenza', caballoNombre: 'Tormenta', monto: 45000, tipoCaja: 'EGRESO' },
-    { id: '2', fecha: '2026-03-12', categoria: 'EVENTO', titulo: 'VENTA — Relámpago', caballoNombre: 'Relámpago', monto: 2000000, tipoCaja: 'INGRESO' },
-    { id: '3', fecha: '2026-03-20', categoria: 'ALTA', titulo: 'Alta de Luna', caballoNombre: 'Luna' },
-    { id: '4', fecha: '2026-03-25', categoria: 'CAJA', titulo: 'Egreso: Insumos', monto: 30000, tipoCaja: 'EGRESO' },
+    { id: '1', fecha: '2026-03-07', registradoEn: '2026-03-07T14:05:00.000Z', categoria: 'EVENTO', titulo: 'VACUNACION — Tormenta', detalle: 'Influenza', caballoNombre: 'Tormenta', monto: 45000, tipoCaja: 'EGRESO' },
+    { id: '2', fecha: '2026-03-12', registradoEn: '2026-03-12T23:50:00.000Z', categoria: 'EVENTO', titulo: 'VENTA — Relámpago', caballoNombre: 'Relámpago', monto: 2000000, tipoCaja: 'INGRESO' },
+    { id: '3', fecha: '2026-03-20', registradoEn: '2026-03-20T09:00:00.000Z', categoria: 'ALTA', titulo: 'Alta de Luna', caballoNombre: 'Luna' },
+    { id: '4', fecha: '2026-03-25', registradoEn: '2026-03-25T01:30:00.000Z', categoria: 'CAJA', titulo: 'Egreso: Insumos', monto: 30000, tipoCaja: 'EGRESO' },
   ];
 
   const filas = filasDeActividad(items);
   chequear('una fila por ítem', filas.length === 4);
   chequear('cinco columnas', filas[0].length === 5);
+  chequear('la fecha va con la hora de carga',
+    filas[0][0] === '07/03/2026 · 11:05', filas[0][0]);
   chequear('junta título y detalle',
     filas[0][2] === 'VACUNACION — Tormenta — Influenza', filas[0][2]);
   chequear('sin detalle deja sólo el título', filas[1][2] === 'VENTA — Relámpago');

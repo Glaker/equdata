@@ -22,7 +22,7 @@ import {
 import { useActividad } from '../hooks/useActividad';
 import { useCaballos } from '../hooks/useCaballos';
 import ItemLista, { Lista } from '../components/ItemLista';
-import { formatoARS } from '../formato';
+import { formatoARS, horaArgentina } from '../formato';
 import { descripcionActividad } from '../informes';
 
 interface Props {
@@ -154,7 +154,7 @@ function ActividadView({ campoId, nombreCampo }: Props) {
                 key={i.id}
                 primario={i.titulo}
                 secundario={
-                  dayjs(i.fecha + 'T00:00:00').format('DD/MM/YYYY')
+                  `${dayjs(i.fecha + 'T00:00:00').format('DD/MM/YYYY')} · ${horaArgentina(i.registradoEn)}`
                   + (i.detalle ? ` · ${i.detalle}` : '')
                 }
                 izquierda={

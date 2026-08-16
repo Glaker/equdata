@@ -26,6 +26,25 @@ export const normalizarTexto = (texto: string): string =>
 /** Sólo los dígitos: el microchip se tipea con puntos, guiones o nada. */
 export const soloDigitos = (texto: string): string => texto.replace(/\D/g, '');
 
+/** Argentina, en minutos respecto de UTC. Fijo: acá no hay horario de verano
+ *  (mismo criterio que `ahoraEnArgentina()` en InicioView.tsx). */
+const OFFSET_ARGENTINA_MIN = -180;
+
+/**
+ * Hora 'HH:mm' de un timestamp completo (ej. `created_at`), en horario de
+ * Argentina fijo — no el del dispositivo que mira la pantalla ni el del
+ * servidor que corre el script de verificación. Sin esto, alguien que abre la
+ * app desde otro huso vería una hora de carga distinta a la real.
+ */
+export function horaArgentina(iso: string): string {
+  const fecha = new Date(iso);
+  const minutosUTC = fecha.getUTCHours() * 60 + fecha.getUTCMinutes();
+  const total = ((minutosUTC + OFFSET_ARGENTINA_MIN) % 1440 + 1440) % 1440;
+  const horas = Math.floor(total / 60);
+  const minutos = total % 60;
+  return `${String(horas).padStart(2, '0')}:${String(minutos).padStart(2, '0')}`;
+}
+
 /**
  * ¿Alguna palabra de `texto` empieza con `buscado`?
  *

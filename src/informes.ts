@@ -4,7 +4,7 @@
 // filtrado. NO sabe dibujar un PDF — de eso se ocupa pdf.ts. La separación no
 // es capricho: esto es lo que hay que verificar (los números y los textos), y
 // se puede ejercitar desde un script sin abrir un visor de PDF.
-import { formatoARS } from './formato';
+import { formatoARS, horaArgentina } from './formato';
 import type { ActividadItem } from './hooks/useActividad';
 import type { MovimientoCaja } from './types';
 
@@ -35,6 +35,15 @@ export function nombreDeMes(mes: string): string {
 export function fechaCorta(fecha: string): string {
   const [a, m, d] = fecha.split('-');
   return a && m && d ? `${d}/${m}/${a}` : fecha;
+}
+
+/**
+ * 'DD/MM/YYYY · HH:mm' — el día del evento/movimiento (`fecha`, la que tipeó
+ * el usuario) junto con la hora real de carga (`registradoEn`, `created_at`).
+ * Mismo formato que se ve en pantalla en el Registro de Actividad.
+ */
+export function fechaHoraCorta(fecha: string, registradoEn: string): string {
+  return `${fechaCorta(fecha)} · ${horaArgentina(registradoEn)}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -89,11 +98,11 @@ const LABEL_CATEGORIA_ACTIVIDAD: Record<ActividadItem['categoria'], string> = {
   CAJA: 'Caja',
 };
 
-export const COLUMNAS_ACTIVIDAD = ['Fecha', 'Tipo', 'Descripción', 'Animal', 'Monto'];
+export const COLUMNAS_ACTIVIDAD = ['Fecha y hora', 'Tipo', 'Descripción', 'Animal', 'Monto'];
 
 export function filasDeActividad(items: ActividadItem[]): string[][] {
   return items.map((i) => [
-    fechaCorta(i.fecha),
+    fechaHoraCorta(i.fecha, i.registradoEn),
     LABEL_CATEGORIA_ACTIVIDAD[i.categoria],
     i.detalle ? `${i.titulo} — ${i.detalle}` : i.titulo,
     i.caballoNombre ?? '',
