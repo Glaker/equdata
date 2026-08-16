@@ -180,6 +180,21 @@ const TONO_NUMERO: Record<string, string> = {
  * `colorUrgencia()`— y pinta el medallón y el número juntos: son la misma
  * información dicha dos veces, para el que mira el ícono y para el que lee.
  */
+/**
+ * Cuerpo de la cifra, según cuánto mide.
+ *
+ * Las dos tarjetas muestran cosas de largo muy distinto —"75%" contra
+ * "18/08/2026"— y con un tamaño fijo la fecha se sale de la caja: entre el
+ * medallón y la flecha, en dos columnas queda menos de 60px de ancho útil.
+ * Achicar la cifra larga es lo único que las deja convivir sin darle a la
+ * fecha una tarjeta aparte.
+ */
+const cuerpoValor = (valor: string): string => {
+  if (valor.length <= 4) return '1.75rem';
+  if (valor.length <= 9) return '1.4rem';
+  return '1.15rem';
+};
+
 function TarjetaIndicador({
   icono: Icono, color, titulo, valor, pie, onClick,
 }: {
@@ -212,7 +227,18 @@ function TarjetaIndicador({
               apoyo de abajo, que es un detalle, y el ojo no sabía cuál leer
               primero. */}
           <Text size="sm" c="gray.8" fw={600}>{titulo}</Text>
-          <Text fz="1.75rem" fw={700} lh={1.2} c={TONO_NUMERO[color] ?? `${color}.8`}>
+          {/* `truncate` como último recurso: si aun achicada la cifra no
+              entrara, se corta con puntos suspensivos DENTRO de la tarjeta en
+              vez de desbordarse por encima del borde. Una fecha cortada se lee
+              como que falta algo; una fecha que se sale de la caja se lee como
+              que la app está rota. */}
+          <Text
+            fz={cuerpoValor(valor)}
+            fw={700}
+            lh={1.2}
+            c={TONO_NUMERO[color] ?? `${color}.8`}
+            truncate
+          >
             {valor}
           </Text>
         </Box>
@@ -499,7 +525,11 @@ function InicioView({
   );
 
   const indicadores = (
-    <SimpleGrid cols={2} spacing="sm">
+    // Una sola columna en el celular. En dos, cada tarjeta queda en ~185px y
+    // el medallón más la flecha se comen 96: no alcanza ni achicando la
+    // tipografía. A partir de `xs` el ancho da y las dos entran de a pares,
+    // que es como se comparan mejor.
+    <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="sm">
       <TarjetaIndicador
         icono={IconShieldCheck}
         color={colorSanidad}

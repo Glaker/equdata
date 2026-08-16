@@ -156,3 +156,20 @@ export const LABEL_ROL: Record<RolCampo, string> = {
   VETERINARIO: 'Veterinario',
   CUIDADOR: 'Cuidador',
 };
+
+/**
+ * Lo que dice la pestaña del navegador: `CabalData | Haras El Ñandú`.
+ *
+ * Va con el campo activo porque la app se usa con varias pestañas abiertas a
+ * la vez —el veterinario mira un campo y el dueño otro— y con "CabalData" a
+ * secas en todas, la única forma de saber cuál es cuál es abrirlas de a una.
+ *
+ * La marca va PRIMERO: la pestaña se corta por la derecha cuando hay muchas
+ * abiertas, así que lo que sobrevive al recorte tiene que ser lo que identifica
+ * a la app. Sin campo elegido —recién entrado, o sin establecimientos— queda
+ * sólo la marca: un separador colgando sin nada después se lee como un error.
+ */
+export const tituloPestana = (nombreCampo: string | null | undefined): string => {
+  const campo = (nombreCampo ?? '').trim();
+  return campo === '' ? 'CabalData' : `CabalData | ${campo}`;
+};

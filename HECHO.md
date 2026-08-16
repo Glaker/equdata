@@ -1,3 +1,56 @@
+## Hecho — rama `correccion-hacienda` (16/08/2026)
+
+- **Arreglado el desborde de los indicadores de Inicio en el celular.** La fecha
+  de "Próxima tarea" se salía de la tarjeta: en dos columnas quedaban ~57px de
+  ancho útil y la fecha mide el triple. Ahora van en una sola columna hasta
+  `xs`, la cifra achica su cuerpo según cuánto mida, y lleva `truncate` como
+  último recurso para que nunca se pase del borde.
+- **Entró la plantilla de reseña real** (`public/plantilla-croquis.png`): un
+  contorno de caballo de perfil, en reemplazo de la silueta de tabler que
+  estaba como respaldo. No hizo falta tocar código — el componente ya la
+  buscaba ahí.
+- **La plantilla se dibuja aclarada** (45%). Su contorno es negro y grueso y el
+  color de dibujo por defecto es el marino de la app: sin aclararla, una marca
+  no se distinguía del dibujo del propio caballo. Una foto subida por el
+  veterinario NO se aclara: ahí el fondo es el dato, no la guía.
+- **La pestaña del navegador ahora dice `CabalData | <campo activo>`** y cambia
+  sola al cambiar de campo con el selector. Con varias pestañas abiertas —el
+  caso normal cuando se miran dos campos— antes decían todas lo mismo y había
+  que abrirlas de a una para saber cuál era cuál. La marca va primero porque
+  la pestaña se recorta por la derecha.
+- **Los filtros de Hacienda y Bajas perdieron la etiqueta de arriba**: el nombre
+  va adentro como placeholder. La fila baja de dos alturas a una y queda
+  alineada con el buscador. Cada `Select` conserva su `aria-label`, porque el
+  placeholder desaparece al elegir un valor y sin eso un lector de pantalla
+  anuncia "Yegua" sin decir de qué filtro se trata.
+- **Cada fila del listado pasó a UN renglón**: nombre en negrita, microchip,
+  tipo, estado y potrero repartidos como columnas a lo ancho. El potrero
+  queda al final, pegado a la estrella, y las columnas se alinean entre filas:
+  la lista se lee como una tabla y no como cuatro textos sueltos por animal.
+  El nombre entra en el mismo reparto que el resto — alineado con otra regla,
+  la lectura de tabla se pierde.
+- Va por el prop **`enLinea` de `ItemLista`**, no por otra implementación de
+  fila. Sin ese prop el detalle sigue yendo debajo del nombre, que es lo que
+  corresponde cuando es texto corrido: Agenda, Caja, Actividad y el dashboard
+  no cambiaron.
+- Un campo sin valor deja su columna vacía en vez de caerse, o esa fila
+  arrancaría corrida respecto de las de arriba. Los pesos (`ANCHO_CAMPO`) se
+  van a ir regulando mirando datos reales.
+- **El botón de Hacienda pasó de "Generar PDF" a "Generar Excel"** y ahora
+  descarga un `.xlsx` de verdad, con encabezados en negrita y anchos de columna
+  fijados a mano (la librería no autoajusta y las fechas salían con ######).
+- Comparte `COLUMNAS_HACIENDA` y `filasDeHacienda()` con el PDF, así las dos
+  exportaciones no pueden decir cosas distintas.
+- **Declara los filtros arriba de la tabla y sólo si hay alguno puesto.** Sin
+  filtros la planilla arranca en la fila 1 con los encabezados, lista para
+  ordenar y filtrar dentro de Excel.
+- Se usó `write-excel-file` y **no `xlsx` de SheetJS**, cuya versión en npm
+  quedó con vulnerabilidades conocidas. Va diferida: queda en su propio chunk de
+  ~14 KB gzip y sólo la baja quien toca el botón.
+- `descargarInformeHacienda()` de `pdf.ts` quedó **sin usar**. Se dejó en su
+  lugar a propósito, por si el PDF del listado vuelve a hacer falta: los
+  informes de Caja y Actividad siguen usando todo el andamiaje que la rodea.
+
 ## Hecho — días en el potrero y ajuste del Resumen (16/08/2026)
 
 Migración `011_potrero_desde.sql`, **PENDIENTE DE APLICAR** (ver TAREAS.md).

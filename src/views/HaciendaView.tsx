@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Button, Group, Paper, Stack, Text, Title } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
-import { IconFileTypePdf, IconPlus } from '@tabler/icons-react';
+import { IconFileTypeXls, IconPlus } from '@tabler/icons-react';
 import dayjs from 'dayjs';
 import { useCaballos } from '../hooks/useCaballos';
 import { useFavoritos } from '../hooks/useFavoritos';
@@ -57,20 +57,22 @@ function HaciendaView({ campoId, nombreCampo, onNuevo, onVerFicha }: Props) {
   const handleDescargar = async () => {
     setGenerando(true);
     try {
-      // El import de jsPDF es dinámico: la primera vez tarda un poco más.
-      const { descargarInformeHacienda } = await import('../pdf');
+      // El import es dinámico: la librería de Excel pesa y no tiene por qué
+      // viajar en el bundle de alguien que nunca exporta. La primera vez tarda
+      // un poco más.
+      const { descargarExcelHacienda } = await import('../excel');
       const nombrePotrero = criterios.potreroId
         ? opcionesDePotrero(activos).find((o) => o.value === criterios.potreroId)?.label ?? null
         : null;
 
-      await descargarInformeHacienda(visibles, {
+      await descargarExcelHacienda(visibles, {
         campo: nombreCampo,
         sufijoArchivo: dayjs().format('YYYY-MM-DD'),
         descripcion: descripcionHacienda(criterios, nombrePotrero),
       });
     } catch (e) {
       notifications.show({
-        title: 'No se pudo generar el informe',
+        title: 'No se pudo generar el Excel',
         message: e instanceof Error ? e.message : 'Probá de nuevo en un momento.',
         color: 'red',
       });
@@ -115,12 +117,12 @@ function HaciendaView({ campoId, nombreCampo, onNuevo, onVerFicha }: Props) {
         <Group gap="sm" wrap="nowrap">
           <Button
             variant="default"
-            leftSection={<IconFileTypePdf size={18} />}
+            leftSection={<IconFileTypeXls size={18} />}
             loading={generando}
             disabled={visibles.length === 0}
             onClick={handleDescargar}
           >
-            Generar PDF
+            Generar Excel
           </Button>
           <Button leftSection={<IconPlus size={18} />} onClick={onNuevo}>
             Nuevo animal

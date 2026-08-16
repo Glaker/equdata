@@ -101,6 +101,14 @@ interface Props {
 
 interface SuperficieProps {
   fondo: string | null;
+  /**
+   * El fondo es la plantilla de la app y no una foto del animal.
+   *
+   * Cambia cómo se dibuja: la plantilla se aclara para que quede como
+   * referencia y las marcas resalten, mientras que una foto va a plena
+   * intensidad — el veterinario necesita VER al animal para marcarlo.
+   */
+  esPlantilla: boolean;
   trazos: Trazo[];
   onFondoRoto: () => void;
   /** Sin esto la superficie es sólo para mirar y el dedo la atraviesa. */
@@ -116,7 +124,7 @@ interface SuperficieProps {
  * ficha y la grande del modal— y es la misma pieza a propósito: si fueran dos
  * implementaciones, el croquis se vería distinto según dónde lo mirás.
  */
-function Superficie({ fondo, trazos, onFondoRoto, dibujo }: SuperficieProps) {
+function Superficie({ fondo, esPlantilla, trazos, onFondoRoto, dibujo }: SuperficieProps) {
   const svgRef = useRef<SVGSVGElement>(null);
 
   const puntoDe = (e: ReactPointerEvent<SVGSVGElement>): Punto | null => {
@@ -145,7 +153,19 @@ function Superficie({ fondo, trazos, onFondoRoto, dibujo }: SuperficieProps) {
           src={fondo}
           alt=""
           onError={onFondoRoto}
-          style={{ display: 'block', width: '100%', height: 'auto' }}
+          style={{
+            display: 'block',
+            width: '100%',
+            height: 'auto',
+            // La plantilla se aclara a gris. Su contorno es negro y grueso, y
+            // el color de dibujo por defecto es el marino oscuro de la app: en
+            // negro contra negro no se distingue una marca del dibujo del
+            // propio caballo. Aclarada queda como lo que es —una referencia— y
+            // lo que se lee arriba son las marcas.
+            //
+            // Una FOTO no se toca: ahí el fondo es el dato, no la guía.
+            opacity: esPlantilla ? 0.45 : 1,
+          }}
         />
       ) : (
         // Sin foto y sin plantilla: la silueta de respaldo. Marcar sobre un
@@ -292,6 +312,7 @@ function CroquisCaballo({ campoId, caballoId, inicial, puedeEditar, onGuardado }
       <Paper withBorder p="md" radius="md">
         <Superficie
           fondo={fondo}
+          esPlantilla={!rutaFoto}
           trazos={visibles}
           onFondoRoto={() => { if (!rutaFoto) setPlantillaRota(true); }}
         />
@@ -400,6 +421,7 @@ function CroquisCaballo({ campoId, caballoId, inicial, puedeEditar, onGuardado }
           <Box style={{ border: '1px solid var(--mantine-color-gray-3)', borderRadius: 8 }}>
             <Superficie
               fondo={fondo}
+              esPlantilla={!rutaFoto}
               trazos={visibles}
               onFondoRoto={() => { if (!rutaFoto) setPlantillaRota(true); }}
               dibujo={{
