@@ -1,3 +1,9 @@
+
+vayan diorectamente abajo en tareas para arrancar, pero resumidamente, 
+tienen que acomodar el disenio de la pagina en pc y movil
+
+
+
 # Backlog — CabalData
 > Se actualiza seguido. A diferencia de CLAUDE.md (reglas estables), este
 > archivo cambia todo el tiempo.
@@ -181,7 +187,7 @@ revocado de `PUBLIC`. Ver HECHO.md. Auditoría de inyección SQL:
 contraseña contra HaveIBeenPwned al registrarse, pero es una feature
 de plan **Pro** y la organización está en **free** — el toggle no
 aparece en el dashboard, no está escondido. Verificado por API:
-`password_hibp_enabled = false`. Revisar cuando haya clientes
+`password_hibp_enabled = false`. revisar cuando haya clientes
 reales; con un solo usuario de prueba no justifica el upgrade.
 
 **Contraseñas: se dejan en 6 caracteres** (decisión de Gero,
@@ -198,6 +204,8 @@ o función nueva tiene que otorgar permisos EXPLÍCITAMENTE a
 `authenticated`. Ya no alcanza con crearla y confiar en el default
 de Supabase, porque los default privileges quedaron revocados para
 `anon` y para `PUBLIC` a propósito.
+
+
 
 ## TAREAS PARA ARRANCAR 
 
