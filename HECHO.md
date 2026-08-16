@@ -1,4 +1,18 @@
 
+## Hecho — rama `martina/hora-registro-actividad` (15/08/2026) — Martina
+
+- **Hora de registro en el Registro de Actividad**, tanto en pantalla como en
+  el PDF descargable. `created_at` ya estaba guardado en las tres tablas
+  (altas, eventos, caja); sólo faltaba traerlo en el `select` de
+  `useActividad.ts` y exponerlo como `registradoEn` en `ActividadItem`, sin
+  tocar `fecha` (la sigue usando el filtro de mes, el orden y el PDF de Caja).
+- **`horaArgentina()` en `formato.ts`**, con offset fijo UTC-3 — mismo
+  criterio que `ahoraEnArgentina()` de Inicio: la hora de carga no puede
+  depender del huso horario del dispositivo que mira la pantalla.
+- El PDF de Actividad exporta fecha y hora juntas en una sola columna
+  ("Fecha y hora" en vez de "Fecha"), para cumplir la regla de que el informe
+  muestra exactamente lo que se ve en pantalla.
+
 ## Hecho — rama `martina/filtro-tipo-evento` (15/08/2026) — Martina
 
 - **Filtro por tipo de evento** en el Historial de eventos de la Ficha del
