@@ -22,7 +22,7 @@ import {
   ThemeIcon,
   Title,
 } from '@mantine/core';
-import { useDisclosure } from '@mantine/hooks';
+import { useDisclosure, useMediaQuery } from '@mantine/hooks';
 import { notifications } from '@mantine/notifications';
 import {
   IconArrowLeft,
@@ -182,6 +182,11 @@ function FichaCaballoView({ caballoId, campoId, nombreCampo, onVolver, onBaja }:
   const [filtroTipo, setFiltroTipo] = useState<TipoEvento | ''>('');
   const [buscado, setBuscado] = useState('');
   const [orden, setOrden] = useState<'recientes' | 'antiguos'>('recientes');
+
+  // Mismo corte que el resto de la app. Se mide en el primer render para que
+  // la ficha no se dibuje una vez en escritorio y salte a la versión de
+  // celular.
+  const enCelular = useMediaQuery('(max-width: 48em)', false, { getInitialValueInEffect: false });
 
   useEffect(() => {
     void fetchCaballos(campoId);
@@ -622,7 +627,16 @@ function FichaCaballoView({ caballoId, campoId, nombreCampo, onVolver, onBaja }:
                       const ultimo = i === eventosVisibles.length - 1;
                       return (
                         <Box key={ev.id}>
-                          <Group gap="sm" wrap="nowrap" py="sm" align="stretch">
+                          {/* Más aire entre eventos en el celular: ahí cada
+                              uno ocupa varias líneas, y con la separación de
+                              escritorio el final de uno se pega al comienzo del
+                              siguiente y la línea de tiempo deja de leerse. */}
+                          <Group
+                            gap="sm"
+                            wrap="nowrap"
+                            py={enCelular ? 'md' : 'sm'}
+                            align="stretch"
+                          >
                             {/* Punto UNIDO por una línea. Los puntos sueltos se
                                 leían como viñetas de una lista cualquiera;
                                 unidos, la columna se lee como lo que es, una
@@ -647,13 +661,42 @@ function FichaCaballoView({ caballoId, campoId, nombreCampo, onVolver, onBaja }:
                                     position: 'absolute',
                                     left: 5,
                                     top: 18,
-                                    bottom: -16,
+                                    bottom: enCelular ? -32 : -16,
                                     width: 2,
                                     backgroundColor: 'var(--mantine-color-gray-3)',
                                   }}
                                 />
                               )}
                             </Box>
+                            {/* EN CELULAR el evento se apila: fecha y tipo
+                                arriba, y debajo la descripción, el resultado y
+                                el importe. En una sola línea no entran —eran
+                                seis columnas en 360px— y el monto terminaba
+                                montado encima de la descripción. */}
+                            {enCelular ? (
+                              <Stack gap={4} style={{ flex: 1, minWidth: 0 }}>
+                                <Group gap="xs" wrap="wrap">
+                                  <Text size="sm" fw={600}>
+                                    {fechaCorta(ev.fecha_evento)}
+                                  </Text>
+                                  <Badge color={colorEvento(ev.tipo)} variant="light" size="sm">
+                                    {LABEL_EVENTO[ev.tipo]}
+                                  </Badge>
+                                </Group>
+                                {ev.descripcion && (
+                                  <Text size="sm">{ev.descripcion}</Text>
+                                )}
+                                {ev.resultado && (
+                                  <Text size="sm" c="dimmed">Resultado: {ev.resultado}</Text>
+                                )}
+                                {ev.costo && (
+                                  <Text size="sm" fw={700} c={entra ? 'verde.7' : 'red.7'}>
+                                    {entra ? '+' : '-'}{formatoARS(Number(ev.costo))}
+                                  </Text>
+                                )}
+                              </Stack>
+                            ) : (
+                              <>
                             <Box w={86} style={{ flexShrink: 0 }}>
                               <Text size="sm" fw={600}>{fechaCorta(ev.fecha_evento)}</Text>
                             </Box>
@@ -678,10 +721,12 @@ function FichaCaballoView({ caballoId, campoId, nombreCampo, onVolver, onBaja }:
                                 {entra ? '+' : '-'}{formatoARS(Number(ev.costo))}
                               </Text>
                             )}
+                              </>
+                            )}
                             <IconChevronRight
                               size={18}
                               color="var(--mantine-color-gray-5)"
-                              style={{ flexShrink: 0 }}
+                              style={{ flexShrink: 0, alignSelf: 'center' }}
                             />
                           </Group>
                         </Box>

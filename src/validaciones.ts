@@ -33,7 +33,7 @@ export const SEXOS = valoresDe<SexoCaballo>({ MACHO: true, HEMBRA: true });
 
 export const CATEGORIAS = valoresDe<CategoriaCaballo>({
   PADRILLO: true, CAPADO: true, YEGUA: true,
-  POTRILLO: true, POTRILLA: true, YEGUA_RECEPTORA: true,
+  POTRILLO: true, POTRANCA: true, YEGUA_RECEPTORA: true,
 });
 
 export const ORIGENES = valoresDe<OrigenCaballo>({
@@ -208,7 +208,7 @@ export const esquemaCaballo = z.object({
         && !categoriasDelSexo.includes(valores.categoria)) {
       falta('categoria', valores.sexo === 'MACHO'
         ? 'Un macho puede ser Padrillo, Capado o Potrillo.'
-        : 'Una hembra puede ser Yegua, Potrilla o Yegua receptora.');
+        : 'Una hembra puede ser Yegua, Potranca o Yegua receptora.');
     }
 
     if (!valores.potrero_id) falta('potrero_id', 'El potrero es obligatorio.');
@@ -239,7 +239,7 @@ export const esquemaCaballo = z.object({
  */
 export const CATEGORIAS_POR_SEXO: Record<SexoCaballo, CategoriaCaballo[]> = {
   MACHO: ['PADRILLO', 'CAPADO', 'POTRILLO'],
-  HEMBRA: ['YEGUA', 'POTRILLA', 'YEGUA_RECEPTORA'],
+  HEMBRA: ['YEGUA', 'POTRANCA', 'YEGUA_RECEPTORA'],
 };
 
 /**

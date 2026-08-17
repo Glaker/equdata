@@ -1,3 +1,51 @@
+## Hecho — POTRILLA pasa a POTRANCA (17/08/2026) — Tomás
+
+Migración `012_potranca.sql`, **PENDIENTE DE APLICAR**. Corrección de
+terminología: la categoría de la hembra joven se dice POTRANCA, y "potrilla"
+venía mal desde el schema inicial.
+
+- Renombrado en el enum, la etiqueta de pantalla, la tabla de categorías por
+  sexo, el mensaje de validación, el color del gráfico y los scripts.
+- La migración baja el CHECK, actualiza las filas existentes y lo vuelve a
+  poner con el valor nuevo. El UPDATE va en el medio de los dos a propósito:
+  con el CHECK viejo puesto, POTRANCA no sería válida; con el nuevo, no se
+  podrían tocar las filas que dicen POTRILLA.
+- **POTRILLA queda fuera del CHECK**, no como valor tolerado. Aceptando los
+  dos, el mismo animal se podría cargar de dos formas y los conteos por
+  categoría darían distinto según quién lo cargó.
+- El color del gráfico no cambió, sólo la clave, así que los seis siguen
+  siendo los que pasaron el validador de daltonismo.
+
+## Hecho — rama `responsive`: Hacienda en celular (17/08/2026) — Tomás
+
+Primera sección de la pasada de responsive. **Nada cambia en la vista de
+escritorio**: todo lo de abajo aparece sólo por debajo de `48em`, que es el
+mismo corte donde el AppShell ya pasa a barra inferior.
+
+- **Buscador, "Filtros" y el cuadrado de ordenar en UNA línea.** Los cuatro
+  selects pasaron a un desplegable detrás del botón "Filtros", porque en 360px
+  se comían la pantalla entera antes de que apareciera el primer animal.
+- **El botón "Filtros" lleva el contador de filtros puestos.** Es lo que hace
+  tolerable esconderlos: un filtro activo que no se ve en ningún lado es cómo
+  se termina mirando una lista recortada creyendo que es toda la hacienda. En
+  escritorio los filtros siguen siempre a la vista, sin botón ni contador.
+- **El botón de ordenar se extrajo a `BotonOrden`**: vive en dos lugares según
+  el ancho —junto al buscador en celular, al final de los filtros en
+  escritorio— y duplicar el markup los habría ido separando.
+- **Cada animal pasó de renglón a TARJETA** (`enTarjeta` de `ItemLista`):
+  nombre arriba a la izquierda, tipo y estrella arriba a la derecha, estado en
+  el medio, microchip abajo a la izquierda y potrero abajo a la derecha. En un
+  renglón de cinco columnas cada una quedaba en ~60px y el microchip se cortaba.
+- La tarjeta usa los MISMOS slots que el modo fila, no unos propios: si fueran
+  distintos, cada vista tendría que armar dos veces los mismos datos.
+- La estrella va más grande en celular: es el único blanco chico de la tarjeta
+- **La ficha del caballo, en celular:** cada evento del historial se apila —
+  fecha y tipo arriba, descripción, resultado e importe debajo—. En una línea
+  eran seis columnas en 360px y el monto se montaba encima de la descripción.
+  Va con más aire entre eventos, y la línea de tiempo se estira para
+  acompañar.
+  y tiene que aceptar un dedo, no un puntero.
+
 ## Hecho — rama `correccion-hacienda` (16/08/2026)
 
 - **Arreglado el desborde de los indicadores de Inicio en el celular.** La fecha
