@@ -1,5 +1,5 @@
 import { Box, Group, Paper, Stack, Text } from '@mantine/core';
-import type { ReactNode } from 'react';
+import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react';
 import classes from './lista.module.css';
 
 /**
@@ -82,6 +82,23 @@ interface Props {
    */
   anchoPrimario?: number;
   anchoSecundario?: number;
+  /**
+   * Modo TARJETA: los mismos datos, pero repartidos en las cuatro esquinas en
+   * vez de en un renglón.
+   *
+   *     primario ................ fin  derecha
+   *     secundario
+   *     badges .................... terciario
+   *
+   * Es para el celular. Un renglón con cinco columnas necesita ancho, y en
+   * 360px cada una queda en 60px: los datos se cortan y la fila deja de
+   * servir justo donde más se la usa —parado en el campo, con una mano—.
+   * Repartidos en dos alturas entran enteros y el toque es más grande.
+   *
+   * Usa los MISMOS slots que el modo fila a propósito: si fueran otros, cada
+   * vista tendría que armar dos veces los mismos datos y se irían separando.
+   */
+  enTarjeta?: boolean;
 }
 
 /**
@@ -93,13 +110,16 @@ function ItemLista({
   izquierda, derecha, fin, valor, colorValor,
   onClick, tachado, plano,
   enLinea, anchoPrimario = 1.4, anchoSecundario = 4.9,
+  enTarjeta,
 }: Props) {
   const clickeable = onClick !== undefined;
 
   const nombre = (
     <Text
       fw={700}
-      size="md"
+      // Más cuerpo en la tarjeta: es lo primero que se busca cuando la
+      // pantalla se mira de lejos, con el teléfono en una mano.
+      size={enTarjeta ? 'lg' : 'md'}
       c={tachado ? 'dimmed' : undefined}
       td={tachado ? 'line-through' : undefined}
       truncate={enLinea}
@@ -108,19 +128,77 @@ function ItemLista({
     </Text>
   );
 
+  const comun = {
+    withBorder: !plano,
+    radius: plano ? 0 : ('md' as const),
+    bg: plano ? 'transparent' : undefined,
+    onClick,
+    role: clickeable ? 'button' : undefined,
+    tabIndex: clickeable ? 0 : undefined,
+    onKeyDown: clickeable
+      ? (e: ReactKeyboardEvent) => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick(); }
+      }
+      : undefined,
+  };
+
+  if (enTarjeta) {
+    return (
+      <Paper
+        {...comun}
+        // Padding ANCHO chico y ALTO generoso, que no es lo mismo. A los
+        // costados 12px en vez de 16: en 360px de pantalla cada píxel de más
+        // se lo saca al microchip. Arriba y abajo, en cambio, conviene que
+        // sobre: es lo que le da cuerpo a la tarjeta y separa un animal del
+        // siguiente cuando se scrollea rápido con el pulgar.
+        px="sm"
+        py="md"
+        style={{ minHeight: 112, cursor: clickeable ? 'pointer' : undefined }}
+      >
+        {/* Dos columnas. A la IZQUIERDA la identidad, apilada de arriba abajo
+            en orden de importancia: nombre, microchip, estados. Se lee de
+            corrido sin saltar de un lado al otro de la tarjeta, que es lo que
+            pasaba con el microchip abajo y los estados centrados.
+
+            A la DERECHA lo que ubica al animal: el tipo y la estrella arriba,
+            el potrero abajo. `align="stretch"` + `justify="space-between"` es
+            lo que empuja el potrero al pie sin importar cuánto crezca la
+            columna de la izquierda. */}
+        <Group wrap="nowrap" align="stretch" gap="sm">
+          <Stack gap={6} style={{ flex: 1, minWidth: 0 }}>
+            {nombre}
+            {secundario && (
+              <Text component="div" size="sm" c="dimmed">{secundario}</Text>
+            )}
+            {badges && <Group gap="xs" wrap="wrap">{badges}</Group>}
+          </Stack>
+
+          <Stack
+            gap="xs"
+            align="flex-end"
+            justify="space-between"
+            style={{ flexShrink: 0 }}
+          >
+            {/* El dato primero y la acción al borde, que es donde el pulgar la
+                encuentra sin tapar el resto de la tarjeta. */}
+            <Group gap="xs" wrap="nowrap">
+              {fin}
+              {derecha && (
+                <Box onClick={(e) => e.stopPropagation()}>{derecha}</Box>
+              )}
+            </Group>
+            {terciario}
+          </Stack>
+        </Group>
+      </Paper>
+    );
+  }
+
   return (
     <Paper
-      withBorder={!plano}
-      radius={plano ? 0 : 'md'}
+      {...comun}
       px={plano ? 0 : 'md'}
       py="sm"
-      bg={plano ? 'transparent' : undefined}
-      onClick={onClick}
-      role={clickeable ? 'button' : undefined}
-      tabIndex={clickeable ? 0 : undefined}
-      onKeyDown={clickeable
-        ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick(); } }
-        : undefined}
       style={{ minHeight: 56, cursor: clickeable ? 'pointer' : undefined }}
     >
       <Group h="100%" gap="sm" wrap="nowrap" align="center" style={{ minHeight: 40 }}>

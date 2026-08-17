@@ -26,6 +26,7 @@ tienen que acomodar el disenio de la pagina en pc y movil
 
 - **APLICAR LA MIGRACIÓN `010_croquis.sql`.** Sin esto el croquis no guarda nada y el botón de subir foto falla. Crea la columna `caballos.croquis` y el PRIMER bucket de Storage del proyecto (`croquis`: privado, 5 MB, sólo PNG/JPG/WEBP) con sus cuatro policies. El bucket se crea desde el SQL — no hace falta tocar el dashboard.
 - **APLICAR LA MIGRACIÓN `011_potrero_desde.sql`.** Agrega `caballos.potrero_desde` y el trigger que la mantiene. Sin esto, la tarjeta "Días en potrero actual" de la ficha muestra un guión para todos los animales (no rompe nada, sólo no tiene el dato).
+- **APLICAR LA MIGRACIÓN `012_potranca.sql` ANTES DE DESPLEGAR EL FRONT.** Renombra POTRILLA → POTRANCA en el CHECK de `caballos.categoria` y en las filas existentes. El orden importa: si el front sale primero, cada alta o edición de una hembra joven falla con una violación de CHECK. Al revés no rompe nada.
 
 ### Grandes pendientes (arquitectura — orden de prioridad y conveniencia)
 

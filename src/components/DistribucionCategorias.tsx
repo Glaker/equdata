@@ -30,7 +30,7 @@ const COLOR_CATEGORIA: Record<CategoriaCaballo, string> = {
   CAPADO: '#fd7e14',
   YEGUA: '#12b886',
   POTRILLO: '#be4bdb',
-  POTRILLA: '#82c91e',
+  POTRANCA: '#82c91e',
   YEGUA_RECEPTORA: '#f06595',
 };
 

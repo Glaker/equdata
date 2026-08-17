@@ -86,7 +86,7 @@ export const LABEL_CATEGORIA: Record<CategoriaCaballo, string> = {
   CAPADO: 'Capado',
   YEGUA: 'Yegua',
   POTRILLO: 'Potrillo',
-  POTRILLA: 'Potrilla',
+  POTRANCA: 'Potranca',
   YEGUA_RECEPTORA: 'Yegua receptora',
 };
 

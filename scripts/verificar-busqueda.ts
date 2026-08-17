@@ -52,7 +52,7 @@ const hacienda: Caballo[] = [
   }),
   caballo({
     id: '3', nombre: 'Tormenta', microchip: null,
-    sexo: 'HEMBRA', categoria: 'POTRILLA', generacion: 'P-24',
+    sexo: 'HEMBRA', categoria: 'POTRANCA', generacion: 'P-24',
     potrero_id: null, potrero: null,
   }),
   caballo({

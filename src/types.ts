@@ -10,7 +10,7 @@ export type CategoriaCaballo =
   | 'CAPADO'
   | 'YEGUA'
   | 'POTRILLO'
-  | 'POTRILLA'
+  | 'POTRANCA'
   | 'YEGUA_RECEPTORA';
 
 export type OrigenCaballo = 'NATURAL' | 'EMBRION' | 'CLON';
