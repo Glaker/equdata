@@ -46,7 +46,7 @@ mismo corte donde el AppShell ya pasa a barra inferior.
   acompañar.
   y tiene que aceptar un dedo, no un puntero.
 
-## Hecho — rama `correccion-hacienda` (16/08/2026)
+## Hecho — rama `correccion-hacienda` (16/08/2026) — Tomás
 
 - **Arreglado el desborde de los indicadores de Inicio en el celular.** La fecha
   de "Próxima tarea" se salía de la tarjeta: en dos columnas quedaban ~57px de
@@ -99,7 +99,7 @@ mismo corte donde el AppShell ya pasa a barra inferior.
   lugar a propósito, por si el PDF del listado vuelve a hacer falta: los
   informes de Caja y Actividad siguen usando todo el andamiaje que la rodea.
 
-## Hecho — días en el potrero y ajuste del Resumen (16/08/2026)
+## Hecho — días en el potrero y ajuste del Resumen (16/08/2026) — Tomás
 
 Migración `011_potrero_desde.sql`, **PENDIENTE DE APLICAR** (ver TAREAS.md).
 
@@ -121,7 +121,7 @@ Migración `011_potrero_desde.sql`, **PENDIENTE DE APLICAR** (ver TAREAS.md).
   menos de 80px útiles. Se bajó el padding, la cifra y el rótulo, y la fecha va
   con `nowrap`: partida en dos líneas dejaba de leerse como una fecha.
 
-## Hecho — ajustes de la ficha del caballo (16/08/2026)
+## Hecho — ajustes de la ficha del caballo (16/08/2026) — Tomás
 
 Segunda pasada sobre el rediseño, siguiendo la referencia de Tomás.
 
@@ -145,7 +145,7 @@ Segunda pasada sobre el rediseño, siguiendo la referencia de Tomás.
   sobre una silueta de caballo en gris claro. Es un respaldo — la plantilla de
   reseña real (`public/plantilla-croquis.png`) le gana en cuanto exista.
 
-## Hecho — rediseño de la ficha del caballo (16/08/2026)
+## Hecho — rediseño de la ficha del caballo (16/08/2026) — Tomás
 
 Rehecha entera siguiendo el mockup de Tomás, sin tocar el navbar.
 
@@ -181,7 +181,7 @@ avatar, y "Días en potrero actual" —que necesita historial de cambios de
 potrero, y hoy sólo se guarda el potrero actual—. En su lugar van cifras
 reales: Días en el sistema y Próxima tarea.
 
-## Hecho — croquis / reseña gráfica del caballo (16/08/2026)
+## Hecho — croquis / reseña gráfica del caballo (16/08/2026) — Tomás
 
 Migración `010_croquis.sql`, **PENDIENTE DE APLICAR** (ver TAREAS.md). Trae dos
 cosas: la columna `caballos.croquis` y el **primer bucket de Storage del
@@ -208,7 +208,7 @@ proyecto** — hasta hoy la app no subía ningún archivo.
   qué, así que la arma un solo lugar: `rutaFotoCroquis()`.
 - Lógica pura en `src/croquis.ts`, cubierta por `scripts/verificar-croquis.ts`.
 
-## Hecho — rama `Rediseño-hacienda` (16/08/2026)
+## Hecho — rama `Rediseño-hacienda` (16/08/2026) — Tomás
 
 **Rediseño de Hacienda Activa.** Se sacaron las tres tarjetas de conteo
 (hacienda / machos / hembras) y el número de animales del campo pasó a una

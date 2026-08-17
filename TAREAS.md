@@ -210,15 +210,16 @@ de Supabase, porque los default privileges quedaron revocados para
 
 ## TAREAS PARA ARRANCAR 
 
-- **Campos del mockup de la ficha que necesitan datos que hoy no existen.** Se dejaron afuera a propósito en vez de inventarlos: **Estado reproductivo** (columna nueva en `caballos`), **Estado corporal** (idem, o un evento de condición corporal), **"Responsable" de cada evento** con su avatar (`eventos` no guarda quién lo cargó — hace falta un `user_id`). Mientras tanto el Resumen muestra Eventos del mes, Días en el sistema y Próxima tarea, que sí son reales.
+- Opción "Sin registro" en padre/madre/potrero del alta: hoy son obligatorios sin excepción, así que un establecimiento recién creado NO puede cargar su primer animal (no hay ningún caballo para elegir como padre). La salida es una opción explícita en el select, no aflojar la validación.
+
+- **Campos del mockup de la ficha que necesitan datos que hoy no existen.** Se dejaron afuera a propósito en vez de inventarlos: **Estado reproductivo** (columna nueva en `caballos`), **Estado corporal** (idem, o un evento de condición corporal) y **"Responsable" de cada evento** con su avatar (`eventos` no guarda quién lo cargó — hace falta un `user_id`).
 
 - Mejoras funcionales/ esteticas: 
   (si no saben como mejorar una vista de un apartado le sacan captura  y le consultan a la ia, por fuera de la ia de la terminal por buenas practicas de disenio, etc.)
+ 
   - Registro de actividad sea no solo el dia sino la hora, ver si se puede agregar mas filtros
   - AUDITORIA: FALTA ROL PERO ESO ES A FUTURO.
-  - mejorar las cards de los caballos, simualar que es una tabla, que tenga mas info y mas legible
-
-- Opción "Sin registro" en padre/madre/potrero del alta: hoy son obligatorios sin excepción, así que un establecimiento recién creado NO puede cargar su primer animal (no hay ningún caballo para elegir como padre). La salida es una opción explícita en el select, no aflojar la validación.
+  - Mejorar la exportacion de excel
 
 
 - QA de responsive: revisar cada vista en un celular real (no en el navegador achicado) y reportar lo que se vea mal 
