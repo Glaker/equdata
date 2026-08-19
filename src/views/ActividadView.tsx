@@ -71,16 +71,6 @@ const iconoCategoria = {
 };
 
 /**
- * El contorno bordó del botón del informe.
- *
- * Escrito acá y no en el theme porque es de UN botón: el rojo del theme sigue
- * significando "esto requiere atención" y este no se lo puede quedar. Si algún
- * día hay un segundo botón de exportar, esto se muda a `main.tsx` como una
- * variante y deja de ser un color suelto en una vista.
- */
-const BORDO = '#7B1E28';
-
-/**
  * ¿Esta actividad lleva a la ficha de un animal?
  *
  * Pide el nombre además del id: un evento de un caballo borrado conserva el
@@ -306,12 +296,12 @@ function ActividadView({ campoId, nombreCampo, onVerFicha }: Props) {
           significa "esto requiere atención". */}
       <Group gap="md" align="center" justify="space-between">
         <Title order={4}>Registro de Actividad</Title>
+        {/* Mismo botón que en Caja y en Hacienda: `variant="default"`. Generar
+            un informe es la misma acción en las tres pantallas, así que se ve
+            igual en las tres — y el rojo, en esta app, significa "esto requiere
+            atención", no "descargá esto". */}
         <Button
-          // Relleno en rojo 9 y no en el rojo por defecto: el `red.6` de
-          // Mantine con letras blancas da 3.3:1, por debajo del piso de 4.5:1
-          // de la app. El 9 da 5.5:1 y además es el que pega con el contorno.
-          color="red.9"
-          style={{ border: `2px solid ${BORDO}` }}
+          variant="default"
           leftSection={<IconFileTypePdf size={18} />}
           loading={generando}
           disabled={filtrados.length === 0}
