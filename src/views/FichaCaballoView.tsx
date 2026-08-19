@@ -48,7 +48,13 @@ import { useEventos } from '../hooks/useEventos';
 import { useAgenda } from '../hooks/useAgenda';
 import CaballoForm from '../components/CaballoForm';
 import CroquisCaballo from '../components/CroquisCaballo';
-import { LABEL_CATEGORIA, LABEL_ESTADO, coincideEnCampos, formatoARS } from '../formato';
+import {
+  LABEL_CATEGORIA,
+  LABEL_ESTADO,
+  LABEL_EVENTO,
+  coincideEnCampos,
+  formatoARS,
+} from '../formato';
 import { croquisDe } from '../croquis';
 import { LABEL_SANIDAD } from '../sanidad';
 import { edadDe, estadoDePractica, fechaCorta, resumenDeFicha } from '../ficha';
@@ -71,29 +77,9 @@ const TIPOS_EVENTO: TipoEvento[] = [
   'HERRADO', 'DENTADO', 'BAJA', 'VENTA', 'OTRO',
 ];
 
-/**
- * Etiquetas legibles de los eventos y los orígenes.
- *
- * En pantalla nunca va el valor crudo del enum: se lee "Desparasitación", no
- * `DESPARASITACION`. Antes la ficha mostraba los enums pelados, que es la
- * única pantalla donde había quedado así.
- */
-const LABEL_EVENTO: Record<TipoEvento, string> = {
-  VACUNACION: 'Vacunación',
-  DESPARASITACION: 'Desparasitación',
-  ECOGRAFIA: 'Ecografía',
-  TACTO: 'Tacto',
-  PREÑEZ: 'Preñez',
-  PARTO: 'Parto',
-  DESTETE: 'Destete',
-  DOMA: 'Doma',
-  TRATAMIENTO: 'Tratamiento',
-  HERRADO: 'Herrado',
-  DENTADO: 'Dentado',
-  BAJA: 'Baja',
-  VENTA: 'Venta',
-  OTRO: 'Otro',
-};
+// `LABEL_EVENTO` se mudó a formato.ts cuando el Registro de actividad necesitó
+// las mismas etiquetas: con una copia por vista, el mismo evento terminaba
+// llamándose distinto según dónde se lo mirara.
 
 const LABEL_ORIGEN: Record<string, string> = {
   NATURAL: 'Natural',

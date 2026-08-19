@@ -1,7 +1,13 @@
 // Presentación y normalización de texto: cómo se muestra un dato y cómo se
 // compara uno que el usuario tipeó a mano. Vive acá y no en types.ts porque
 // no es dominio.
-import type { CategoriaCaballo, EstadoCaballo, PerfilUsuario, RolCampo } from './types';
+import type {
+  CategoriaCaballo,
+  EstadoCaballo,
+  PerfilUsuario,
+  RolCampo,
+  TipoEvento,
+} from './types';
 
 /** Monto en pesos, sin decimales cuando son enteros. */
 export const formatoARS = (n: number): string =>
@@ -36,6 +42,19 @@ const OFFSET_ARGENTINA_MIN = -180;
  * servidor que corre el script de verificación. Sin esto, alguien que abre la
  * app desde otro huso vería una hora de carga distinta a la real.
  */
+/**
+ * Día 'YYYY-MM-DD' de un timestamp completo, en horario de Argentina.
+ *
+ * Existe para poder comparar el día en que se CARGÓ algo contra el día en que
+ * PASÓ: `created_at` viene en UTC, así que recortar los diez primeros
+ * caracteres da el día equivocado para todo lo cargado después de las nueve de
+ * la noche — que en un campo es media jornada.
+ */
+export function fechaArgentina(iso: string): string {
+  const corrido = new Date(new Date(iso).getTime() + OFFSET_ARGENTINA_MIN * 60_000);
+  return corrido.toISOString().slice(0, 10);
+}
+
 export function horaArgentina(iso: string): string {
   const fecha = new Date(iso);
   const minutosUTC = fecha.getUTCHours() * 60 + fecha.getUTCMinutes();
@@ -88,6 +107,33 @@ export const LABEL_CATEGORIA: Record<CategoriaCaballo, string> = {
   POTRILLO: 'Potrillo',
   POTRANCA: 'Potranca',
   YEGUA_RECEPTORA: 'Yegua receptora',
+};
+
+/**
+ * Nombre legible de cada tipo de evento.
+ *
+ * En pantalla nunca va el valor crudo del enum: se lee "Desparasitación", no
+ * `DESPARASITACION`. Vive acá y no en la ficha —que es donde nació— desde que
+ * el Registro de actividad necesitó las mismas etiquetas: con una copia en
+ * cada vista, el mismo evento terminaba llamándose distinto según dónde se lo
+ * mirara. Lo consumen la ficha del caballo, el registro de actividad y, por
+ * arrastre, el PDF del registro.
+ */
+export const LABEL_EVENTO: Record<TipoEvento, string> = {
+  VACUNACION: 'Vacunación',
+  DESPARASITACION: 'Desparasitación',
+  ECOGRAFIA: 'Ecografía',
+  TACTO: 'Tacto',
+  PREÑEZ: 'Preñez',
+  PARTO: 'Parto',
+  DESTETE: 'Destete',
+  DOMA: 'Doma',
+  TRATAMIENTO: 'Tratamiento',
+  HERRADO: 'Herrado',
+  DENTADO: 'Dentado',
+  BAJA: 'Baja',
+  VENTA: 'Venta',
+  OTRO: 'Otro',
 };
 
 /** Nombre legible de cada estado, para badges y filtros. */

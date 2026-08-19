@@ -4,7 +4,8 @@
 // filtrado. NO sabe dibujar un PDF — de eso se ocupa pdf.ts. La separación no
 // es capricho: esto es lo que hay que verificar (los números y los textos), y
 // se puede ejercitar desde un script sin abrir un visor de PDF.
-import { LABEL_CATEGORIA, formatoARS, horaArgentina, LABEL_ESTADO } from './formato';
+import { cargaCompacta } from './actividad';
+import { LABEL_CATEGORIA, formatoARS, LABEL_ESTADO } from './formato';
 import { tipoMovimientoDeEvento } from './types';
 import type { ActividadItem } from './hooks/useActividad';
 import type {
@@ -19,24 +20,10 @@ import type {
 // Período
 // ---------------------------------------------------------------------------
 
-const MESES = [
-  'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
-  'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre',
-];
-
-/**
- * 'YYYY-MM' → 'Marzo 2026'.
- *
- * Con una tabla explícita y no con toLocaleDateString: el nombre del mes entra
- * en el título de un documento que se archiva e imprime, y no puede depender
- * de qué locales tenga instalado el navegador del que lo genera.
- */
-export function nombreDeMes(mes: string): string {
-  const [anio, numero] = mes.split('-');
-  const indice = Number(numero) - 1;
-  if (!anio || Number.isNaN(indice) || indice < 0 || indice > 11) return mes;
-  return `${MESES[indice]} ${anio}`;
-}
+// Cómo se nombra un mes ("Marzo 2026") vive en `periodo.ts`, junto con el resto
+// de las etiquetas de período: los dos informes reciben el nombre ya armado por
+// `etiquetaDePeriodo()`. Con la tabla de meses duplicada acá, un informe podía
+// decir "Marzo" y la pantalla otra cosa.
 
 /** Fecha 'YYYY-MM-DD' → 'DD/MM/YYYY'. Vacío si no viene. */
 export function fechaCorta(fecha: string): string {
@@ -44,14 +31,11 @@ export function fechaCorta(fecha: string): string {
   return a && m && d ? `${d}/${m}/${a}` : fecha;
 }
 
-/**
- * 'DD/MM/YYYY · HH:mm' — el día del evento/movimiento (`fecha`, la que tipeó
- * el usuario) junto con la hora real de carga (`registradoEn`, `created_at`).
- * Mismo formato que se ve en pantalla en el Registro de Actividad.
- */
-export function fechaHoraCorta(fecha: string, registradoEn: string): string {
-  return `${fechaCorta(fecha)} · ${horaArgentina(registradoEn)}`;
-}
+// El día del evento y la hora de carga ya NO viajan pegados en una sola celda
+// ("07/03/2026 · 11:05"): son dos cosas distintas —una la tipeó una persona,
+// la otra la puso la base— y juntas se leían como si el evento hubiera sido a
+// esa hora. Van en dos columnas, y el texto de la segunda sale de
+// `cargaCompacta()` en actividad.ts, el mismo que usa la pantalla.
 
 // ---------------------------------------------------------------------------
 // Montos
@@ -105,11 +89,14 @@ const LABEL_CATEGORIA_ACTIVIDAD: Record<ActividadItem['categoria'], string> = {
   CAJA: 'Caja',
 };
 
-export const COLUMNAS_ACTIVIDAD = ['Fecha y hora', 'Tipo', 'Descripción', 'Animal', 'Monto'];
+export const COLUMNAS_ACTIVIDAD = [
+  'Fecha', 'Cargado', 'Tipo', 'Descripción', 'Animal', 'Monto',
+];
 
 export function filasDeActividad(items: ActividadItem[]): string[][] {
   return items.map((i) => [
-    fechaHoraCorta(i.fecha, i.registradoEn),
+    fechaCorta(i.fecha),
+    cargaCompacta(i.fecha, i.registradoEn),
     LABEL_CATEGORIA_ACTIVIDAD[i.categoria],
     i.detalle ? `${i.titulo} — ${i.detalle}` : i.titulo,
     i.caballoNombre ?? '',
@@ -172,17 +159,26 @@ export function descripcionCaja(
   return { titulo: `Caja — ${periodo}`, filtros };
 }
 
+/**
+ * `periodo` ya viene armado por `etiquetaDePeriodo()`, igual que en Caja: desde
+ * que el registro se navega por día, semana o mes, el título no puede dar por
+ * sentado que lo exportado es un mes.
+ */
 export function descripcionActividad(
-  mes: string,
+  periodo: string,
   filtroCategoria: 'TODOS' | ActividadItem['categoria'],
   animalNombre: string | null,
+  busqueda = '',
 ): DescripcionInforme {
   const filtros: string[] = [];
   if (filtroCategoria !== 'TODOS') {
     filtros.push(`Tipo: ${LABEL_CATEGORIA_ACTIVIDAD[filtroCategoria]}`);
   }
+  // Igual que en Caja: si alguien exporta buscando "vacuna" y el papel no lo
+  // aclara, el que lo recibe lee un registro que no es el registro.
+  if (busqueda.trim() !== '') filtros.push(`Búsqueda: "${busqueda.trim()}"`);
   return {
-    titulo: `Registro de actividad — ${nombreDeMes(mes)}`,
+    titulo: `Registro de actividad — ${periodo}`,
     filtros,
     destacado: animalNombre ?? undefined,
   };
