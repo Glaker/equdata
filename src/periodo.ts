@@ -14,6 +14,17 @@ export interface EstadoPeriodo {
   mes: string;
   /** 'YYYY-MM-DD'. Sólo se usa cuando tipo === 'dia'. */
   dia: string;
+  /**
+   * Ancla de la semana ('YYYY-MM-DD', cualquier día de esa semana). Sólo se usa
+   * cuando tipo === 'semana'.
+   *
+   * Es OPCIONAL y arranca sin valor a propósito: sin ancla, "Semana" significa
+   * *esta* semana, calculada contra `hoy` — que es como la venían usando Agenda
+   * y Caja, y lo que corresponde a un selector que no navega. La escribe sólo
+   * la navegación con flechas, que es la que necesita poder pararse en una
+   * semana que no es la de hoy.
+   */
+  semana?: string;
 }
 
 /** Rango inclusivo en ambos extremos, en 'YYYY-MM-DD'. */
@@ -69,7 +80,10 @@ export function rangoDePeriodo(estado: EstadoPeriodo, hoy = dayjs()): RangoFecha
     }
 
     case 'semana': {
-      const lunes = lunesDeLaSemana(hoy);
+      // Sin ancla, la semana es la de hoy. El `lunesDeLaSemana` se aplica
+      // igual sobre el ancla: así da lo mismo que apunte al lunes o al jueves,
+      // y una fecha guardada a mano no puede correr la semana medio día.
+      const lunes = lunesDeLaSemana(estado.semana ? dayjs(estado.semana) : hoy);
       return {
         desde: lunes.format(FORMATO),
         hasta: lunes.add(6, 'day').format(FORMATO),
@@ -134,6 +148,74 @@ export function etiquetaDePeriodo(estado: EstadoPeriodo, hoy = dayjs()): string 
     case 'dia':
       return comoDDMMYYYY(estado.dia);
   }
+}
+
+/**
+ * La misma etiqueta, recortada para una pantalla angosta.
+ *
+ * Sólo cambia la semana, que es la única larga de verdad ("Semana del
+ * 10/08/2026 al 16/08/2026" son 36 caracteres): al lado de dos flechas y un
+ * botón, en 360px queda cortada justo en el segundo extremo, que es el dato
+ * que hace falta para saber dónde estás parado. Los demás tipos se devuelven
+ * igual — recortar "Agosto 2026" no gana nada.
+ */
+export function etiquetaCortaDePeriodo(estado: EstadoPeriodo, hoy = dayjs()): string {
+  if (estado.tipo !== 'semana') return etiquetaDePeriodo(estado, hoy);
+  const r = rangoDePeriodo(estado, hoy)!;
+  const diaMes = (f: string) => `${f.slice(8, 10)}/${f.slice(5, 7)}`;
+  return `${diaMes(r.desde)} al ${diaMes(r.hasta)}`;
+}
+
+// ---------------------------------------------------------------------------
+// Navegación (moverse por el almanaque sin perder el hilo)
+// ---------------------------------------------------------------------------
+//
+// Ir al mes anterior o al siguiente lo resuelve el almanaque de Mantine con su
+// propio encabezado; acá vive lo que ese almanaque no sabe: qué significa
+// cambiar de granularidad y qué significa "Hoy" cuando el filtro no está
+// parado en un día.
+
+/**
+ * Cambiar de granularidad SIN perder dónde estaba parado el usuario: pasar de
+ * "Marzo 2026" a "Semana" muestra la primera semana de marzo, no la de hoy.
+ *
+ * Es lo que hace Google Calendar y es lo único que se entiende: si cambiar de
+ * mes a semana te devolviera a hoy, revisar un mes viejo día por día sería
+ * imposible.
+ */
+export function cambiarTipoDePeriodo(
+  estado: EstadoPeriodo,
+  tipo: TipoPeriodo,
+  hoy = dayjs(),
+): EstadoPeriodo {
+  const rango = rangoDePeriodo(estado, hoy);
+  // "Todas" no tiene rango y por lo tanto no tiene dónde estaba parado nadie:
+  // ahí el punto de partida es hoy.
+  const ancla = rango ? dayjs(rango.desde) : hoy;
+  return {
+    tipo,
+    mes: ancla.format('YYYY-MM'),
+    dia: ancla.format(FORMATO),
+    semana: ancla.format(FORMATO),
+  };
+}
+
+/**
+ * Volver al presente conservando la granularidad: desde "Marzo 2026" cae en el
+ * mes actual, no en el día de hoy.
+ */
+export function volverAHoy(estado: EstadoPeriodo, hoy = dayjs()): EstadoPeriodo {
+  return periodoInicial(estado.tipo, hoy);
+}
+
+/**
+ * ¿El período que se está mirando contiene el día de hoy?
+ *
+ * Sirve para marcar el botón "Hoy" cuando el usuario se fue al pasado. Con
+ * "Todas" da true: todo el historial incluye hoy.
+ */
+export function esPeriodoDeHoy(estado: EstadoPeriodo, hoy = dayjs()): boolean {
+  return enRango(hoy.format(FORMATO), rangoDePeriodo(estado, hoy));
 }
 
 /**

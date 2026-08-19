@@ -496,7 +496,13 @@ function App() {
           />
         ) : vistaEfectiva === 'actividad' ? (
           campoId ? (
-            <ActividadView campoId={campoId} nombreCampo={nombreCampo} />
+            <ActividadView
+              campoId={campoId}
+              nombreCampo={nombreCampo}
+              // La ficha recuerda desde dónde se entró: el "volver" tiene que
+              // devolver al registro, no a Hacienda.
+              onVerFicha={(id) => abrirFicha(id, 'actividad')}
+            />
           ) : (
             <Center py="xl"><Text c="dimmed">Seleccioná un campo.</Text></Center>
           )

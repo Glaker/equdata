@@ -7,15 +7,14 @@
 //   npx esbuild scripts/verificar-informes.ts --bundle --platform=node \
 //     --format=esm --outfile=tmp.mjs && node tmp.mjs
 import {
+  COLUMNAS_ACTIVIDAD,
   descripcionActividad,
   descripcionCaja,
   fechaCorta,
-  fechaHoraCorta,
   filasDeActividad,
   filasDeCaja,
   montoConSigno,
   nombreDeArchivo,
-  nombreDeMes,
   totalDeActividad,
   totalesDeCaja,
 } from '../src/informes';
@@ -47,18 +46,12 @@ const caja: MovimientoCaja[] = [
   mov({ id: 'c', fecha: '2026-03-12', tipo: 'INGRESO', categoria: 'VENTA', monto: 2000000, caballo_nombre_en_momento: 'Relámpago' }),
 ];
 
+// El nombre del mes se verifica en verificar-periodo.ts: los dos informes
+// reciben el período ya escrito por `etiquetaDePeriodo()`.
 console.log('\nPeríodo');
-chequear('mes en castellano', nombreDeMes('2026-03') === 'Marzo 2026', nombreDeMes('2026-03'));
-chequear('diciembre no se pasa de índice', nombreDeMes('2026-12') === 'Diciembre 2026');
-chequear('enero es el primero', nombreDeMes('2026-01') === 'Enero 2026');
-chequear('un mes inválido no rompe', nombreDeMes('2026-13') === '2026-13');
 chequear('fecha al formato de acá', fechaCorta('2026-03-07') === '07/03/2026');
-chequear('fecha y hora juntas',
-  fechaHoraCorta('2026-03-07', '2026-03-07T14:05:00.000Z') === '07/03/2026 · 11:05',
-  fechaHoraCorta('2026-03-07', '2026-03-07T14:05:00.000Z'));
-chequear('la hora cruza la medianoche hacia atrás (UTC-3)',
-  fechaHoraCorta('2026-03-25', '2026-03-25T01:30:00.000Z') === '25/03/2026 · 22:30',
-  fechaHoraCorta('2026-03-25', '2026-03-25T01:30:00.000Z'));
+// La hora de carga se verifica en verificar-actividad.ts, junto con la regla
+// de cuándo se muestra: ya no viaja pegada a la fecha del evento.
 
 console.log('\nMontos');
 chequear('entrada con signo +', montoConSigno(1500, true) === '+$1.500', montoConSigno(1500, true));
@@ -107,16 +100,25 @@ console.log('\nActividad');
 
   const filas = filasDeActividad(items);
   chequear('una fila por ítem', filas.length === 4);
-  chequear('cinco columnas', filas[0].length === 5);
-  chequear('la fecha va con la hora de carga',
-    filas[0][0] === '07/03/2026 · 11:05', filas[0][0]);
+  chequear('seis columnas', filas[0].length === 6, filas[0].length);
+  // Fecha del evento y hora de carga en columnas SEPARADAS: juntas se leían
+  // como si el evento hubiera sido a esa hora.
+  chequear('la fecha del evento va sola', filas[0][0] === '07/03/2026', filas[0][0]);
+  chequear('cargado el mismo día, sólo la hora', filas[0][1] === '11:05', filas[0][1]);
+  // Cargado a las 20:50 de acá: el timestamp UTC ya es del día siguiente, pero
+  // el evento es del 12 y la carga también.
+  chequear('la hora de carga es la de Argentina', filas[1][1] === '20:50', filas[1][1]);
   chequear('junta título y detalle',
-    filas[0][2] === 'VACUNACION — Tormenta — Influenza', filas[0][2]);
-  chequear('sin detalle deja sólo el título', filas[1][2] === 'VENTA — Relámpago');
-  chequear('el costo de un evento sale como salida', filas[0][4] === '-$45.000', filas[0][4]);
-  chequear('la venta sale como entrada', filas[1][4] === '+$2.000.000', filas[1][4]);
-  chequear('lo que no tiene monto queda vacío', filas[2][4] === '', JSON.stringify(filas[2][4]));
-  chequear('la categoría se muestra en castellano', filas[2][1] === 'Alta');
+    filas[0][3] === 'VACUNACION — Tormenta — Influenza', filas[0][3]);
+  chequear('sin detalle deja sólo el título', filas[1][3] === 'VENTA — Relámpago');
+  chequear('el costo de un evento sale como salida', filas[0][5] === '-$45.000', filas[0][5]);
+  chequear('la venta sale como entrada', filas[1][5] === '+$2.000.000', filas[1][5]);
+  chequear('lo que no tiene monto queda vacío', filas[2][5] === '', JSON.stringify(filas[2][5]));
+  chequear('la categoría se muestra en castellano', filas[2][2] === 'Alta');
+  // La columna del monto es la última y el pie del PDF la rellena a mano: si
+  // se agrega una columna sin tocar `foot`, el total cae debajo de otra cosa.
+  chequear('el monto es la última columna',
+    COLUMNAS_ACTIVIDAD[COLUMNAS_ACTIVIDAD.length - 1] === 'Monto');
 
   const total = totalDeActividad(items);
   chequear('el total es firmado: 2.000.000 - 45.000 - 30.000',
@@ -151,11 +153,23 @@ console.log('\nDescripción del filtrado');
   chequear('filtro de tipo y búsqueda conviven',
     descripcionCaja('Marzo 2026', 'EGRESO', 'alimento').filtros.length === 2);
 
-  const act = descripcionActividad('2026-03', 'TODOS', null);
+  const act = descripcionActividad('Marzo 2026', 'TODOS', null);
   chequear('actividad sin filtros no declara nada', act.filtros.length === 0);
   chequear('sin animal no hay destacado', act.destacado === undefined);
+  // El período entra tal cual: desde que el registro se navega por día y por
+  // semana, el título no puede dar por sentado que lo exportado es un mes.
+  chequear('el título dice el período que se está mirando',
+    descripcionActividad('Semana del 10/08/2026 al 16/08/2026', 'TODOS', null).titulo
+      === 'Registro de actividad — Semana del 10/08/2026 al 16/08/2026');
 
-  const actAnimal = descripcionActividad('2026-03', 'EVENTO', 'Trueno');
+  chequear('la búsqueda del registro también se declara',
+    descripcionActividad('Marzo 2026', 'TODOS', null, 'vacuna').filtros.join()
+      === 'Búsqueda: "vacuna"',
+    descripcionActividad('Marzo 2026', 'TODOS', null, 'vacuna').filtros);
+  chequear('una búsqueda en blanco no se declara',
+    descripcionActividad('Marzo 2026', 'TODOS', null, '  ').filtros.length === 0);
+
+  const actAnimal = descripcionActividad('Marzo 2026', 'EVENTO', 'Trueno');
   chequear('el animal va destacado, no entre los filtros',
     actAnimal.destacado === 'Trueno' && !actAnimal.filtros.join().includes('Trueno'),
     actAnimal);

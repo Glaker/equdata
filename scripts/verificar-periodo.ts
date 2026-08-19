@@ -9,13 +9,17 @@
 //     --format=esm --outfile=tmp.mjs && node tmp.mjs
 import dayjs from 'dayjs';
 import {
+  cambiarTipoDePeriodo,
   enRango,
+  esPeriodoDeHoy,
+  etiquetaCortaDePeriodo,
   etiquetaDePeriodo,
   lunesDeLaSemana,
   mesDePeriodo,
   periodoInicial,
   rangoDePeriodo,
   sufijoDeArchivo,
+  volverAHoy,
 } from '../src/periodo';
 import type { EstadoPeriodo, TipoPeriodo } from '../src/periodo';
 
@@ -127,6 +131,78 @@ console.log('\nEstado inicial');
   chequear('arranca con el tipo pedido', ini.tipo === 'mes');
   chequear('el mes arranca en el actual', ini.mes === '2026-08', ini.mes);
   chequear('el día arranca en hoy', ini.dia === '2026-08-12', ini.dia);
+}
+
+console.log('\nSemana anclada (la que necesita la navegación con flechas)');
+{
+  // Sin ancla la semana sigue siendo la de HOY: es lo que ven Agenda y Caja,
+  // que nunca la escriben. Si esto cambiara, esas dos vistas cambiarían de
+  // significado sin que nadie las haya tocado.
+  chequear('sin ancla, la semana es la de hoy',
+    rangoDePeriodo(estado('semana'), HOY)!.desde === '2026-08-10');
+
+  const anclada = rangoDePeriodo(estado('semana', { semana: '2026-05-07' }), HOY)!;
+  chequear('con ancla manda el ancla',
+    anclada.desde === '2026-05-04' && anclada.hasta === '2026-05-10', anclada);
+
+  // El ancla puede caer cualquier día: el domingo es el borde que rompía con
+  // startOf('week') y tiene que seguir cayendo en la semana que TERMINA.
+  const domingo = rangoDePeriodo(estado('semana', { semana: '2026-08-16' }), HOY)!;
+  chequear('un ancla en domingo pertenece a la semana que termina',
+    domingo.desde === '2026-08-10' && domingo.hasta === '2026-08-16', domingo);
+}
+
+console.log('\nCambio de granularidad');
+{
+  // Lo que hace usable navegar: cambiar de mes a semana no puede devolverte a
+  // hoy, o revisar un mes viejo día por día sería imposible.
+  const aSemana = cambiarTipoDePeriodo(estado('mes'), 'semana', HOY);
+  chequear('de "Marzo 2026" a semana se queda en marzo',
+    rangoDePeriodo(aSemana, HOY)!.desde === '2026-02-23', rangoDePeriodo(aSemana, HOY));
+  chequear('de mes a día cae en el primero del mes',
+    cambiarTipoDePeriodo(estado('mes'), 'dia', HOY).dia === '2026-03-01');
+  chequear('de día a mes cae en el mes de ese día',
+    cambiarTipoDePeriodo(estado('dia'), 'mes', HOY).mes === '2026-05');
+  // "Todas" no tiene dónde estaba parado nadie: se arranca en hoy.
+  chequear('de "todas" a mes arranca en el mes actual',
+    cambiarTipoDePeriodo(estado('todas'), 'mes', HOY).mes === '2026-08');
+}
+
+console.log('\nVolver a hoy');
+{
+  const vuelto = volverAHoy(estado('mes'), HOY);
+  chequear('conserva la granularidad', vuelto.tipo === 'mes');
+  chequear('cae en el mes actual', vuelto.mes === '2026-08', vuelto.mes);
+  // El ancla tiene que quedar limpia: si sobreviviera, "Hoy" desde una semana
+  // vieja seguiría mostrando la semana vieja.
+  const semanaVuelta = volverAHoy(estado('semana', { semana: '2026-05-07' }), HOY);
+  chequear('"Hoy" desde una semana vieja vuelve a la semana actual',
+    rangoDePeriodo(semanaVuelta, HOY)!.desde === '2026-08-10',
+    rangoDePeriodo(semanaVuelta, HOY));
+}
+
+console.log('\n¿El período contiene hoy?');
+{
+  chequear('el mes actual sí', esPeriodoDeHoy(estado('mes', { mes: '2026-08' }), HOY));
+  chequear('un mes viejo no', !esPeriodoDeHoy(estado('mes'), HOY));
+  chequear('la semana de hoy sí', esPeriodoDeHoy(estado('semana'), HOY));
+  chequear('una semana vieja no',
+    !esPeriodoDeHoy(estado('semana', { semana: '2026-05-07' }), HOY));
+  chequear('"hoy" siempre sí', esPeriodoDeHoy(estado('hoy'), HOY));
+  chequear('"todas" incluye hoy', esPeriodoDeHoy(estado('todas'), HOY));
+}
+
+console.log('\nEtiqueta corta (celular)');
+{
+  chequear('la semana se dice con los dos extremos y sin año',
+    etiquetaCortaDePeriodo(estado('semana'), HOY) === '10/08 al 16/08',
+    etiquetaCortaDePeriodo(estado('semana'), HOY));
+  chequear('entra en una pantalla angosta',
+    etiquetaCortaDePeriodo(estado('semana'), HOY).length <= 16);
+  chequear('el mes no se toca',
+    etiquetaCortaDePeriodo(estado('mes'), HOY) === 'Marzo 2026');
+  chequear('el día no se toca',
+    etiquetaCortaDePeriodo(estado('dia'), HOY) === '07/05/2026');
 }
 
 console.log(fallos === 0 ? '\nTodo OK\n' : `\n${fallos} fallas\n`);

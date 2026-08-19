@@ -9,7 +9,12 @@ import {
   createTheme,
 } from '@mantine/core'
 import type { DefaultMantineColor, MantineColorsTuple } from '@mantine/core'
+import { DatesProvider } from '@mantine/dates'
 import { Notifications } from '@mantine/notifications'
+// El locale de dayjs se carga acá y una sola vez: es lo que hace que el
+// calendario diga "agosto" y no "August". Sin este import, el `locale: 'es'`
+// de abajo no tiene de dónde sacar los nombres y dayjs cae al inglés.
+import 'dayjs/locale/es'
 import '@fontsource/public-sans/400.css'
 import '@fontsource/public-sans/500.css'
 import '@fontsource/public-sans/600.css'
@@ -116,10 +121,18 @@ createRoot(document.getElementById('root')!).render(
         raíz entera y dejaba la pantalla en blanco, justo el final que este
         componente existe para evitar.
       */}
-      <LimiteDeError>
-        <Notifications />
-        <App />
-      </LimiteDeError>
+      {/*
+        La semana del calendario arranca en LUNES, igual que `lunesDeLaSemana()`
+        de periodo.ts. No es preferencia: con la grilla arrancando en domingo,
+        la semana que el filtro pinta como seleccionada queda partida en dos
+        renglones y deja de leerse como una semana.
+      */}
+      <DatesProvider settings={{ locale: 'es', firstDayOfWeek: 1, weekendDays: [0, 6] }}>
+        <LimiteDeError>
+          <Notifications />
+          <App />
+        </LimiteDeError>
+      </DatesProvider>
     </MantineProvider>
   </StrictMode>,
 )

@@ -359,7 +359,7 @@ export async function descargarInformeActividad(
     startY: y,
     head: [COLUMNAS_ACTIVIDAD],
     body: filasDeActividad(items),
-    foot: [['Total', '', '', '', formatoARS(totalDeActividad(items))]],
+    foot: [['Total', '', '', '', '', formatoARS(totalDeActividad(items))]],
   });
 
   dibujarPies(doc);

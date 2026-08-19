@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { notifications } from '@mantine/notifications';
 import { supabase } from '../supabase';
+import { LABEL_EVENTO } from '../formato';
 import { tipoMovimientoDeEvento } from '../types';
+import type { TipoEvento } from '../types';
 
 export interface ActividadItem {
   id: string;
@@ -70,8 +72,12 @@ export function useActividad() {
       fecha: e.fecha_evento,
       registradoEn: e.created_at,
       categoria: 'EVENTO' as const,
-      etiqueta: e.tipo,
-      titulo: `${e.tipo} — ${e.caballos?.nombre ?? 'Animal eliminado'}`,
+      // Etiqueta legible y no el enum crudo: en pantalla se lee
+      // "Desparasitación — Trueno", no `DESPARASITACION — Trueno`. El `??` es
+      // por si la base tuviera un tipo viejo que el enum de la app ya no
+      // conoce: se muestra tal cual antes que dejar la fila sin nombre.
+      etiqueta: LABEL_EVENTO[e.tipo as TipoEvento] ?? e.tipo,
+      titulo: `${LABEL_EVENTO[e.tipo as TipoEvento] ?? e.tipo} — ${e.caballos?.nombre ?? 'Animal eliminado'}`,
       detalle: e.descripcion,
       caballoId: e.caballo_id,
       caballoNombre: e.caballos?.nombre ?? null,
