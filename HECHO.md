@@ -1,3 +1,34 @@
+## Hecho — rediseño de Mi Plan (19/08/2026) — Tomás
+
+Rehecha la pantalla siguiendo el diseño que pasó Tomás. **Nada funcional
+cambió**: los conteos siguen saliendo de `verificarLimite`, el color del
+vencimiento de `colorUrgenciaSuscripcion`, los datos de cobro de `pago.ts`, y
+"Datos para transferir" sigue apareciendo sólo para el titular.
+
+- **Encabezado** con medallón dorado y corona, título y bajada. Va contenido a
+  propósito: es el rótulo de la sección, no el dato, y con un título grande el
+  plan y el cupo arrancaban abajo del borde de la pantalla.
+- **Tarjeta principal** con fondo marino teñido, círculos decorativos al fondo,
+  el nombre del plan en grande y la pastilla del vencimiento arriba a la
+  derecha, con el punto del color de la urgencia.
+- **Tres columnas parejas**: uso del cupo con barras redondeadas, contacto con
+  ilustración y los dos botones, y datos de cobro con CBU y alias.
+- Los avisos de "plan vencido" salieron de la tarjeta principal y quedaron
+  arriba de las columnas: adentro competían con el nombre del plan, que es lo
+  primero que hay que leer.
+- **Entra sin scrollear.** La vista toma el alto disponible y las tarjetas se
+  estiran hasta el pie. No se corta el desborde a la fuerza: en una pantalla
+  chica o con zoom es preferible scrollear a que el CBU quede recortado fuera
+  de la caja sin que nadie lo note.
+- Se usó el **marino de la app y no el azul del diseño**: un cuarto color haría
+  que Mi Plan se vea de otra app que el resto de las pantallas. El ámbar del
+  mockup mapeó directo al dorado.
+
+**El botón de "Generar informe" del Registro de Actividad dejó de ser rojo** y
+pasó a `variant="default"`, el mismo de Caja y Hacienda. Es la misma acción en
+las tres pantallas, y en esta app el rojo significa "esto requiere atención":
+un botón de descarga en rojo compite con el plan vencido y la sanidad vencida.
+
 ## Hecho — POTRILLA pasa a POTRANCA (17/08/2026) — Tomás
 
 Migración `012_potranca.sql`, **PENDIENTE DE APLICAR**. Corrección de
