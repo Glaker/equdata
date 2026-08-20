@@ -13,6 +13,7 @@ import { z } from 'zod';
 import { normalizarTexto, soloDigitos } from './formato';
 import { esCaballoActivo } from './types';
 import type {
+  ActividadLabor,
   CategoriaCaballo,
   CondicionCaballo,
   EstadoCaballo,
@@ -43,6 +44,16 @@ export const ORIGENES = valoresDe<OrigenCaballo>({
 
 export const CONDICIONES = valoresDe<CondicionCaballo>({
   ENFERMO: true, LESIONADO: true, 'PREÑADA': true,
+});
+
+/**
+ * Espejo del CHECK de `labores.actividad` (migración 015). El objeto exhaustivo
+ * hace que agregar un valor a `ActividadLabor` en types.ts rompa acá, y no en
+ * un insert rechazado por Postgres delante del usuario.
+ */
+export const ACTIVIDADES = valoresDe<ActividadLabor>({
+  SIEMBRA: true, FUMIGADA: true, COSECHA: true, FERTILIZACION: true,
+  DESMALEZADA: true, ALAMBRADO: true, AGUADA: true, OTRO: true,
 });
 
 export const TIPOS_EVENTO = valoresDe<TipoEvento>({
@@ -399,6 +410,65 @@ export const esquemaPotrero = z.object({
       .max(MAX_HECTAREAS, `Máximo ${MAX_HECTAREAS.toLocaleString('es-AR')} ha.`),
   ]).transform((v) => (v === '' ? null : Number(v))),
   color: textoOpcional(20),
+});
+
+// ---------------------------------------------------------------------------
+// Labor
+// ---------------------------------------------------------------------------
+
+/**
+ * Una labor del potrero: qué se hizo, cuándo y cuánto costó.
+ *
+ * La fecha va con el rango ancho de `fechaObligatoria` y NO con la ventana de
+ * nacimiento: una labor se registra el día que se hizo, pero también se carga
+ * una vieja al ponerse al día con el cuaderno. Y a diferencia de la agenda, no
+ * se programa a futuro — eso es una tarea, no una labor; el rango ancho la deja
+ * pasar igual, que es el criterio permisivo del archivo: bloquearla obligaría a
+ * una llamada desde el campo si la fecha del teléfono está corrida.
+ *
+ * `cultivo` es texto libre y no una lista: la variedad de pasturas y de
+ * productos es interminable y cerrarla sería trabar la carga. Tampoco lleva la
+ * regla de "sin números" del pelaje — "Alfalfa 2000" y "Glifosato 48" son
+ * nombres reales de producto.
+ */
+export const esquemaLabor = z.object({
+  actividad: opcionEntre(ACTIVIDADES, 'Seleccioná una actividad.'),
+  fecha: fechaObligatoria('La fecha es obligatoria.'),
+  cultivo: textoOpcional(80),
+  detalle: textoOpcional(2000),
+  // Mismo criterio que el costo de un evento: 0 es lo mismo que no cargarlo, y
+  // se guarda como 0 (la columna es NOT NULL DEFAULT 0). Lo que decide si va a
+  // Caja no es la columna sino que sea mayor a cero — un egreso de $0 en el
+  // libro es ruido que después hay que explicar.
+  costo: z.union([
+    z.literal(''),
+    z.coerce.number('Tiene que ser un número.')
+      .nonnegative('El costo no puede ser negativo.'),
+  ]).transform((v) => (v === '' ? 0 : Number(v))),
+});
+
+// ---------------------------------------------------------------------------
+// Parcela
+// ---------------------------------------------------------------------------
+
+/**
+ * Una división interna del potrero.
+ *
+ * Las hectáreas son opcionales por el mismo motivo que en el potrero: una
+ * parcela sin medir sigue sirviendo para saber dónde está cada animal, y
+ * exigir el número obligaría a inventarlo. NO se valida que la suma de las
+ * parcelas no pase la superficie del potrero: en un campo real las medidas
+ * están redondeadas y una suma que da 51 sobre 50 trabaría una carga
+ * legítima — criterio permisivo del archivo.
+ */
+export const esquemaParcela = z.object({
+  nombre: textoObligatorio('El nombre es obligatorio.', 80),
+  hectareas: z.union([
+    z.literal(''),
+    z.coerce.number('Tiene que ser un número.')
+      .positive('Las hectáreas tienen que ser mayores a 0.')
+      .max(MAX_HECTAREAS, `Máximo ${MAX_HECTAREAS.toLocaleString('es-AR')} ha.`),
+  ]).transform((v) => (v === '' ? null : Number(v))),
 });
 
 // ---------------------------------------------------------------------------

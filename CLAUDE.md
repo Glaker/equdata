@@ -32,7 +32,8 @@ supabase/
                      # 011 potrero_desde (días en el potrero actual),
                      # 012 POTRILLA → POTRANCA,
                      # 013 condición del animal + eventos de sanidad,
-                     # 014 varias condiciones por animal (array)
+                     # 014 varias condiciones por animal (array),
+                     # 015 labores + parcelas + estado del potrero
 scripts/
   verificar-busqueda.ts      # ejercita src/busqueda.ts (ver Comandos)
   verificar-informes.ts      # ejercita src/informes.ts (ver Comandos)
@@ -47,6 +48,7 @@ scripts/
   verificar-ficha.ts         # ejercita src/ficha.ts (ver Comandos)
   verificar-condicion.ts     # ejercita efectoEnCondicion() (ver Comandos)
   verificar-actividad.ts     # ejercita src/actividad.ts (ver Comandos)
+  verificar-potrero.ts       # ejercita src/potrero.ts (ver Comandos)
 src/
   hooks/
     useAuth.ts             # session, user, perfil, loading, recuperandoPassword,
@@ -68,6 +70,12 @@ src/
                            # addPotrero, updatePotrero, deletePotrero,
                            # updateGeometria(id, poligono, hectareas) — guarda sólo la
                            # forma, que es lo que edita el mapa sin formulario abierto
+    useLabores.ts          # labores, fetchLabores(establecimientoId), addLabor, updateLabor,
+                           # deleteLabor, aplicarEfectoEnPotrero — TODAS las del campo,
+                           # no las de un potrero: la lista las necesita para la última
+                           # labor de cada tarjeta y la ficha filtra las suyas de acá
+    useParcelas.ts         # parcelas, fetchParcelas(establecimientoId), addParcela,
+                           # updateParcela, deleteParcela
     useSanidad.ts          # eventosSanidad, fetchSanidad(establecimientoId) — sólo los eventos, NO los caballos
     useNotificaciones.ts   # avisos, noLeidas, fetchNotificaciones(campoId, userId), marcarTodasLeidas
     useSuscripcion.ts      # suscripcion (la del DUEÑO del campo activo), planes,
@@ -101,6 +109,9 @@ src/
                      # validación de lo que sale del jsonb y ruta del bucket
   geo.ts             # superficie, centro y encuadre de los potreros del mapa — PURO.
                      # Único lugar que traduce entre GeoJSON [lng,lat] y Leaflet [lat,lng]
+  potrero.ts         # potreros, labores y parcelas — PURO. Días en el potrero,
+                     # ocupación, carga animal, filtro del historial de labores y
+                     # qué labor cambia el estado del potrero
   pago.ts            # CBU, alias, WhatsApp y mail de soporte — fuente única
   validaciones.ts    # esquemas Zod de TODOS los formularios + validar()
   supabase.ts        # cliente único de Supabase — NO TOCAR
@@ -132,12 +143,14 @@ true si el usuario es dueño del establecimiento o miembro en `campo_miembros`.
 | Tabla | Campos clave | Relaciones |
 |---|---|---|
 | `establecimientos` | nombre, renspa, user_id (dueño), imagen_mapa_url | user_id → auth.users |
-| `caballos` | croquis JSONB (reseña gráfica: trazos normalizados 0..1 + foto opcional), nombre, fecha_nacimiento, generacion, sexo (MACHO/HEMBRA), categoria (PADRILLO/CAPADO/YEGUA/POTRILLO/POTRANCA/YEGUA_RECEPTORA), pelaje, tipo_origen (NATURAL/EMBRION/CLON), centro_transferencia, domador, microchip, estado (ACTIVO/VENDIDO/MUERTO/ELIMINADO), condiciones TEXT[] (cualquier combinación de ENFERMO/LESIONADO/PREÑADA; vacío = sin novedad), detalle_baja, notas | padre_id, madre_id, receptora_id, dador_id → caballos (self-ref); establecimiento_id; potrero_id |
-| `potreros` | nombre, hectareas, geometria JSONB (GeoJSON Polygon, CHECK sobre el `type`), color (nombre de la paleta, no un hex) | establecimiento_id |
+| `caballos` | croquis JSONB (reseña gráfica: trazos normalizados 0..1 + foto opcional), nombre, fecha_nacimiento, generacion, sexo (MACHO/HEMBRA), categoria (PADRILLO/CAPADO/YEGUA/POTRILLO/POTRANCA/YEGUA_RECEPTORA), pelaje, tipo_origen (NATURAL/EMBRION/CLON), centro_transferencia, domador, microchip, estado (ACTIVO/VENDIDO/MUERTO/ELIMINADO), condiciones TEXT[] (cualquier combinación de ENFERMO/LESIONADO/PREÑADA; vacío = sin novedad), detalle_baja, notas | padre_id, madre_id, receptora_id, dador_id → caballos (self-ref); establecimiento_id; potrero_id; parcela_id (SET NULL) |
+| `potreros` | nombre, hectareas, geometria JSONB (GeoJSON Polygon, CHECK sobre el `type`), color (nombre de la paleta, no un hex), estado (SEMBRADO/DESCANSO), cultivo_actual | establecimiento_id |
+| `parcelas` | nombre, hectareas — divisiones internas del potrero, **NO se dibujan en el mapa** | potrero_id (CASCADE), establecimiento_id |
+| `labores` | fecha, actividad (SIEMBRA/FUMIGADA/COSECHA/FERTILIZACION/DESMALEZADA/ALAMBRADO/AGUADA/OTRO), cultivo, detalle, costo, creado_por, creado_por_nombre_en_momento | potrero_id (CASCADE), establecimiento_id |
 | `eventos` | tipo (VACUNACION, DESPARASITACION, ECOGRAFIA, TACTO, PREÑEZ, PARTO, DESTETE, DOMA, TRATAMIENTO, ENFERMEDAD, LESION, ALTA_MEDICA, HERRADO, DENTADO, OTRO, BAJA, VENTA), fecha_evento, descripcion, resultado, costo, datos_extra JSONB | caballo_id, establecimiento_id |
 | `imagenes` | url, tipo (CROQUIS/FOTO/RADIOGRAFIA/ECOGRAFIA/OTRO), descripcion; CHECK: caballo_id o evento_id no nulos | caballo_id, evento_id, establecimiento_id |
 | `agenda` | titulo, descripcion, fecha_programada, tipo, completado, dias_anticipacion | caballo_id (opcional), establecimiento_id |
-| `caja` | fecha, tipo (INGRESO/EGRESO), categoria, detalle, monto, caballo_nombre_en_momento | establecimiento_id, caballo_id (SET NULL) |
+| `caja` | fecha, tipo (INGRESO/EGRESO), categoria, detalle, monto, caballo_nombre_en_momento | establecimiento_id, caballo_id (SET NULL), labor_id (CASCADE) |
 | `suscripciones` | plan_nombre (default PRUEBA), estado (DERIVADO por trigger), fecha_vencimiento (default hoy+30), limite_caballos (20), limite_establecimientos (1); UNIQUE(user_id); **sólo SELECT** | user_id → auth.users |
 | `planes` | nombre (PK), titulo, precio_mensual, limite_caballos, limite_establecimientos, tagline, color, orden (unique); **vacía a propósito**, sólo SELECT | — |
 | `campo_miembros` | rol (VETERINARIO/CUIDADOR), apodo, invitado_por; UNIQUE(establecimiento, user) | establecimiento_id, user_id |
@@ -155,8 +168,9 @@ Funciones de suscripción (migración 007): `hoy_argentina()` —usar SIEMPRE en
 **Borrar un establecimiento va SIEMPRE por `eliminar_establecimiento`**, nunca por un
 `.delete()` desde el cliente: la función verifica en el servidor que `auth.uid()` sea el
 dueño (la UI esconde el botón, pero eso no es una garantía) y borra todo en una sola
-transacción. Las ocho FK que apuntan a `establecimientos` son `ON DELETE CASCADE`
-(caballos, potreros, eventos, imágenes, agenda, caja, campo_miembros, campo_invitaciones),
+transacción. Las diez FK que apuntan a `establecimientos` son `ON DELETE CASCADE`
+(caballos, potreros, parcelas, labores, eventos, imágenes, agenda, caja, campo_miembros,
+campo_invitaciones),
 así que un único DELETE arrastra el campo entero; `suscripciones` no cuelga del
 establecimiento sino del usuario y sobrevive a propósito.
 
@@ -202,6 +216,23 @@ establecimiento sino del usuario y sobrevive a propósito.
 - **Caja automática:** si un evento se registra con `costo > 0`, se inserta automáticamente un movimiento en `caja` (con `caballo_nombre_en_momento` copiado). **De qué lado cae lo decide `tipoMovimientoDeEvento()` de `types.ts`, nunca un literal**: `VENTA` es INGRESO (el importe es el precio de venta), todo el resto EGRESO — incluida `BAJA`, que puede tener costo de disposición. Si aparece otro evento por el que entre plata, se agrega a `EVENTOS_QUE_INGRESAN` y a ningún otro lado. La UI usa la misma función para la etiqueta del campo ("Precio de venta" vs "Costo") y para el color del importe en el historial.
 - **`eventos.costo` no siempre es un costo.** En una VENTA esa columna guarda el precio de venta. Cualquier reporte que sume `costo` como si fuera gasto tiene que excluir los tipos de `EVENTOS_QUE_INGRESAN`.
 - **Movimiento automático vs manual:** los movimientos que genera un evento SIEMPRE traen `caballo_id`; los cargados a mano desde Caja lo dejan en NULL (`useCaja.addMovimiento`). Esa diferencia es lo que permite distinguirlos en SQL — la migración 005 la usa para corregir sólo las filas que generó el bug.
+- **Potreros son TRES pantallas, no una: lista → ficha → mapa** (`views/PotrerosView.tsx` es el shell, las pantallas viven en `components/Potreros/`). El mapa vivía arriba de la lista y se comía media pantalla en cada entrada, hubiera o no algo dibujado: ahora es un destino propio al que se entra por **"Ver mapa del campo"**. El que va a mirar el mapa lo quiere grande, y el que entra a registrar una labor no lo necesita en el medio.
+- **Los hooks se consumen en el SHELL, no en cada pantalla.** La lista, la ficha y el mapa miran los mismos potreros: con un fetch por pantalla se desincronizan y registrar una labor en la ficha deja a la lista diciendo "sin labores hace 40 días" al volver.
+- **El potrero abierto se resuelve por ID contra la lista fresca, nunca guardando el objeto en el estado.** Con una copia guardada, editar el nombre o registrar una siembra dejaba la ficha mostrando lo viejo hasta salir y volver a entrar.
+- **La ficha del potrero va en TRES pestañas: Labores · Parcelas · Tropa.** Son tres listas que crecen por su cuenta; apiladas obligan a scrollear media pantalla para llegar a la de abajo. En CabalData la pestaña de animales se llama **Tropa** y no "Hacienda": Hacienda ya es una vista del navbar y son cosas distintas — aquélla es todo el campo, ésta son los que están en este potrero.
+- **Las tres pestañas usan `Table` de Mantine en escritorio y tarjetas en celular.** Es la SEGUNDA excepción a "`ItemLista` es la única forma de listar", después del Registro de actividad, y se justifica igual: acá se lee una planilla —filas todas iguales, los mismos cuatro o cinco datos por fila— y con las cajitas de `ItemLista` las celdas vacías se leen como agujeros. Cada tabla vive dentro de un `Table.ScrollContainer` con `minWidth`: scrollea de costado **adentro de su tarjeta** y la página nunca se mueve. **Si aparece una tercera vista que quiere una tabla, la excepción hay que discutirla de nuevo.**
+- **Qué labor cambia el estado del potrero lo decide `efectoEnPotrero()` de `potrero.ts`, nunca un `if` dentro de un formulario.** SIEMBRA lo deja SEMBRADO con su cultivo; COSECHA lo devuelve a DESCANSO y **limpia** el cultivo —lo que estaba sembrado ya no está, y dejarlo puesto haría que la tarjeta siga anunciando una pastura que se levantó el mes pasado—. Las otras seis no cambian nada y la función devuelve `null`, que es lo que evita el UPDATE al pedo: mismo criterio que el `cambia: false` de `efectoEnCondicion()`.
+- **El efecto es del ALTA de la labor, no de la fila.** Editar una labor vieja NO re-aplica nada: corregir la fecha de una siembra de hace dos campañas no puede cambiar en qué estado está el potrero hoy. Por eso el estado es una columna y no un derivado del historial.
+- **`TRATAMIENTO` no cura y `FUMIGADA` no descansa, por el mismo motivo.** Registrar lo que se está haciendo no es lo mismo que declarar que terminó.
+- **El costo de una labor va a `caja` con `labor_id`, y la FK es CASCADE.** En CabalData la caja es el único libro: un gasto que no esté ahí no existe para los informes. La FK es lo que resuelve el problema que RodeoControl tiene abierto —allá borrar una labor dejaba un egreso huérfano que no se podía rastrear a nada—. **`caja` tiene ahora TRES orígenes**: el evento con costo trae `caballo_id`, la carga a mano deja los dos en NULL, y la labor trae `labor_id`. Corregir el costo a cero **borra** el movimiento en vez de dejarlo en $0: un egreso de cero en el libro es ruido que después hay que explicar.
+- **Los días en el potrero salen de `caballos.potrero_desde`, que ya existía** (migración 011, escrita por un trigger). NO se reconstruyen de los eventos como en RodeoControl, que no tiene esa columna: acá el dato es directo y no hay nada que derivar. Un animal del que no se puede saber desde cuándo está dice **"Sin registro"**, nunca "0 días" — cero días es lo que corresponde a uno movido hoy.
+- **La ocupación del potrero es la entrada MÁS VIEJA de las que están adentro, no la más nueva.** La pregunta que contesta es "¿hace cuánto que este potrero viene pastoreado?", que es lo que decide cuándo rotar: un animal que se sumó ayer no reinicia el pastoreo de los que están desde hace tres meses.
+- **La carga animal (`cab/ha`) es `null` sin hectáreas cargadas, y entonces se muestra el conteo crudo de cabezas.** Misma regla que `ficha.ts`: sin el dato para calcular una cifra no se fabrica una, y el conteo sí es cierto. La tropa se cuenta con `esCaballoActivo()` — un vendido que quedó apuntando al potrero infla la carga, que es justo el número con el que se decide si hay que rotar.
+- **El aviso de "sin labores" es TEXTO + color, nunca sólo color** (`DIAS_SIN_LABORES = 30`, SUPUESTO A CONFIRMAR como `PLAZOS_SANIDAD`). Y **"nunca se registró una labor acá" no es lo mismo que "hace 40 días"**: se dicen distinto, igual que "sin historial sanitario" no es "sanidad vencida". Al ordenar por actividad, el potrero donde nunca se hizo nada cuenta como **el más viejo de todos**, no como el más nuevo.
+- **Las parcelas NO se dibujan en el mapa, a propósito.** Sirven para saber en cuál está cada animal, y el mapa ya tiene el polígono del potrero que las contiene; dibujar subdivisiones que nadie va a mirar desde el satelital es trabajo de carga sin nada del otro lado. Cambiar de parcela **no reinicia** el contador de días: es el mismo potrero y el mismo pastoreo, por eso `asignarParcela` va aparte de `moverAPotrero` en `useCaballos` y nunca toca `potrero_id`.
+- **En la tropa, "Suelto en el potrero" es una opción EXPLÍCITA del selector de parcela**, no el vacío de un `clearable`: sacar a un animal de una parcela es una decisión, no la ausencia de una. El selector sólo aparece si el potrero tiene parcelas — sin ninguna cargada sería un desplegable que no despliega nada.
+- **Los filtros del historial de labores no reusan `periodo.ts`, y no es por descuido.** Aquél ofrece hoy / semana / mes, que es la granularidad de un feed diario; una labor es un hecho raro y estacional —tres o cuatro por campaña—, así que "hoy" y "esta semana" dan vacío casi siempre. Acá se pregunta al revés: los últimos meses, el año, o un rango puntual. Si algún día Agenda o Caja necesitan rangos, **ése** es el momento de unificar, y entonces esto se va allá.
+- **Con filtro puesto, el pie de labores dice "Gastado en lo filtrado" y no "Gastado en este potrero".** Un total con nombre de total sobre un subconjunto es un número equivocado. Y las opciones del filtro de actividad salen de las labores que el potrero TIENE: la lista fija ofrecería "Cosecha" en un potrero donde nunca se cosechó, y esa opción da siempre cero.
 - **Mapa de potreros:** la forma del potrero se guarda como **GeoJSON en `potreros.geometria`**, no en PostGIS (está disponible pero sin consultas espaciales sólo agrega peso; el GeoJSON convierte con `ST_GeomFromGeoJSON` el día que haga falta). **El orden de las coordenadas es la trampa**: GeoJSON usa `[lng, lat]` y Leaflet `[lat, lng]`. `src/geo.ts` es el ÚNICO lugar que traduce entre las dos — invertirlas no tira ninguna excepción, sólo dibuja el potrero en otro continente. Todo lo que venga de la columna pasa por `esPoligonoValido()` antes de usarse: es `jsonb` y el CHECK sólo mira el `type`, así que una fila tocada a mano puede romper el render del mapa y con él la vista entera.
 - **Las hectáreas del potrero salen del polígono** (`hectareasDe()` en `geo.ts`), redondeadas a un decimal — más decimales simulan una precisión que no existe cuando se marcó un alambrado con el dedo. El área esférica sale **con signo según el sentido del trazo**: sin valor absoluto, todo potrero dibujado al revés queda con hectáreas negativas. Un potrero **sin dibujar no es un error**: se puede seguir cargando la superficie a mano y la UI lo muestra con un badge neutro, nunca como una alerta.
 - **Se dibuja tocando esquina por esquina y el mapa NO se bloquea.** Con la vista congelada un potrero de 800 m no entra en la pantalla de un celular. Lo único que se congela es el arrastre al agarrar un vértice, y de eso se encarga Geoman solo. La capa satelital es Esri (sin API key, **atribución obligatoria**, endpoint legacy: si el mapa sale gris, se cambia esa URL y nada más).
@@ -393,4 +424,5 @@ estructuralmente imposible, no "improbable". Si alguna vez hace falta, va con
   npx esbuild scripts/verificar-ficha.ts        --bundle --platform=node --format=esm --outfile=tmp.mjs && node tmp.mjs
   npx esbuild scripts/verificar-condicion.ts    --bundle --platform=node --format=esm --outfile=tmp.mjs && node tmp.mjs
   npx esbuild scripts/verificar-actividad.ts    --bundle --platform=node --format=esm --outfile=tmp.mjs && node tmp.mjs
+  npx esbuild scripts/verificar-potrero.ts      --bundle --platform=node --format=esm --outfile=tmp.mjs && node tmp.mjs
   ```

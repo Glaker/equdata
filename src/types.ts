@@ -83,6 +83,28 @@ export type TipoEvento =
 
 export type RolCampo = 'DUENO' | 'VETERINARIO' | 'CUIDADOR';
 
+/**
+ * En qué anda un potrero. Dos valores y ninguno más, igual que el CHECK de la
+ * migración 015: con un valor libre, el mismo potrero se carga de dos formas y
+ * los conteos de la lista dan distinto segun quién lo cargó.
+ */
+export type EstadoPotrero = 'SEMBRADO' | 'DESCANSO';
+
+/**
+ * Qué se le hizo al potrero. Espejo del CHECK de `labores.actividad`: agregar
+ * una acá sin agregarla allá hace fallar el insert con un error crudo de
+ * Postgres en la cara del usuario.
+ */
+export type ActividadLabor =
+  | 'SIEMBRA'
+  | 'FUMIGADA'
+  | 'COSECHA'
+  | 'FERTILIZACION'
+  | 'DESMALEZADA'
+  | 'ALAMBRADO'
+  | 'AGUADA'
+  | 'OTRO';
+
 export type TipoImagen =
   | 'CROQUIS'
   | 'FOTO'
@@ -128,6 +150,15 @@ export interface Caballo {
    * tocar esta fecha. Es NULL cuando el animal no tiene potrero.
    */
   potrero_desde?: string | null;
+  /**
+   * En qué parcela del potrero está, o NULL: "suelto en el potrero".
+   *
+   * NULL es lo normal y no un dato que falte — un potrero sin subdividir se usa
+   * entero. No tiene fecha propia como `potrero_desde`: mover un animal de
+   * parcela adentro del mismo potrero no reinicia el pastoreo, que es lo que
+   * ese contador mide.
+   */
+  parcela_id?: string | null;
   /**
    * Reseña gráfica: los trazos que dibujó el veterinario y la foto opcional
    * sobre la que se dibujaron.
@@ -215,7 +246,79 @@ export interface Potrero {
   geometria?: unknown;
   /** Nombre del color de la paleta (`COLORES_POTRERO` en `geo.ts`), no un hex. */
   color?: string | null;
+  /**
+   * En qué anda el potrero hoy.
+   *
+   * Lo mueven las labores SIEMBRA y COSECHA (`efectoEnPotrero()` en
+   * `potrero.ts`), no un formulario. DESCANSO es el valor de fábrica: un
+   * potrero recién creado no tiene nada adentro, y arrancar en SEMBRADO
+   * obligaría a corregirlo a mano para decir la verdad.
+   */
+  estado?: EstadoPotrero | null;
+  /**
+   * Qué hay sembrado. Lo escribe la SIEMBRA y lo limpia la COSECHA. NULL con
+   * DESCANSO es lo normal, no un dato que falte.
+   */
+  cultivo_actual?: string | null;
 }
+
+/**
+ * Una división interna del potrero.
+ *
+ * NO se dibuja en el mapa a propósito: sirve para saber en cuál está cada
+ * animal, y el mapa ya tiene el polígono del potrero que la contiene. Dibujar
+ * subdivisiones que nadie va a mirar desde el satelital es trabajo de carga sin
+ * nada del otro lado.
+ */
+export interface Parcela {
+  id: string;
+  potrero_id: string;
+  establecimiento_id: string;
+  nombre: string;
+  hectareas?: number | null;
+  created_at?: string;
+}
+
+/**
+ * Qué se le hizo al potrero.
+ *
+ * `costo` se refleja en `caja` con una fila ligada por `caja.labor_id`: en
+ * CabalData la caja es el único libro, así que un gasto que no esté ahí no
+ * existe para los informes. La FK es CASCADE, así que borrar la labor borra su
+ * gasto en la misma transacción.
+ */
+export interface Labor {
+  id: string;
+  potrero_id: string;
+  establecimiento_id: string;
+  fecha: string;
+  actividad: ActividadLabor;
+  /** Qué se sembró o con qué se fumigó. Texto libre: la lista no se puede cerrar. */
+  cultivo?: string | null;
+  detalle?: string | null;
+  costo?: number | null;
+  creado_por?: string | null;
+  /**
+   * Quién la cargó, congelado en el momento — misma idea que
+   * `caja.caballo_nombre_en_momento`: el que carga puede dejar el equipo y el
+   * historial tiene que seguir diciendo quién fue.
+   */
+  creado_por_nombre_en_momento?: string | null;
+  created_at?: string;
+}
+
+/**
+ * Lo editable de una labor. Sin `id` ni `potrero_id`: no se cambian.
+ *
+ * `costo` va como `number` a secas y NO como `number | null` de la fila: el
+ * esquema de validación convierte el campo vacío en 0 antes de llegar acá, y la
+ * columna es NOT NULL DEFAULT 0. Dejándolo nullable, cada lugar que compara
+ * `costo > 0` para decidir si va a Caja tendría que volver a preguntarse por el
+ * null que no puede llegar.
+ */
+export type LaborPayload = Required<
+  Pick<Labor, 'fecha' | 'actividad' | 'cultivo' | 'detalle'>
+> & { costo: number };
 
 export interface AgendaItem {
   id: string;
@@ -242,6 +345,15 @@ export interface MovimientoCaja {
   monto: number;
   caballo_id?: string | null;
   caballo_nombre_en_momento?: string | null;
+  /**
+   * Qué labor generó este movimiento, o NULL.
+   *
+   * Es el tercer origen posible de una fila de caja: el evento con costo trae
+   * `caballo_id`, la carga a mano deja los dos en NULL, y la labor trae éste.
+   * La FK es ON DELETE CASCADE — borrar la labor borra el gasto, que es lo que
+   * evita el egreso huérfano que nadie puede rastrear.
+   */
+  labor_id?: string | null;
 }
 
 export interface Establecimiento {

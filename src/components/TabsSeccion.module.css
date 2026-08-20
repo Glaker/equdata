@@ -1,0 +1,36 @@
+/* Los tabs en `variant="pills"` de Mantine no tienen borde ni fondo cuando están
+   inactivos: quedan como texto suelto y no se leen como algo tocable. Estas reglas les
+   dan cuerpo de botón (borde gris + fondo claro) y dejan al activo con el relleno del
+   color de la sección.
+
+   El color va por la variable `--tab-activo`, que cada vista setea en el `style` de su
+   `<Tabs>`. Es una variable y no una hoja de estilo por sección porque lo que hay que
+   mantener igual entre secciones es la FORMA del tab; lo único que cambia es el color. El
+   respaldo es el marino de la app: si alguien monta los tabs sin setear la variable, el
+   tab activo se ve con el color primario en vez de quedar transparente e ilegible.
+
+   Los selectores van duplicados (`.tab.tab`) a propósito: suben la especificidad a 0-2-0
+   para ganarle a las clases de Mantine sin depender del orden en que se cargan las hojas
+   de estilo. */
+.tab.tab {
+    border: 1px solid var(--mantine-color-gray-4);
+    background-color: var(--mantine-color-gray-0);
+    color: var(--mantine-color-dark-6);
+    font-weight: 600;
+}
+
+.tab.tab:hover {
+    background-color: var(--mantine-color-gray-2);
+    border-color: var(--mantine-color-gray-5);
+}
+
+.tab.tab[data-active] {
+    background-color: var(--tab-activo, var(--mantine-color-marino-6));
+    border-color: var(--tab-activo, var(--mantine-color-marino-6));
+    color: var(--mantine-color-white);
+}
+
+.tab.tab[data-active]:hover {
+    background-color: var(--tab-activo-hover, var(--mantine-color-marino-7));
+    border-color: var(--tab-activo-hover, var(--mantine-color-marino-7));
+}

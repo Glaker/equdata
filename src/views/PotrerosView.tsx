@@ -1,8 +1,5 @@
-import { Suspense, lazy, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
-  ActionIcon,
-  Badge,
-  Box,
   Button,
   Center,
   ColorSwatch,
@@ -10,51 +7,55 @@ import {
   Loader,
   Modal,
   NumberInput,
-  Paper,
-  SimpleGrid,
   Stack,
   Text,
   TextInput,
-  Title,
   Tooltip,
+  Box,
 } from '@mantine/core';
-import { useDisclosure, useMediaQuery } from '@mantine/hooks';
+import { useDisclosure } from '@mantine/hooks';
 import { notifications } from '@mantine/notifications';
-import {
-  IconCheck,
-  IconEdit,
-  IconMapPin,
-  IconPlus,
-  IconTrash,
-} from '@tabler/icons-react';
-import ItemLista, { Lista } from '../components/ItemLista';
+import { IconCheck } from '@tabler/icons-react';
+import VistaPotreros from '../components/Potreros/VistaPotreros';
+import VistaFichaPotrero from '../components/Potreros/VistaFichaPotrero';
+import VistaMapaCampo, { type ModoMapa } from '../components/Potreros/VistaMapaCampo';
 import { usePotreros } from '../hooks/usePotreros';
 import { useCaballos } from '../hooks/useCaballos';
+import { useLabores } from '../hooks/useLabores';
+import { useParcelas, type DatosParcela } from '../hooks/useParcelas';
+import { useAuth } from '../hooks/useAuth';
 import {
   COLORES_POTRERO,
   colorSugerido,
   esPoligonoValido,
-  hexDeColor,
   type PoligonoPotrero,
 } from '../geo';
-import { esCaballoActivo } from '../types';
-import { badgesDeEstado } from '../formato';
-import type { Potrero } from '../types';
+import { formatoARS, nombreParaMostrar } from '../formato';
+import { LABEL_ACTIVIDAD, gastoDeLabores } from '../potrero';
+import type { Labor, LaborPayload, Parcela, Potrero } from '../types';
 import { esquemaPotrero, sinError, validar } from '../validaciones';
 import type { ErroresCampo } from '../validaciones';
-
-// El mapa se baja sólo cuando alguien entra a esta vista: Leaflet + Geoman
-// pesan y la app se usa a campo con mala señal. Ver el encabezado de
-// `MapaPotreros.tsx` — no convertir esto en un import estático.
-const MapaPotreros = lazy(() => import('../components/MapaPotreros'));
 
 interface Props {
   campoId: string;
   onVerFicha?: (id: string) => void;
 }
 
-type ModoMapa = 'ver' | 'dibujar' | 'editar';
+/** En qué pantalla de la sección está parado el usuario. */
+type Pantalla = 'lista' | 'ficha' | 'mapa';
 
+/**
+ * Shell de navegación de Potreros.
+ *
+ * Su único trabajo es el que `App.tsx` hace para toda la app: consumir los
+ * hooks, decidir qué pantalla se ve y pasarle a cada una lo que necesita. Todo
+ * lo que ES una pantalla vive en `components/Potreros/`.
+ *
+ * Los hooks se consumen ACÁ y no adentro de las vistas por la misma razón de
+ * siempre: la lista, la ficha y el mapa miran los mismos potreros, y con un
+ * fetch por pantalla se desincronizan — se registra una labor en la ficha y la
+ * lista sigue mostrando "sin labores hace 40 días" al volver.
+ */
 function PotrerosView({ campoId, onVerFicha }: Props) {
   const {
     potreros,
@@ -65,49 +66,57 @@ function PotrerosView({ campoId, onVerFicha }: Props) {
     updateGeometria,
     deletePotrero,
   } = usePotreros();
-  const { caballos, fetchCaballos } = useCaballos();
+  const { caballos, fetchCaballos, asignarParcela } = useCaballos();
+  const {
+    labores,
+    fetchLabores,
+    addLabor,
+    updateLabor,
+    deleteLabor,
+    aplicarEfectoEnPotrero,
+  } = useLabores();
+  const { parcelas, fetchParcelas, addParcela, updateParcela, deleteParcela } = useParcelas();
+  const { user, perfil } = useAuth();
 
-  // Mismo corte que el resto de la app: abajo de 62em el sidebar ya se comió
-  // el ancho y el mapa necesita ser más bajo para que abajo se siga viendo
-  // que hay contenido.
-  const esAngosto = useMediaQuery('(max-width: 62em)');
+  const [pantalla, setPantalla] = useState<Pantalla>('lista');
+  const [potreroSelId, setPotreroSelId] = useState<string | null>(null);
+
+  /**
+   * El potrero abierto se resuelve por ID contra la lista fresca, y no se
+   * guarda el objeto en el estado.
+   *
+   * Con una copia guardada, editar el nombre o registrar una siembra dejaba la
+   * ficha mostrando los datos viejos hasta salir y volver a entrar: la lista se
+   * refrescaba y la copia no. Resolviéndolo por ID, la ficha siempre lee lo
+   * último que llegó de la base.
+   */
+  const potreroSel = potreros.find((p) => p.id === potreroSelId) ?? null;
 
   /**
    * Si ya llegaron los potreros de este campo.
    *
    * El mapa no se monta hasta que estén: Leaflet encuadra la vista cuando
-   * arranca, así que montarlo con la lista todavía vacía lo abre en el punto de
-   * respaldo y después salta al campo cuando los datos llegan. Ese parpadeo —de
-   * 25 de Mayo al campo del usuario— se ve en cada entrada a la vista. Esperar
-   * un instante y abrir directo donde corresponde es más prolijo que corregir a
-   * la vista del usuario.
+   * arranca, así que montarlo con la lista vacía lo abre en el punto de
+   * respaldo y después salta al campo cuando los datos llegan. Ese parpadeo se
+   * ve en cada entrada.
    */
   const [potrerosListos, setPotrerosListos] = useState(false);
 
   useEffect(() => {
-    // El `false` no se pone acá sino durante el render (más abajo, junto con el
-    // resto del reseteo por cambio de campo): un setState síncrono adentro de un
-    // efecto dispara un render en cascada, y el usuario alcanza a ver un cuadro
+    // El `false` no se pone acá sino durante el render (más abajo, con el resto
+    // del reseteo por cambio de campo): un setState síncrono adentro de un
+    // efecto dispara un render en cascada y el usuario alcanza a ver un cuadro
     // del mapa viejo antes de que aparezca la espera.
     void fetchPotreros(campoId).then(() => setPotrerosListos(true));
-  }, [campoId]);
-
-  useEffect(() => {
     void fetchCaballos(campoId);
+    void fetchLabores(campoId);
+    void fetchParcelas(campoId);
   }, [campoId]);
 
-  // Conteo de la card: solo hacienda activa (no cambia).
-  const conteoPorPotrero = (potreroId: string) =>
-    caballos.filter((c) => esCaballoActivo(c) && c.potrero_id === potreroId).length;
-
-  // Detalle del potrero: todos los asignados, incluidos los dados de
-  // baja que siguen apuntando al potrero en la base.
-  const animalesDePotrero = (potreroId: string) =>
-    caballos.filter((c) => c.potrero_id === potreroId);
-
-  const [verAnimalesDe, setVerAnimalesDe] = useState<Potrero | null>(null);
-  const animalesDetalle = verAnimalesDe ? animalesDePotrero(verAnimalesDe.id) : [];
-  const inactivosDetalle = animalesDetalle.filter((c) => !esCaballoActivo(c)).length;
+  const recargarPotreros = () => void fetchPotreros(campoId);
+  const recargarLabores = () => void fetchLabores(campoId);
+  const recargarParcelas = () => void fetchParcelas(campoId);
+  const recargarCaballos = () => void fetchCaballos(campoId);
 
   // -------------------------------------------------------------------------
   // Mapa
@@ -118,46 +127,41 @@ function PotrerosView({ campoId, onVerFicha }: Props) {
    *
    * `null` mientras se dibuja un potrero NUEVO (todavía no existe en la base,
    * así que la forma queda esperando en `geometriaPendiente` hasta que el
-   * usuario le ponga nombre). Con un potrero adentro, es uno que ya existe y
-   * al que recién ahora se le está poniendo la forma: eso se guarda derecho,
-   * sin pasar por ningún formulario.
+   * usuario le ponga nombre). Con un potrero adentro, es uno que ya existe y al
+   * que recién ahora se le está poniendo la forma: eso se guarda derecho, sin
+   * pasar por ningún formulario.
    */
   const [dibujandoPara, setDibujandoPara] = useState<Potrero | null>(null);
   const [geometriaPendiente, setGeometriaPendiente] = useState<PoligonoPotrero | null>(null);
 
-  // Cambiar de establecimiento cancela cualquier dibujo en curso. Sin esto,
-  // `dibujandoPara` sigue apuntando a un potrero del campo ANTERIOR y el trazo
-  // que el usuario está haciendo sobre el campo nuevo terminaría guardado en el
-  // viejo — un potrero con la forma de otro establecimiento, y nadie entendería
-  // de dónde salió. (La vista no se remonta al cambiar de campo: ocupa el mismo
-  // lugar del árbol y sólo le cambia la prop.)
+  // Cambiar de establecimiento cancela cualquier dibujo en curso y vuelve a la
+  // lista. Sin esto, `dibujandoPara` sigue apuntando a un potrero del campo
+  // ANTERIOR y el trazo que el usuario está haciendo sobre el campo nuevo
+  // terminaría guardado en el viejo — un potrero con la forma de otro
+  // establecimiento, y nadie entendería de dónde salió. (La vista no se remonta
+  // al cambiar de campo: ocupa el mismo lugar del árbol y sólo le cambia la
+  // prop.)
   //
   // Va durante el render y NO en un efecto: es el patrón de React para ajustar
   // estado cuando cambia una prop. En un efecto, el usuario alcanza a ver un
-  // cuadro con el modo dibujo todavía activo sobre el campo nuevo, y el linter
-  // lo marca como render en cascada.
+  // cuadro con el modo dibujo todavía activo sobre el campo nuevo.
   const [campoDelDibujo, setCampoDelDibujo] = useState(campoId);
   if (campoDelDibujo !== campoId) {
     setCampoDelDibujo(campoId);
     setModo('ver');
     setDibujandoPara(null);
     setGeometriaPendiente(null);
-    // Y el mapa vuelve a esperar: los potreros del campo nuevo todavía no
-    // llegaron, y montarlo con los del anterior lo encuadraría sobre el campo
-    // equivocado antes de corregirse.
     setPotrerosListos(false);
+    // Y de vuelta a la lista: la ficha abierta es de un potrero del campo
+    // anterior, que en el nuevo no existe.
+    setPantalla('lista');
+    setPotreroSelId(null);
   }
 
-  const sinDibujar = potreros.filter((p) => !esPoligonoValido(p.geometria)).length;
-
-  const iniciarDibujo = (para: Potrero | null) => {
+  const abrirMapa = (para: Potrero | null, modoInicial: ModoMapa) => {
     setDibujandoPara(para);
-    setModo('dibujar');
-  };
-
-  const cancelarModoMapa = () => {
-    setModo('ver');
-    setDibujandoPara(null);
+    setModo(modoInicial);
+    setPantalla('mapa');
   };
 
   const handleDibujado = async (geometria: PoligonoPotrero, hectareas: number) => {
@@ -168,11 +172,8 @@ function PotrerosView({ campoId, onVerFicha }: Props) {
       const ok = await updateGeometria(dibujandoPara.id, geometria, hectareas);
       setDibujandoPara(null);
       if (ok) {
-        notifications.show({
-          message: `${dibujandoPara.nombre}: ${hectareas} ha`,
-          color: 'verde',
-        });
-        void fetchPotreros(campoId);
+        notifications.show({ message: `${dibujandoPara.nombre}: ${hectareas} ha`, color: 'verde' });
+        recargarPotreros();
       }
       return;
     }
@@ -189,20 +190,16 @@ function PotrerosView({ campoId, onVerFicha }: Props) {
     openModal();
   };
 
-  const handleEditado = async (
-    id: string,
-    geometria: PoligonoPotrero,
-    hectareas: number,
-  ) => {
+  const handleEditado = async (id: string, geometria: PoligonoPotrero, hectareas: number) => {
     const ok = await updateGeometria(id, geometria, hectareas);
     if (ok) {
       notifications.show({ message: `Forma actualizada: ${hectareas} ha`, color: 'verde' });
-      void fetchPotreros(campoId);
+      recargarPotreros();
     }
   };
 
   // -------------------------------------------------------------------------
-  // Alta y edición
+  // Alta y edición del potrero
   // -------------------------------------------------------------------------
   const [modalOpened, { open: openModal, close: closeModal }] = useDisclosure();
   const [editando, setEditando] = useState<Potrero | null>(null);
@@ -211,8 +208,7 @@ function PotrerosView({ campoId, onVerFicha }: Props) {
   const [pSaving, setPSaving] = useState(false);
 
   /** Editar un campo borra su error: dejar el rojo mientras se corrige confunde. */
-  const limpiarError = (campo: string) =>
-    setErrores((e) => sinError(e, campo));
+  const limpiarError = (campo: string) => setErrores((e) => sinError(e, campo));
 
   const abrirCrear = () => {
     setEditando(null);
@@ -245,7 +241,9 @@ function PotrerosView({ campoId, onVerFicha }: Props) {
     // Al editar desde el formulario NO se toca la forma: el modal no la puede
     // cambiar, y mandar null la borraría del mapa sin que nadie lo pida.
     const geometria = editando
-      ? (esPoligonoValido(editando.geometria) ? (editando.geometria as PoligonoPotrero) : null)
+      ? esPoligonoValido(editando.geometria)
+        ? (editando.geometria as PoligonoPotrero)
+        : null
       : geometriaPendiente;
 
     const datos = { ...r.datos, geometria };
@@ -263,229 +261,255 @@ function PotrerosView({ campoId, onVerFicha }: Props) {
       });
       setGeometriaPendiente(null);
       closeModal();
-      void fetchPotreros(campoId);
+      recargarPotreros();
     }
   };
 
-  const [aEliminar, setAEliminar] = useState<Potrero | null>(null);
+  // -------------------------------------------------------------------------
+  // Confirmaciones
+  // -------------------------------------------------------------------------
+  /**
+   * Un solo modal de confirmación para las tres cosas que se borran.
+   *
+   * Uno por cada una era la otra opción y es la que se pudre: cada borrado
+   * tiene su propio texto —lo que se lleva puesto es distinto en cada caso— y
+   * lo que NO puede variar es la forma de confirmarlo.
+   */
+  const [confirmacion, setConfirmacion] = useState<{
+    titulo: string;
+    mensaje: React.ReactNode;
+    onConfirmar: () => Promise<void>;
+  } | null>(null);
+  const [confirmando, setConfirmando] = useState(false);
 
-  const handleConfirmarEliminar = async () => {
-    if (!aEliminar) return;
-    const ok = await deletePotrero(aEliminar.id);
-    if (ok) {
-      notifications.show({ message: 'Potrero eliminado', color: 'verde' });
-      setAEliminar(null);
-      void fetchPotreros(campoId);
-      void fetchCaballos(campoId);
-    }
+  const pedirBorrarPotrero = (p: Potrero) => {
+    const laboresDelPotrero = labores.filter((l) => l.potrero_id === p.id);
+    const parcelasDelPotrero = parcelas.filter((x) => x.potrero_id === p.id);
+    const animales = caballos.filter((c) => c.potrero_id === p.id).length;
+    const gasto = gastoDeLabores(laboresDelPotrero);
+
+    setConfirmacion({
+      titulo: 'Eliminar potrero',
+      // El texto dice lo que REALMENTE pasa, que sale de las FK: `labores` y
+      // `parcelas` son CASCADE, `caballos.potrero_id` es SET NULL. Y nombra la
+      // plata: con gastos cargados esto no es sólo borrar un nombre de la lista.
+      mensaje: (
+        <>
+          Se va a borrar <b>{p.nombre}</b> con sus {laboresDelPotrero.length} labores y{' '}
+          {parcelasDelPotrero.length} parcelas.
+          {gasto > 0 && (
+            <> Se van también {formatoARS(gasto)} de gastos, que desaparecen de Caja.</>
+          )}
+          {animales > 0 && (
+            <> Los {animales} animales que están adentro no se borran: quedan sin potrero.</>
+          )}
+          {' '}No se puede deshacer.
+        </>
+      ),
+      onConfirmar: async () => {
+        const ok = await deletePotrero(p.id);
+        if (!ok) return;
+        notifications.show({ message: 'Potrero eliminado', color: 'verde' });
+        // Volver a la lista: la ficha que estaba abierta ya no existe.
+        setPantalla('lista');
+        setPotreroSelId(null);
+        recargarPotreros();
+        recargarCaballos();
+        recargarLabores();
+        recargarParcelas();
+      },
+    });
   };
 
-  const altoMapa = esAngosto ? 320 : 460;
+  const pedirBorrarLabor = (labor: Labor) => {
+    const costo = Number(labor.costo) || 0;
+    setConfirmacion({
+      titulo: 'Borrar labor',
+      mensaje:
+        costo > 0 ? (
+          <>
+            Se va a borrar la labor <b>{LABEL_ACTIVIDAD[labor.actividad]}</b> del{' '}
+            {labor.fecha.split('T')[0].split('-').reverse().join('/')} y su gasto de{' '}
+            {formatoARS(costo)}, que también desaparece de Caja. No se puede deshacer.
+          </>
+        ) : (
+          <>
+            Se va a borrar la labor <b>{LABEL_ACTIVIDAD[labor.actividad]}</b> del{' '}
+            {labor.fecha.split('T')[0].split('-').reverse().join('/')}. No se puede deshacer.
+          </>
+        ),
+      onConfirmar: async () => {
+        const ok = await deleteLabor(labor.id);
+        if (!ok) return;
+        notifications.show({ message: 'Labor borrada', color: 'verde' });
+        recargarLabores();
+      },
+    });
+  };
 
-  const cargandoMapa = (
-    <Center h={altoMapa} bg="gray.1" style={{ borderRadius: 8 }}>
-      <Stack align="center" gap="xs">
-        <Loader />
-        <Text size="sm" c="dimmed">Cargando el mapa…</Text>
-      </Stack>
-    </Center>
-  );
+  const pedirBorrarParcela = (parcela: Parcela) => {
+    const adentro = caballos.filter((c) => c.parcela_id === parcela.id).length;
+    setConfirmacion({
+      titulo: 'Borrar parcela',
+      mensaje:
+        adentro > 0 ? (
+          <>
+            Se va a borrar la parcela <b>{parcela.nombre}</b>. Los {adentro} animales que
+            están adentro no se borran: quedan sueltos en el potrero.
+          </>
+        ) : (
+          <>Se va a borrar la parcela <b>{parcela.nombre}</b>. No se puede deshacer.</>
+        ),
+      onConfirmar: async () => {
+        const ok = await deleteParcela(parcela.id);
+        if (!ok) return;
+        notifications.show({ message: 'Parcela borrada', color: 'verde' });
+        recargarParcelas();
+        recargarCaballos();
+      },
+    });
+  };
+
+  const confirmar = async () => {
+    if (!confirmacion) return;
+    setConfirmando(true);
+    await confirmacion.onConfirmar();
+    setConfirmando(false);
+    setConfirmacion(null);
+  };
+
+  // -------------------------------------------------------------------------
+  // Labores y parcelas
+  // -------------------------------------------------------------------------
+  const guardarLabor = async (id: string | null, payload: LaborPayload): Promise<boolean> => {
+    if (!potreroSel) return false;
+
+    if (id) {
+      const ok = await updateLabor(id, payload, campoId);
+      if (!ok) return false;
+      notifications.show({ message: 'Labor actualizada', color: 'verde' });
+      recargarLabores();
+      // Editar NO re-aplica el efecto sobre el estado del potrero: eso es
+      // exclusivo del alta. Corregir la fecha de una siembra de hace dos
+      // campañas no puede cambiar en qué estado está el potrero hoy.
+      return true;
+    }
+
+    const ok = await addLabor(payload, potreroSel.id, campoId, {
+      id: user?.id,
+      nombre: user ? nombreParaMostrar(perfil, user.email) : null,
+    });
+    if (!ok) return false;
+
+    const efecto = await aplicarEfectoEnPotrero(
+      potreroSel.id,
+      payload.actividad,
+      payload.cultivo,
+    );
+    notifications.show({
+      message: efecto
+        ? `Labor registrada. El potrero queda ${efecto.estado === 'SEMBRADO' ? 'sembrado' : 'en descanso'}.`
+        : 'Labor registrada',
+      color: 'verde',
+    });
+    recargarLabores();
+    if (efecto) recargarPotreros();
+    return true;
+  };
+
+  const guardarParcela = async (id: string | null, datos: DatosParcela): Promise<boolean> => {
+    if (!potreroSel) return false;
+    const ok = id
+      ? await updateParcela(id, datos)
+      : await addParcela(datos, potreroSel.id, campoId);
+    if (!ok) return false;
+    notifications.show({
+      message: id ? 'Parcela actualizada' : 'Parcela creada',
+      color: 'verde',
+    });
+    recargarParcelas();
+    return true;
+  };
+
+  const moverDeParcela = async (caballoId: string, parcelaId: string | null) => {
+    const ok = await asignarParcela(caballoId, parcelaId);
+    if (!ok) return;
+    recargarCaballos();
+  };
+
+  // -------------------------------------------------------------------------
+  if (loading && potreros.length === 0) {
+    return <Center py="xl"><Loader /></Center>;
+  }
 
   return (
     <>
-      <Stack gap="md">
-        <Group justify="space-between">
-          <Title order={4}>Potreros</Title>
-          <Button leftSection={<IconPlus size={18} />} onClick={abrirCrear}>
-            Nuevo potrero
-          </Button>
-        </Group>
+      {pantalla === 'mapa' ? (
+        <VistaMapaCampo
+          campoId={campoId}
+          potreros={potreros}
+          potrerosListos={potrerosListos}
+          modo={modo}
+          dibujandoPara={dibujandoPara}
+          onCambiarModo={(m) => {
+            setModo(m);
+            if (m === 'ver') setDibujandoPara(null);
+          }}
+          onDibujado={handleDibujado}
+          onEditado={handleEditado}
+          // Tocar un potrero en el mapa abre su ficha, que es donde están las
+          // labores, las parcelas y la tropa. Antes abría un modal con la lista
+          // de animales y nada más.
+          onSeleccionar={(p) => {
+            setPotreroSelId(p.id);
+            setPantalla('ficha');
+          }}
+          onVolver={() => {
+            setModo('ver');
+            setDibujandoPara(null);
+            setPantalla(potreroSelId ? 'ficha' : 'lista');
+          }}
+        />
+      ) : pantalla === 'ficha' && potreroSel ? (
+        <VistaFichaPotrero
+          potrero={potreroSel}
+          caballos={caballos}
+          parcelas={parcelas}
+          labores={labores}
+          onVolver={() => {
+            setPantalla('lista');
+            setPotreroSelId(null);
+          }}
+          onEditarPotrero={() => abrirEditar(potreroSel)}
+          onEliminarPotrero={() => pedirBorrarPotrero(potreroSel)}
+          onDibujarEnMapa={() =>
+            abrirMapa(potreroSel, esPoligonoValido(potreroSel.geometria) ? 'editar' : 'dibujar')
+          }
+          onGuardarLabor={guardarLabor}
+          onBorrarLabor={pedirBorrarLabor}
+          onGuardarParcela={guardarParcela}
+          onBorrarParcela={pedirBorrarParcela}
+          onAsignarParcela={moverDeParcela}
+          onVerFicha={(id) => onVerFicha?.(id)}
+        />
+      ) : (
+        <VistaPotreros
+          potreros={potreros}
+          caballos={caballos}
+          labores={labores}
+          onAbrirPotrero={(p) => {
+            setPotreroSelId(p.id);
+            setPantalla('ficha');
+          }}
+          onNuevoPotrero={abrirCrear}
+          onVerMapa={() => abrirMapa(null, 'ver')}
+        />
+      )}
 
-        {/* ------------------------------------------------------------------
-            Mapa del campo
-            ------------------------------------------------------------------ */}
-        <Paper withBorder p="md" radius="md">
-          <Stack gap="sm">
-            <Group justify="space-between" wrap="wrap" gap="sm">
-              <div>
-                <Text fw={700} size="lg">Mapa del campo</Text>
-                <Text size="sm" c="dimmed">
-                  {sinDibujar > 0
-                    ? `${sinDibujar} potrero${sinDibujar === 1 ? '' : 's'} sin dibujar todavía`
-                    : 'Tocá un potrero para ver los animales que tiene'}
-                </Text>
-              </div>
-
-              {modo === 'ver' ? (
-                <Button
-                  variant="light"
-                  leftSection={<IconMapPin size={18} />}
-                  onClick={() => iniciarDibujo(null)}
-                >
-                  Dibujar potrero
-                </Button>
-              ) : (
-                <Button
-                  variant="default"
-                  leftSection={<IconCheck size={18} />}
-                  onClick={cancelarModoMapa}
-                >
-                  {modo === 'editar' ? 'Listo' : 'Cancelar'}
-                </Button>
-              )}
-            </Group>
-
-            {/* Instrucciones. El fondo teñido no es decoración: marca que la
-                pantalla está esperando una acción del usuario (naranja), igual
-                que el resto de los estados semánticos de la app. */}
-            {modo === 'dibujar' && (
-              <Box
-                bg="orange.0"
-                p="sm"
-                style={{ borderLeft: '4px solid var(--mantine-color-orange-6)', borderRadius: 4 }}
-              >
-                <Text size="sm" c="gray.7">
-                  {dibujandoPara
-                    ? <>Dibujando <b>{dibujandoPara.nombre}</b>. </>
-                    : null}
-                  Tocá una por una las esquinas del potrero siguiendo el alambrado.
-                  Entre toque y toque podés mover el mapa y acercarlo. Para terminar,
-                  tocá de nuevo el primer punto.
-                </Text>
-              </Box>
-            )}
-
-            {modo === 'editar' && (
-              <Box
-                bg="orange.0"
-                p="sm"
-                style={{ borderLeft: '4px solid var(--mantine-color-orange-6)', borderRadius: 4 }}
-              >
-                <Text size="sm" c="gray.7">
-                  Arrastrá los puntos para corregir la forma. Cada cambio se guarda
-                  solo. Cuando termines, tocá <b>Listo</b>.
-                </Text>
-              </Box>
-            )}
-
-            {/* Dos esperas distintas con la misma cara, y está bien que así
-                sea: primero llegan los potreros (para que el mapa abra ya
-                encuadrado en el campo), después baja el chunk de Leaflet. Al
-                usuario le da igual cuál de las dos está corriendo. */}
-            {!potrerosListos ? (
-              cargandoMapa
-            ) : (
-            <Suspense fallback={cargandoMapa}>
-              <MapaPotreros
-                // El `key` con el campo NO es adorno: sin él, cambiar de
-                // establecimiento en el selector no remonta esta vista (ocupa
-                // el mismo lugar del árbol), el mapa se queda encuadrado sobre
-                // el campo anterior y los potreros del nuevo aparecen fuera de
-                // pantalla. Con dos campos a 100 km, se ve satelital vacío y
-                // parece que el campo nuevo no tiene nada dibujado.
-                key={campoId}
-                potreros={potreros}
-                modo={modo}
-                potreroEditandoId={dibujandoPara?.id ?? null}
-                onDibujado={handleDibujado}
-                onEditado={handleEditado}
-                onSeleccionar={setVerAnimalesDe}
-                alto={altoMapa}
-              />
-            </Suspense>
-            )}
-          </Stack>
-        </Paper>
-
-        {/* ------------------------------------------------------------------
-            Listado
-            ------------------------------------------------------------------ */}
-        {loading ? (
-          <Center py="xl"><Loader /></Center>
-        ) : potreros.length === 0 ? (
-          <Center py="xl">
-            <Text c="dimmed">No hay potreros registrados todavía.</Text>
-          </Center>
-        ) : (
-          <SimpleGrid cols={{ base: 1, sm: 2, md: 3 }} spacing="sm">
-            {potreros.map((p) => {
-              const dibujado = esPoligonoValido(p.geometria);
-              return (
-                <Paper
-                  withBorder p="md" radius="md" key={p.id}
-                  style={{ cursor: 'pointer' }}
-                  onClick={() => setVerAnimalesDe(p)}
-                >
-                  <Group justify="space-between" mb={4} wrap="nowrap">
-                    <Group gap="xs" wrap="nowrap" style={{ minWidth: 0 }}>
-                      {/* El mismo color con el que se pinta en el mapa: es lo
-                          que ata la card al polígono de arriba. */}
-                      <ColorSwatch color={hexDeColor(p.color)} size={16} withShadow={false} />
-                      <Text fw={700} size="lg" truncate>{p.nombre}</Text>
-                    </Group>
-                    <Group gap={4} wrap="nowrap">
-                      <Tooltip label="Editar nombre y hectáreas">
-                        <ActionIcon
-                          variant="subtle"
-                          onClick={(e) => { e.stopPropagation(); abrirEditar(p); }}
-                          aria-label={`Editar ${p.nombre}`}
-                        >
-                          <IconEdit size={20} />
-                        </ActionIcon>
-                      </Tooltip>
-                      <Tooltip label="Eliminar potrero">
-                        <ActionIcon
-                          variant="subtle"
-                          color="red"
-                          onClick={(e) => { e.stopPropagation(); setAEliminar(p); }}
-                          aria-label={`Eliminar ${p.nombre}`}
-                        >
-                          <IconTrash size={20} />
-                        </ActionIcon>
-                      </Tooltip>
-                    </Group>
-                  </Group>
-
-                  <Text c="dimmed">
-                    {p.hectareas != null ? `${p.hectareas} ha` : 'Sin hectáreas registradas'}
-                  </Text>
-
-                  <Group gap="xs" mt="sm">
-                    <Badge color="marino" variant="light">
-                      {conteoPorPotrero(p.id)} animales
-                    </Badge>
-                    {/* Estado honesto: "sin dibujar" no es un error ni un dato
-                        faltante grave, es un potrero que todavía no pasó por el
-                        mapa. Por eso es un badge neutro y no una alerta. */}
-                    {!dibujado && (
-                      <Badge color="gray" variant="light">Sin dibujar</Badge>
-                    )}
-                  </Group>
-
-                  <Button
-                    variant="light"
-                    fullWidth
-                    mt="sm"
-                    leftSection={<IconMapPin size={18} />}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      if (dibujado) {
-                        setDibujandoPara(p);
-                        setModo('editar');
-                      } else {
-                        iniciarDibujo(p);
-                      }
-                    }}
-                  >
-                    {dibujado ? 'Corregir forma' : 'Dibujar en el mapa'}
-                  </Button>
-                </Paper>
-              );
-            })}
-          </SimpleGrid>
-        )}
-      </Stack>
-
+      {/* Alta y edición del potrero. Vive en el shell y no en cada pantalla:
+          se abre desde la lista, desde el menú de la ficha y desde el trazo del
+          mapa, y con tres copias se le agrega un campo a una y las otras quedan
+          viejas. */}
       <Modal
         opened={modalOpened}
         onClose={closeModal}
@@ -502,8 +526,8 @@ function PotrerosView({ campoId, onVerFicha }: Props) {
               style={{ borderLeft: '4px solid var(--mantine-color-verde-6)', borderRadius: 4 }}
             >
               <Text size="sm" c="gray.7">
-                Superficie calculada del dibujo del mapa. Podés corregirla a mano
-                si tenés la medida exacta.
+                Superficie calculada del dibujo del mapa. Podés corregirla a mano si
+                tenés la medida exacta.
               </Text>
             </Box>
           )}
@@ -560,67 +584,26 @@ function PotrerosView({ campoId, onVerFicha }: Props) {
             <Button variant="default" onClick={closeModal} disabled={pSaving}>
               Cancelar
             </Button>
-            <Button loading={pSaving} onClick={handleGuardarPotrero}>
-              Guardar
-            </Button>
+            <Button loading={pSaving} onClick={handleGuardarPotrero}>Guardar</Button>
           </Group>
         </Stack>
       </Modal>
 
       <Modal
-        opened={verAnimalesDe !== null}
-        onClose={() => setVerAnimalesDe(null)}
-        title={verAnimalesDe ? `Animales en ${verAnimalesDe.nombre}` : ''}
+        opened={confirmacion !== null}
+        onClose={() => setConfirmacion(null)}
+        title={confirmacion?.titulo ?? ''}
+        closeOnClickOutside={false}
       >
-        {animalesDetalle.length === 0 ? (
-          <Text c="dimmed" py="sm">
-            No hay animales asignados a este potrero.
-          </Text>
-        ) : (
-          <Stack gap="xs">
-            {inactivosDetalle > 0 && (
-              <Text size="sm" c="dimmed">
-                Incluye {inactivosDetalle} animal{inactivosDetalle === 1 ? '' : 'es'} dado
-                {inactivosDetalle === 1 ? '' : 's'} de baja que sigue
-                {inactivosDetalle === 1 ? '' : 'n'} asignado
-                {inactivosDetalle === 1 ? '' : 's'} al potrero.
-              </Text>
-            )}
-            <Lista>
-              {animalesDetalle.map((c) => (
-                <ItemLista
-                  key={c.id}
-                  primario={c.nombre}
-                  secundario={c.categoria}
-                  // El valor legible, no el crudo del enum: acá decía
-                  // "ACTIVO" tal cual sale de la base. Puede haber más de uno
-                  // (preñada + enferma), así que se mapean todos.
-                  badges={badgesDeEstado(c).map((b) => (
-                    <Badge key={b.texto} color={b.color} variant="light">
-                      {b.texto}
-                    </Badge>
-                  ))}
-                  onClick={onVerFicha
-                    ? () => { setVerAnimalesDe(null); onVerFicha(c.id); }
-                    : undefined}
-                />
-              ))}
-            </Lista>
-          </Stack>
-        )}
-      </Modal>
-
-      <Modal opened={aEliminar !== null} onClose={() => setAEliminar(null)} title="Eliminar potrero">
         <Stack gap="sm">
-          <Text>
-            ¿Eliminar <b>{aEliminar?.nombre}</b>?
-            {aEliminar && conteoPorPotrero(aEliminar.id) > 0 && (
-              <> Hay {conteoPorPotrero(aEliminar.id)} animales asignados — quedarán sin potrero.</>
-            )}
-          </Text>
+          <Text>{confirmacion?.mensaje}</Text>
           <Group justify="flex-end">
-            <Button variant="default" onClick={() => setAEliminar(null)}>Cancelar</Button>
-            <Button color="red" onClick={handleConfirmarEliminar}>Eliminar</Button>
+            <Button variant="default" onClick={() => setConfirmacion(null)} disabled={confirmando}>
+              Cancelar
+            </Button>
+            <Button color="red" loading={confirmando} onClick={confirmar}>
+              Borrar
+            </Button>
           </Group>
         </Stack>
       </Modal>

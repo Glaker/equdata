@@ -60,5 +60,32 @@ export function useCaballos() {
     return true;
   };
 
-  return { caballos, loading, fetchCaballos, moverAPotrero };
+  /**
+   * Mover un animal a una parcela del potrero donde ya está, o sacarlo de toda
+   * parcela (`null` = suelto en el potrero).
+   *
+   * Va aparte de `moverAPotrero` y no como un parámetro más: son dos
+   * movimientos distintos. Cambiar de potrero reinicia el contador de días —lo
+   * hace el trigger de la migración 011—, y cambiar de parcela adentro del
+   * mismo potrero NO, porque el pastoreo es el mismo. Metiendo las dos cosas en
+   * una sola función, cualquier llamada que pasara `potrero_id` de más
+   * reiniciaría el contador sin quererlo.
+   */
+  const asignarParcela = async (
+    id: string,
+    parcelaId: string | null,
+  ): Promise<boolean> => {
+    const { error } = await supabase
+      .from('caballos')
+      .update({ parcela_id: parcelaId })
+      .eq('id', id);
+
+    if (error) {
+      notifications.show({ title: 'Error', message: error.message, color: 'red' });
+      return false;
+    }
+    return true;
+  };
+
+  return { caballos, loading, fetchCaballos, moverAPotrero, asignarParcela };
 }
