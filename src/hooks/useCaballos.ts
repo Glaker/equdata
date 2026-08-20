@@ -27,5 +27,38 @@ export function useCaballos() {
     setCaballos((data as Caballo[]) ?? []);
   };
 
-  return { caballos, loading, fetchCaballos };
+  /**
+   * Cambia de potrero a varios animales de una.
+   *
+   * Es un UPDATE en lote y no un `for` de updates sueltos: con veinte animales
+   * son veinte viajes a la base sobre la señal de un campo, y si el décimo
+   * falla queda la mitad movida sin que nadie sepa cuál.
+   *
+   * `potrero_desde` NO se toca acá: la escribe el trigger de la migración 011,
+   * que corre por fila y ya contempla este caso (la carga masiva está nombrada
+   * en el comentario de la migración). Escribirla desde el cliente sería la
+   * segunda fuente de verdad que ese trigger existe para evitar.
+   *
+   * Tampoco toca `estado`, así que no hay cascada de baja que reusar: mover de
+   * potrero no da de baja a nadie.
+   */
+  const moverAPotrero = async (
+    ids: string[],
+    potreroId: string | null,
+  ): Promise<boolean> => {
+    if (ids.length === 0) return true;
+
+    const { error } = await supabase
+      .from('caballos')
+      .update({ potrero_id: potreroId })
+      .in('id', ids);
+
+    if (error) {
+      notifications.show({ title: 'Error', message: error.message, color: 'red' });
+      return false;
+    }
+    return true;
+  };
+
+  return { caballos, loading, fetchCaballos, moverAPotrero };
 }

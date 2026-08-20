@@ -149,6 +149,16 @@ export const DESTINOS = Object.entries(VISTAS) as [Vista, DestinoNav][];
  */
 export const ANCHO_NAVBAR = 300;
 
+/**
+ * Alto del header del AppShell.
+ *
+ * Vive acá por lo mismo que `ANCHO_NAVBAR`: además del AppShell lo necesita
+ * cualquier barra que quiera quedar pegada arriba mientras se scrollea (la de
+ * selección de Hacienda). El header es `position: fixed`, así que una barra
+ * `sticky` con `top: 0` se le mete por debajo y queda tapada.
+ */
+export const ALTO_HEADER = 64;
+
 // Lenguaje visual compartido por sidebar y bottom nav sobre fondo marino.
 // Nunca diferenciar activo/inactivo por opacidad: baja el contraste, que es
 // justo lo que este perfil de usuario no tolera.

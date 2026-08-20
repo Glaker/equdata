@@ -1,9 +1,11 @@
+import { useState } from 'react';
 import {
   ActionIcon,
   Badge,
   Box,
   Button,
   Center,
+  Checkbox,
   Collapse,
   Group,
   Loader,
@@ -29,6 +31,7 @@ import { LABEL_CATEGORIA, LABEL_ESTADO } from '../formato';
 import {
   CRITERIOS_VACIOS,
   LABEL_ORDEN,
+  ORDEN_POR_DEFECTO,
   contarFiltros,
   hayAlgoAplicado,
   opcionesDeGeneracion,
@@ -66,6 +69,53 @@ const ANCHO_CAMPO = {
 /** Lo que se lleva el detalle: todo menos el nombre. */
 const ANCHO_DETALLE = ANCHO_CAMPO.microchip + ANCHO_CAMPO.tipo
   + ANCHO_CAMPO.estado + ANCHO_CAMPO.potrero;
+
+/**
+ * Rótulos de las columnas del renglón de escritorio.
+ *
+ * Salen de los MISMOS pesos que las celdas: si se toca `ANCHO_CAMPO`, el
+ * encabezado se corre junto con el contenido. Con dos listas de pesos, los
+ * títulos terminarían apuntando a la columna de al lado, que es peor que no
+ * tener encabezado.
+ *
+ * "Estado" sirve para las dos vistas: en la hacienda activa dice ACTIVO y en
+ * el historial de bajas dice el motivo.
+ */
+const ROTULOS_COLUMNA = [
+  { peso: ANCHO_CAMPO.microchip, texto: 'Microchip' },
+  { peso: ANCHO_CAMPO.tipo, texto: 'Categoría' },
+  { peso: ANCHO_CAMPO.estado, texto: 'Estado' },
+  { peso: ANCHO_CAMPO.potrero, texto: 'Potrero' },
+] as const;
+
+/**
+ * Anchos de los dos slots que van FUERA del reparto de columnas.
+ *
+ * El encabezado tiene que dejarles el mismo hueco que la fila, o los títulos
+ * quedan corridos respecto de los datos. Son números y no clases porque el
+ * encabezado no es un `ItemLista` —no tiene contenido que alinear, sólo aire—.
+ *
+ * La estrella son 44px porque es el `size="xl"` que el theme le da a todo
+ * `ActionIcon`: el mínimo de área de toque de la app.
+ */
+const ANCHO_ESTRELLA = 44;
+/** El checkbox de selección, en px y en rem para el prop `size` de Mantine. */
+const ANCHO_CHECKBOX = 26;
+const SIZE_CHECKBOX = '1.625rem';
+
+/**
+ * De a cuántos animales se pinta.
+ *
+ * Misma razón que el "Ver más" del Registro de actividad: la lista crece con el
+ * campo y pintar cuatrocientos `Paper` con badges adentro se nota al scrollear
+ * y en cada tecla del buscador, justo en el teléfono con el que se usa a campo.
+ *
+ * Es más alto que el paso del registro (10) a propósito: el registro se lee de
+ * arriba hacia abajo y lo que importa es lo último, mientras que la hacienda se
+ * recorre buscando un animal — cortar demasiado corto obliga a paginar para
+ * algo que se resuelve mirando.
+ */
+const PASO = 25;
 
 interface Props {
   /**
@@ -107,6 +157,72 @@ interface Props {
    */
   favoritos?: string[];
   onAlternarFavorito?: (caballoId: string) => void;
+
+  /**
+   * Los ids marcados para una acción en lote, o `undefined` si la vista no
+   * ofrece selección.
+   *
+   * Vive en la VISTA y no acá por lo mismo que los criterios: la barra de
+   * acciones y el modal de mover son de la vista, y la lista sólo dibuja los
+   * checkboxes. El historial de bajas no lo pasa — mover de potrero a un animal
+   * vendido no significa nada.
+   *
+   * Un array vacío NO es lo mismo que `undefined`: vacío es "estás en modo
+   * selección y todavía no marcaste a nadie", que es cuando hay que mostrar los
+   * checkboxes vacíos.
+   */
+  seleccion?: string[];
+  onAlternarSeleccion?: (caballoId: string) => void;
+}
+
+/**
+ * Encabezado de las columnas del renglón de escritorio.
+ *
+ * La lista ya se dibujaba como una tabla —columnas de ancho fijo que se alinean
+ * entre filas— pero sin decir qué era cada una. Con un animal al que le falta
+ * el microchip, la fila queda `[vacío] · Yegua · Activo · Norte` y hay que ir a
+ * contar posiciones contra la fila de arriba para saber qué se está mirando.
+ *
+ * Va UNA vez arriba de la lista, como en el Registro de actividad, y no se
+ * dibuja en el celular: ahí cada animal es una tarjeta y no hay columnas que
+ * rotular.
+ */
+function EncabezadoColumnas({
+  conSeleccion, conEstrella,
+}: {
+  conSeleccion: boolean;
+  conEstrella: boolean;
+}) {
+  return (
+    <Group
+      gap="sm"
+      wrap="nowrap"
+      align="center"
+      pb={6}
+      // El +1px es el borde del `Paper` de la fila: sin él los títulos quedan
+      // corridos un pixel respecto de los datos que rotulan.
+      style={{ paddingInline: 'calc(var(--mantine-spacing-md) + 1px)' }}
+    >
+      {conSeleccion && <Box w={ANCHO_CHECKBOX} style={{ flexShrink: 0 }} />}
+
+      <Group gap="sm" wrap="nowrap" align="center" style={{ flex: 1, minWidth: 0 }}>
+        <Box style={{ flex: ANCHO_CAMPO.nombre, minWidth: 0 }}>
+          <Text size="sm" fw={600} c="gray.7">Nombre</Text>
+        </Box>
+        <Box style={{ flex: ANCHO_DETALLE, minWidth: 0 }}>
+          <Group gap="sm" wrap="nowrap" align="center" w="100%">
+            {ROTULOS_COLUMNA.map(({ peso, texto }) => (
+              <Box key={texto} style={{ flex: peso, minWidth: 0 }}>
+                <Text size="sm" fw={600} c="gray.7" truncate>{texto}</Text>
+              </Box>
+            ))}
+          </Group>
+        </Box>
+      </Group>
+
+      {conEstrella && <Box w={ANCHO_ESTRELLA} style={{ flexShrink: 0 }} />}
+    </Group>
+  );
 }
 
 /**
@@ -118,34 +234,68 @@ interface Props {
  * versiones se irían separando.
  */
 function BotonOrden({
-  orden, onOrden, criterios, setCriterio, conFavoritos,
+  orden, onOrden, criterios, setCriterio, conFavoritos, enCelular,
 }: {
   orden: Orden;
   onOrden: (orden: Orden) => void;
   criterios: CriteriosBusqueda;
   setCriterio: <K extends keyof CriteriosBusqueda>(k: K, v: CriteriosBusqueda[K]) => void;
   conFavoritos: boolean;
+  enCelular: boolean;
 }) {
+  /*
+    El botón se marca cuando la lista NO está como viene de fábrica, por
+    cualquiera de los dos motivos que gobierna este menú.
+
+    Con "Sólo favoritos" ya se marcaba (en dorado), y el razonamiento estaba
+    escrito: un filtro que recorta la lista y no se ve en ningún lado es el
+    problema por el que los filtros dejaron de estar detrás de un botón. Al
+    orden le faltaba lo mismo — no recorta, pero decide qué animales ves
+    primero, y alguien que dejó puesto "más jóvenes primero" y vuelve a la
+    semana no tiene cómo enterarse de por qué su padrillo viejo no está arriba.
+  */
+  const ordenCambiado = orden !== ORDEN_POR_DEFECTO;
+  const marcado = criterios.soloFavoritos || ordenCambiado;
+
+  const etiqueta = criterios.soloFavoritos
+    ? `Ordenar (${LABEL_ORDEN[orden]}) y mostrar. Sólo favoritos activo`
+    : `Ordenar: ${LABEL_ORDEN[orden]}`;
+
+  const icono = criterios.soloFavoritos
+    ? <IconStarFilled size={20} />
+    : <IconArrowsSort size={20} stroke={1.8} />;
+
   return (
     <Menu shadow="md" position="bottom-end" withArrow>
       <Menu.Target>
-        {/* Con "Sólo favoritos" puesto el botón se marca en dorado.
-            Si quedara igual, habría un filtro activo que recorta la
-            lista y no se ve en ningún lado — que es exactamente el
-            problema por el que los filtros dejaron de estar
-            escondidos detrás de un botón. */}
-        <ActionIcon
-          variant={criterios.soloFavoritos ? 'light' : 'default'}
-          color={criterios.soloFavoritos ? 'dorado.7' : undefined}
-          size={36}
-          aria-label={criterios.soloFavoritos
-            ? `Ordenar (${LABEL_ORDEN[orden]}) y mostrar. Sólo favoritos activo`
-            : `Ordenar: ${LABEL_ORDEN[orden]}`}
-        >
-          {criterios.soloFavoritos
-            ? <IconStarFilled size={20} />
-            : <IconArrowsSort size={20} stroke={1.8} />}
-        </ActionIcon>
+        {enCelular ? (
+          /* En el celular no hay ancho para el label: el criterio activo se
+             lee abriendo el menú, donde va en negrita. Lo que sí se ve de
+             afuera es que la lista está tocada — sin eso, un orden puesto no
+             tiene ninguna señal en pantalla.
+
+             Sin `size`: el theme le da `xl` (44px) a todo `ActionIcon`, que es
+             el mínimo de área de toque de la app. Antes estaba clavado en 36. */
+          <ActionIcon
+            variant={marcado ? 'light' : 'default'}
+            color={criterios.soloFavoritos ? 'dorado.7' : undefined}
+            aria-label={etiqueta}
+          >
+            {icono}
+          </ActionIcon>
+        ) : (
+          /* En escritorio sobra el ancho, así que el orden activo se dice con
+             todas las letras en vez de esconderse adentro del menú. */
+          <Button
+            variant={marcado ? 'light' : 'default'}
+            color={criterios.soloFavoritos ? 'dorado.7' : undefined}
+            leftSection={icono}
+            aria-label={etiqueta}
+            style={{ flexShrink: 0 }}
+          >
+            {LABEL_ORDEN[orden]}
+          </Button>
+        )}
       </Menu.Target>
       <Menu.Dropdown>
         <Menu.Label>Ordenar por</Menu.Label>
@@ -178,6 +328,15 @@ function BotonOrden({
             >
               Sólo favoritos
             </Menu.Item>
+            {/* Los favoritos se guardan en el navegador (`useFavoritos`), no en
+                la base: son por DISPOSITIVO. Quien marca cinco animales desde
+                el celular y después abre la compu no encuentra ninguno, y la
+                lectura natural de eso es "se borraron", no "esto se guarda en
+                cada aparato". Se dice acá porque es donde se toca el filtro, y
+                también en el vacío de "todavía no marcaste ninguno". */}
+            <Text size="xs" c="gray.7" px="sm" pb={6} maw={220}>
+              Se guardan en este dispositivo.
+            </Text>
           </>
         )}
       </Menu.Dropdown>
@@ -193,6 +352,7 @@ function BotonOrden({
 function ListadoCaballos({
   caballos, visibles, criterios, onCriterios, loading, conMotivoBaja,
   textoSinAnimales, onVerFicha, orden, onOrden, favoritos, onAlternarFavorito,
+  seleccion, onAlternarSeleccion,
 }: Props) {
   // Las opciones salen de los animales que se están mirando: no tiene sentido
   // ofrecer un potrero que sólo tienen animales dados de baja mientras estás
@@ -207,12 +367,42 @@ function ListadoCaballos({
   // renglón de escritorio y recién ahí cambia a tarjeta: un parpadeo en toda
   // la lista cada vez que se entra a Hacienda. La app no tiene SSR, así que
   // medir de entrada no puede desincronizarse con nada.
-  const enCelular = useMediaQuery('(max-width: 48em)', false, { getInitialValueInEffect: false });
+  // El `?? false` es sólo para el tipo: con un valor inicial y
+  // `getInitialValueInEffect: false` el hook siempre devuelve un booleano, pero
+  // su firma igual declara `boolean | undefined` y eso se contagia a cualquier
+  // prop que lo reciba.
+  const enCelular = useMediaQuery('(max-width: 48em)', false, { getInitialValueInEffect: false }) ?? false;
   const [filtrosAbiertos, { toggle: alternarFiltros }] = useDisclosure(false);
 
   const algoAplicado = hayAlgoAplicado(criterios);
   const filtrosPuestos = contarFiltros(criterios);
   const conFavoritos = favoritos !== undefined && onAlternarFavorito !== undefined;
+  const enSeleccion = seleccion !== undefined && onAlternarSeleccion !== undefined;
+
+  /*
+    Cuánto se está pintando. Vive acá y no en la vista porque es de la lista:
+    las dos vistas que montan este componente lo necesitan igual y ninguna de
+    las dos tiene por qué enterarse.
+
+    Se reinicia cuando cambian los criterios, comparando el objeto contra el del
+    render anterior. `setCriterio` arma uno nuevo en cada cambio, así que la
+    comparación por identidad alcanza. Sin esto, alguien que abrió doscientos
+    animales y después filtra por potrero se queda con el "Ver más" ya gastado y
+    no entiende por qué la lista no crece.
+
+    Va durante el render y no en un efecto: es el patrón de React para ajustar
+    estado cuando cambia una prop, y en un efecto se ve un cuadro con la lista
+    larga antes de que se recorte.
+  */
+  const [cuantas, setCuantas] = useState(PASO);
+  const [criteriosPrevios, setCriteriosPrevios] = useState(criterios);
+  if (criteriosPrevios !== criterios) {
+    setCriteriosPrevios(criterios);
+    setCuantas(PASO);
+  }
+
+  const enPantalla = visibles.slice(0, cuantas);
+  const restantes = visibles.length - enPantalla.length;
 
   const setCriterio = <K extends keyof CriteriosBusqueda>(
     key: K,
@@ -282,6 +472,7 @@ function ListadoCaballos({
                 criterios={criterios}
                 setCriterio={setCriterio}
                 conFavoritos={conFavoritos}
+                enCelular={enCelular}
               />
             )}
           </Group>
@@ -373,6 +564,7 @@ function ListadoCaballos({
                   criterios={criterios}
                   setCriterio={setCriterio}
                   conFavoritos={conFavoritos}
+                  enCelular={enCelular}
                 />
               )}
             </Group>
@@ -381,9 +573,14 @@ function ListadoCaballos({
           {algoAplicado && (
             <Group justify="space-between" align="center">
               {/* Sólo cuando hay algo aplicado: sin filtros, "42 de 42" es
-                  ruido. */}
+                  ruido.
+
+                  Dice "coinciden" y ya no "Mostrando": desde que la lista pinta
+                  de a `PASO`, cuántos coinciden con el filtro y cuántos están
+                  dibujados son dos números distintos. El de abajo, al pie de la
+                  lista, es el que habla de lo que se ve. */}
               <Text size="sm" c="dimmed">
-                {loading ? '' : `Mostrando ${visibles.length} de ${caballos.length}.`}
+                {loading ? '' : `${visibles.length} de ${caballos.length} coinciden.`}
               </Text>
               <Button variant="subtle" onClick={limpiar}>
                 Limpiar todo
@@ -403,9 +600,9 @@ function ListadoCaballos({
                 vez que alguien toca "Sólo favoritos" no marcó ninguno todavía,
                 y hay que decirle cómo se marcan en vez de dejarlo pensando que
                 se rompió el filtro. */}
-            <Text c="dimmed" ta="center">
+            <Text c="dimmed" ta="center" maw={420}>
               {criterios.soloFavoritos && favoritos?.length === 0
-                ? 'Todavía no marcaste ningún animal como favorito. Tocá la estrella de un animal para fijarlo arriba.'
+                ? 'Todavía no marcaste ningún animal como favorito. Tocá la estrella de un animal para fijarlo arriba. Se guardan en este dispositivo.'
                 : algoAplicado
                   ? 'Ningún animal coincide con la búsqueda.'
                   : textoSinAnimales}
@@ -418,6 +615,13 @@ function ListadoCaballos({
           </Stack>
         </Center>
       ) : (
+        <>
+        {/* Los rótulos van sólo en escritorio, donde la fila es un renglón de
+            columnas. En el celular cada animal es una tarjeta y no hay nada
+            que rotular. */}
+        {!enCelular && (
+          <EncabezadoColumnas conSeleccion={enSeleccion} conEstrella={conFavoritos} />
+        )}
         <Lista>
           {/* Lo esencial de un vistazo: el nombre en negrita arriba y, debajo,
               microchip / tipo / estado / potrero repartidos a lo ancho como
@@ -426,8 +630,31 @@ function ListadoCaballos({
               Sin punto medio entre campos: con el ancho repartido, lo que
               separa una columna de la siguiente es el espacio, y un separador
               dibujado sólo agregaría ruido. */}
-          {visibles.map((c) => {
+          {enPantalla.map((c) => {
             const favorito = favoritos?.includes(c.id) ?? false;
+            const marcado = seleccion?.includes(c.id) ?? false;
+
+            /*
+              En modo selección el checkbox ocupa el lugar de la estrella como
+              gesto principal de la fila: TODA la fila marca y desmarca, en vez
+              de abrir la ficha.
+
+              La estrella se esconde mientras dura la selección. Con las dos
+              cosas juntas, la misma fila tendría dos acciones distintas a
+              milímetros de distancia y el error costaría marcar como favorito a
+              un animal que sólo querías mover.
+            */
+            const casilla = enSeleccion ? (
+              <Checkbox
+                size={SIZE_CHECKBOX}
+                radius="sm"
+                checked={marcado}
+                onChange={() => onAlternarSeleccion!(c.id)}
+                aria-label={marcado
+                  ? `Quitar a ${c.nombre} de la selección`
+                  : `Seleccionar a ${c.nombre}`}
+              />
+            ) : undefined;
 
             // Un campo sin valor deja su columna VACÍA en vez de desaparecer:
             // si se cayera, las columnas de esa fila arrancarían corridas
@@ -448,14 +675,20 @@ function ListadoCaballos({
               { peso: ANCHO_CAMPO.potrero, nodo: c.potrero?.nombre ?? null },
             ];
 
-            // `derecha` y no `fin`: la estrella es una acción, no un dato de
-            // la fila, y tocarla NO tiene que abrir la ficha.
-            const estrella = conFavoritos ? (
+            /*
+              `derecha` y no `fin`: la estrella es una acción, no un dato de la
+              fila, y tocarla NO tiene que abrir la ficha.
+
+              SIN `size`: el theme le da `xl` (44px) a todo `ActionIcon`, que es
+              el piso de área de toque de la app. Antes estaba bajado a `md`
+              (28px) en escritorio y `lg` (34px) en el celular — los dos por
+              debajo del mínimo, y en el peor lugar posible: pegada al borde de
+              una fila que entera abre la ficha, así que errarle no es "no pasó
+              nada", es "se me abrió otra pantalla".
+            */
+            const estrella = conFavoritos && !enSeleccion ? (
               <ActionIcon
                 variant="subtle"
-                // Más grande en el celular: es el único blanco chico de la
-                // tarjeta y tiene que aceptar un dedo, no un puntero.
-                size={enCelular ? 'lg' : 'md'}
                 color={favorito ? 'dorado.6' : 'gray'}
                 onClick={() => onAlternarFavorito!(c.id)}
                 aria-label={favorito
@@ -474,12 +707,19 @@ function ListadoCaballos({
             // estado en el medio. En un renglón de cinco columnas cada una
             // queda en ~60px y el microchip —que son quince dígitos— se corta
             // justo cuando más se lo necesita, buscando un animal a campo.
+            // En modo selección la fila marca en vez de abrir la ficha: es UN
+            // solo gesto por fila, el que corresponde al modo en el que estás.
+            const alClic = enSeleccion
+              ? () => onAlternarSeleccion!(c.id)
+              : () => onVerFicha(c.id);
+
             if (enCelular) {
               return (
                 <ItemLista
                   key={c.id}
                   enTarjeta
                   primario={c.nombre}
+                  izquierda={casilla}
                   fin={(
                     <Text size="sm" c="dimmed">{LABEL_CATEGORIA[c.categoria]}</Text>
                   )}
@@ -493,7 +733,7 @@ function ListadoCaballos({
                   terciario={c.potrero?.nombre
                     ? <Badge color="marino" variant="outline" size="sm">{c.potrero.nombre}</Badge>
                     : undefined}
-                  onClick={() => onVerFicha(c.id)}
+                  onClick={alClic}
                 />
               );
             }
@@ -503,6 +743,7 @@ function ListadoCaballos({
                 key={c.id}
                 primario={c.nombre}
                 enLinea
+                izquierda={casilla}
                 anchoPrimario={ANCHO_CAMPO.nombre}
                 anchoSecundario={ANCHO_DETALLE}
                 secundario={(
@@ -522,12 +763,48 @@ function ListadoCaballos({
                     ))}
                   </Group>
                 )}
-                onClick={() => onVerFicha(c.id)}
+                onClick={alClic}
                 derecha={estrella}
               />
             );
           })}
         </Lista>
+
+        {/*
+          Cuánto se está viendo, siempre que haya más de una tanda. Sin ese
+          número, una lista cortada se lee como toda la hacienda — que es
+          exactamente lo que la vista se cuida de no decir con el conteo grande
+          de arriba.
+
+          Mismos dos botones que el Registro de actividad: el de a pasos y el
+          que abre todo de una, diciendo cuántos son ANTES de abrirlos.
+        */}
+        {visibles.length > PASO && (
+          <Stack align="center" gap="xs" pt="xs">
+            <Text size="sm" c="dimmed">
+              Mostrando {enPantalla.length} de {visibles.length} animales
+            </Text>
+            {restantes > 0 && (
+              <Group gap="sm" justify="center" w={enCelular ? '100%' : undefined}>
+                <Button
+                  variant="default"
+                  style={enCelular ? { flex: 1 } : undefined}
+                  onClick={() => setCuantas((n) => n + PASO)}
+                >
+                  Ver {Math.min(PASO, restantes)} más
+                </Button>
+                <Button
+                  variant="light"
+                  style={enCelular ? { flex: 1 } : undefined}
+                  onClick={() => setCuantas(visibles.length)}
+                >
+                  Ver todos ({visibles.length})
+                </Button>
+              </Group>
+            )}
+          </Stack>
+        )}
+        </>
       )}
     </>
   );
