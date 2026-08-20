@@ -1,3 +1,78 @@
+## Hecho — rama `mejoras-hacienda` (20/08/2026) — Augusto
+
+Siete puntos de una revisión de diseño de Hacienda. **En escritorio, con el modo
+selección apagado, la vista se comporta igual que antes**: lo único que cambia
+sin pedirlo es el encabezado de columnas y el label del botón de orden.
+
+- **La estrella de favoritos volvió a 44px.** Estaba bajada a `md` (28px) en
+  escritorio y `lg` (34px) en celular, contra el piso de área de toque de la
+  app — y el comentario decía "más grande en el celular" cuando igual quedaba
+  10px por debajo. Es el peor lugar posible para un blanco chico: pegada al
+  borde de una fila que entera abre la ficha, así que errarle no es "no pasó
+  nada", es "se me abrió otra pantalla". El cuadrado de ordenar tenía el mismo
+  problema (`size={36}`) y también se sacó.
+- **El renglón de escritorio ganó encabezado de columnas.** La lista ya se
+  dibujaba como tabla —pesos fijos que alinean las columnas entre filas— pero
+  sin decir qué era cada una. Con un animal sin microchip la fila queda
+  `[vacío] · Yegua · Activo · Norte` y hay que contar posiciones contra la fila
+  de arriba; peor todavía, generación y potrero se ven igual (una palabra
+  corta). Los rótulos salen de los **mismos** `ANCHO_CAMPO`, o apuntarían a la
+  columna de al lado. En celular no va: ahí cada animal es una tarjeta.
+- **El botón de ordenar dice el orden activo.** En escritorio lleva el label
+  ("Nombre (A-Z)"); en celular, donde no hay ancho, se marca cuando el orden no
+  es el de fábrica. Es la misma regla que ya tenía "Sólo favoritos" en dorado y
+  faltaba aplicarle al orden: no recorta la lista, pero decide qué animales ves
+  primero.
+- **Los favoritos avisan que son por dispositivo.** Estaba documentado en el
+  comentario de `useFavoritos` y en ningún lado de la pantalla. Quien marca
+  cinco desde el celular y abre la compu no encuentra ninguno, y eso se lee como
+  "se borraron". Se dice en el menú del cuadrado y en el vacío de "todavía no
+  marcaste ninguno".
+- **Acciones en lote: mover varios animales de potrero.** Modo explícito
+  encendido por un botón, no checkboxes permanentes —con la casilla siempre
+  puesta, cada toque pasa a ser ambiguo—. Trae "Seleccionar los N" sobre lo
+  FILTRADO, que es lo que le da sentido: filtrás "Norte + Potrillo" y marcás los
+  ocho de una. Durante la selección **la estrella se esconde** (dos acciones a
+  milímetros es cómo se termina marcando favorito a un animal que sólo querías
+  mover) y **cambiar el filtro vacía la selección**, para que lo marcado sea
+  siempre un subconjunto de lo que se ve. La barra queda pegada arriba con
+  `sticky`: en una lista larga hay que bajar para elegir, y una barra que se va
+  con el scroll deja la acción fuera de alcance.
+- Va por **un solo UPDATE** (`moverAPotrero` en `useCaballos`), no por un `for`:
+  con veinte animales son veinte viajes sobre la señal de un campo, y si el
+  décimo falla queda la mitad movida sin que nadie sepa cuál. **No escribe
+  `potrero_desde`** — la escribe el trigger de la 011, que ya nombraba la carga
+  masiva entre sus casos.
+- **El encabezado de Hacienda en celular.** Antes eran cuatro piezas en un
+  `Group` que se partían en varios renglones con anchos distintos, y "Generar
+  Excel" quedaba con el mismo peso visual que el alta. Ahora: título + conteo
+  arriba, "Nuevo animal" a ancho completo, y Excel y Seleccionar en un menú de
+  "⋯".
+- **La lista pinta de a 25 con "Ver más".** El plan de PRUEBA topa en 20
+  animales, pero los planes que se vendan van a tener límites más altos y ahí
+  son cientos de `Paper` con badges adentro, repintados en cada tecla del
+  buscador. Mismo patrón que el Registro de actividad, con paso más alto porque
+  la hacienda se recorre buscando un animal. **Lo hereda también el Historial de
+  Bajas**, que comparte el componente.
+- El "Mostrando N de M" de la tarjeta de filtros pasó a **"N de M coinciden"**:
+  desde que hay paginación, cuántos pasan el filtro y cuántos están dibujados
+  son dos números distintos, y el segundo vive al pie de la lista.
+- **Se tocó `ItemLista`**: el modo tarjeta no dibujaba el slot `izquierda` y
+  hacía falta para el checkbox en celular. Se le agregó un prop al componente
+  compartido en vez de armar otra fila, como manda la regla.
+- **Se tocaron `navegacion.ts` y `App.tsx`** para sacar el `64` del alto del
+  header a `ALTO_HEADER`, que ahora necesita la barra `sticky` de selección.
+
+**Queda afuera a propósito:** registrar un EVENTO en lote (una vacunación a diez
+animales). Necesita decisiones de producto que no están tomadas —si el costo es
+por animal o total, y por lo tanto si genera un movimiento de caja por cabeza o
+uno solo— y meterlo mal ensucia la caja de un campo entero. La selección ya
+queda armada para cuando se defina.
+
+**No se probó en el navegador**: no tengo credenciales de una cuenta con un
+campo y animales cargados, así que lo verificado es tsc, build, lint sin errores
+nuevos y los 12 scripts de lógica pura. Falta pasarlo por un celular real.
+
 ## Hecho — rediseño de Mi Plan (19/08/2026) — Tomás
 
 Rehecha la pantalla siguiendo el diseño que pasó Tomás. **Nada funcional

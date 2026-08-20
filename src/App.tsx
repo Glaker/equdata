@@ -42,6 +42,7 @@ import { nombreParaMostrar, tituloPestana } from './formato';
 // El catálogo de destinos vive en ./navegacion (fuente única para sidebar
 // de desktop y bottom nav de mobile).
 import {
+  ALTO_HEADER,
   ANCHO_NAVBAR,
   DESTINOS_BLOQUEABLES,
   NAV_ACENTO,
@@ -227,7 +228,7 @@ function App() {
 
   return (
     <AppShell
-      header={{ height: 64 }}
+      header={{ height: ALTO_HEADER }}
       navbar={{
         width: ANCHO_NAVBAR,
         breakpoint: 'sm',

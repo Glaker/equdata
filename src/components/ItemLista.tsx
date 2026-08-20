@@ -165,6 +165,20 @@ function ItemLista({
             lo que empuja el potrero al pie sin importar cuánto crezca la
             columna de la izquierda. */}
         <Group wrap="nowrap" align="stretch" gap="sm">
+          {/* Mismo slot que en el modo fila, para que una vista que ya pone algo
+              a la izquierda —un checkbox de selección— no tenga que armar la
+              tarjeta por su cuenta. Va centrado y no arriba: la tarjeta mide
+              112px y un control pegado al borde superior se lee como que
+              pertenece sólo al nombre, no a todo el animal. */}
+          {izquierda && (
+            <Box
+              style={{ flexShrink: 0, alignSelf: 'center' }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              {izquierda}
+            </Box>
+          )}
+
           <Stack gap={6} style={{ flex: 1, minWidth: 0 }}>
             {nombre}
             {secundario && (
