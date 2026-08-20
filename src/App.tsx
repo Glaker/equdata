@@ -6,6 +6,7 @@ import {
   Group,
   Loader,
   Menu,
+  ScrollArea,
   Select,
   Stack,
   Text,
@@ -58,6 +59,13 @@ import type { Vista, VistaKey } from './navegacion';
  * navbar: si cambia el padding del header, cambia acá también.
  */
 const PADDING_HEADER = 16;
+
+/**
+ * El `p="sm"` del navbar, en píxeles (Mantine: sm = 12px). Hace falta como
+ * número para que el pie del sidebar cancele ese padding con márgenes
+ * negativos y llegue a los bordes: si cambia el padding del navbar, cambia acá.
+ */
+const PADDING_NAVBAR = 12;
 
 function App() {
   const {
@@ -268,31 +276,31 @@ function App() {
               }}
             />
 
-            {variosCampos ? (
-              <div style={{ minWidth: 220, marginLeft: PADDING_HEADER }}>
-                {selectorCampo}
-              </div>
-            ) : (
-              // Blanco al 82%: se lee un escalón por debajo de la marca sin
-              // bajar del piso de contraste que fija la skill. No usar un
-              // valor menor.
-              <Text
-                c={NAV_COLOR_INACTIVO}
-                size="lg"
-                fw={700}
-                style={{
-                  marginLeft: PADDING_HEADER,
-                  // Sin esto el flex item no encoge y el nombre largo empuja
-                  // el ícono de cuenta fuera del header en vez de recortarse.
-                  minWidth: 0,
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                {nombreCampo}
-              </Text>
-            )}
+            {/* En desktop el header dice EN QUÉ campo estás; CAMBIARLO se hace
+                en el pie del sidebar (ver AppShell.Navbar). Son dos cosas
+                distintas y por eso están en dos lugares: el nombre se lee todo
+                el tiempo, el cambio de campo se usa una vez por sesión. Con el
+                selector acá arriba, el dato más consultado de la pantalla vivía
+                adentro de un control desplegable.
+                Blanco al 82%: se lee un escalón por debajo de la marca sin
+                bajar del piso de contraste que fija la skill. No usar un
+                valor menor. */}
+            <Text
+              c={NAV_COLOR_INACTIVO}
+              size="lg"
+              fw={700}
+              style={{
+                marginLeft: PADDING_HEADER,
+                // Sin esto el flex item no encoge y el nombre largo empuja
+                // el ícono de cuenta fuera del header en vez de recortarse.
+                minWidth: 0,
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {nombreCampo}
+            </Text>
           </Group>
 
           {/* Mobile: título de la vista actual, o el selector de campo si hay
@@ -365,12 +373,56 @@ function App() {
         </Group>
       </AppShell.Header>
 
-      <AppShell.Navbar p="sm" bg="marino.7">
-        <SidebarNav
-          vista={vistaEfectiva}
-          onNavegar={navegar}
-          deshabilitadas={destinosBloqueados}
-        />
+      {/* Columna flex: la lista de secciones scrollea y el pie queda anclado
+          abajo. Sin el flex, el pie flota pegado al último ítem y arriba del
+          hueco vacío, que se lee como un ítem más de la lista. */}
+      <AppShell.Navbar
+        p="sm"
+        bg="marino.7"
+        style={{ display: 'flex', flexDirection: 'column' }}
+      >
+        <ScrollArea style={{ flex: 1 }} offsetScrollbars>
+          <SidebarNav
+            vista={vistaEfectiva}
+            onNavegar={navegar}
+            deshabilitadas={destinosBloqueados}
+          />
+        </ScrollArea>
+
+        {/* Selector de campo, abajo a la izquierda — igual que RodeoControl.
+            Sólo si hay más de uno: con un solo establecimiento es un
+            desplegable que no despliega nada, y el nombre ya está en el header.
+            Los márgenes negativos cancelan el p="sm" del navbar para que el pie
+            llegue a los bordes; el fondo apenas más oscuro y la línea de arriba
+            lo separan de la lista sin agregar un color nuevo a la paleta.
+            NO va dentro de SidebarNav: ese componente lo reusa tal cual el
+            panel "Más" de mobile, donde el selector ya vive en el header y
+            quedaría duplicado. */}
+        {variosCampos && (
+          <div
+            style={{
+              margin: `0 ${-PADDING_NAVBAR}px ${-PADDING_NAVBAR}px`,
+              // Más aire arriba que abajo del selector: contra el borde
+              // inferior de la ventana el ojo ya tiene un límite, contra la
+              // lista de secciones no — sin ese respiro el pie se lee pegado
+              // al último ítem del navbar.
+              padding: `18px ${PADDING_NAVBAR}px 16px`,
+              borderTop: '1px solid rgba(255,255,255,0.15)',
+              backgroundColor: 'rgba(0,0,0,0.12)',
+            }}
+          >
+            <Text
+              size="xs"
+              fw={700}
+              mb={10}
+              px={4}
+              style={{ color: NAV_COLOR_INACTIVO, letterSpacing: '0.06em' }}
+            >
+              ESTABLECIMIENTO
+            </Text>
+            {selectorCampo}
+          </div>
+        )}
       </AppShell.Navbar>
 
       <AppShell.Footer hiddenFrom="sm" bg="marino.7" withBorder={false}>

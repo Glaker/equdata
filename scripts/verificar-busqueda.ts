@@ -6,6 +6,7 @@
 //     --format=esm --outfile=tmp.mjs && node tmp.mjs
 import {
   CRITERIOS_VACIOS,
+  SIN_NOVEDAD,
   SIN_POTRERO,
   conFavoritosArriba,
   ordenarCaballos,
@@ -267,6 +268,45 @@ console.log('\nBordes');
     coincideTexto({ nombre: 'X', microchip: null }, ''));
   chequear('texto de solo espacios coincide con todo',
     coincideTexto({ nombre: 'X', microchip: null }, '   '));
+}
+
+console.log('\nFiltro de condición');
+{
+  const conCondicion: Caballo[] = [
+    caballo({ id: 'a', nombre: 'Sana', sexo: 'HEMBRA', condiciones: [] }),
+    caballo({ id: 'b', nombre: 'Preñada', sexo: 'HEMBRA', condiciones: ['PREÑADA'] }),
+    caballo({ id: 'c', nombre: 'Enferma', sexo: 'HEMBRA', condiciones: ['ENFERMO'] }),
+    caballo({ id: 'd', nombre: 'Lisiado', sexo: 'MACHO', condiciones: ['LESIONADO'] }),
+    // Los animales cargados ANTES de la migración no traen la columna: llegan
+    // con `undefined`, no con un array vacío. Cuentan como sin novedad.
+    caballo({ id: 'e', nombre: 'Viejo', sexo: 'MACHO' }),
+    // El caso que importa: tiene DOS. Tiene que salir por las dos búsquedas.
+    caballo({
+      id: 'f', nombre: 'Preñada y enferma', sexo: 'HEMBRA',
+      condiciones: ['ENFERMO', 'PREÑADA'],
+    }),
+  ];
+  const f = (c: Partial<typeof CRITERIOS_VACIOS>) =>
+    ids(filtrarCaballos(conCondicion, { ...CRITERIOS_VACIOS, ...c }));
+
+  chequear('sin filtro entran todos', f({}) === 'a,b,c,d,e,f');
+  // Filtra por PERTENENCIA, no por igualdad: la que está preñada Y enferma
+  // tiene que aparecer en las dos listas. Con una comparación por igual, el
+  // animal que más importa vigilar era justo el que no salía en ninguna.
+  chequear('por preñada trae también a la que además está enferma',
+    f({ condicion: 'PREÑADA' }) === 'b,f', f({ condicion: 'PREÑADA' }));
+  chequear('por enfermo trae también a la que además está preñada',
+    f({ condicion: 'ENFERMO' }) === 'c,f');
+  chequear('por lesionado', f({ condicion: 'LESIONADO' }) === 'd');
+  // El borde: `undefined` de una fila vieja entra igual que un array vacío.
+  chequear('"sin novedad" agarra el vacío Y el undefined',
+    f({ condicion: SIN_NOVEDAD }) === 'a,e');
+  chequear('la condición cuenta como un filtro puesto',
+    contarFiltros({ ...CRITERIOS_VACIOS, condicion: 'PREÑADA' }) === 1);
+  chequear('"sin novedad" también cuenta como filtro puesto',
+    contarFiltros({ ...CRITERIOS_VACIOS, condicion: SIN_NOVEDAD }) === 1);
+  chequear('con la condición puesta, hayAlgoAplicado es true',
+    hayAlgoAplicado({ ...CRITERIOS_VACIOS, condicion: 'ENFERMO' }));
 }
 
 console.log(fallos === 0 ? '\nTodo OK\n' : `\n${fallos} fallas\n`);

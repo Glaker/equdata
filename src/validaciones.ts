@@ -14,6 +14,7 @@ import { normalizarTexto, soloDigitos } from './formato';
 import { esCaballoActivo } from './types';
 import type {
   CategoriaCaballo,
+  CondicionCaballo,
   EstadoCaballo,
   OrigenCaballo,
   SexoCaballo,
@@ -40,9 +41,14 @@ export const ORIGENES = valoresDe<OrigenCaballo>({
   NATURAL: true, EMBRION: true, CLON: true,
 });
 
+export const CONDICIONES = valoresDe<CondicionCaballo>({
+  ENFERMO: true, LESIONADO: true, 'PREÑADA': true,
+});
+
 export const TIPOS_EVENTO = valoresDe<TipoEvento>({
   VACUNACION: true, DESPARASITACION: true, ECOGRAFIA: true, TACTO: true,
   'PREÑEZ': true, PARTO: true, DESTETE: true, DOMA: true, TRATAMIENTO: true,
+  ENFERMEDAD: true, LESION: true, ALTA_MEDICA: true,
   HERRADO: true, DENTADO: true, OTRO: true, BAJA: true, VENTA: true,
 });
 

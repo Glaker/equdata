@@ -20,6 +20,29 @@ COMMENT ON COLUMN caballos.potrero_desde IS
   'potrero, o lo tiene desde antes de esta migración.';
 
 -- ---------------------------------------------------------------------------
+-- Relleno de lo que ya estaba — VA ANTES DEL TRIGGER, Y NO ES UN DETALLE
+-- ---------------------------------------------------------------------------
+
+-- Para los animales ya cargados no se sabe cuándo entraron a su potrero. Se usa
+-- `created_at` como mejor aproximación disponible: es una cota —el animal no
+-- pudo entrar antes de existir en el sistema— y no un invento.
+--
+-- Los que no tienen potrero quedan en NULL, y la ficha les muestra un guión en
+-- vez de un cero. Un "0 días en el potrero" para un animal sin potrero es
+-- sencillamente falso.
+--
+-- ⚠️ EL ORDEN IMPORTA: este UPDATE tiene que correr ANTES de crear el trigger.
+-- El trigger es BEFORE UPDATE y, cuando el potrero no cambió, pisa
+-- `NEW.potrero_desde` con `OLD.potrero_desde` — que acá es NULL. Con el relleno
+-- después del trigger, el UPDATE corre, no falla, no avisa, y deja la columna
+-- exactamente como estaba: en NULL para todos. Un BEFORE trigger que modifica
+-- NEW le gana siempre al SET de la sentencia.
+UPDATE caballos
+SET potrero_desde = created_at
+WHERE potrero_id IS NOT NULL
+  AND potrero_desde IS NULL;
+
+-- ---------------------------------------------------------------------------
 -- El trigger
 -- ---------------------------------------------------------------------------
 
@@ -59,22 +82,6 @@ CREATE TRIGGER trg_caballos_potrero_desde
   BEFORE INSERT OR UPDATE ON caballos
   FOR EACH ROW
   EXECUTE FUNCTION marcar_potrero_desde();
-
--- ---------------------------------------------------------------------------
--- Relleno de lo que ya estaba
--- ---------------------------------------------------------------------------
-
--- Para los animales ya cargados no se sabe cuándo entraron a su potrero. Se usa
--- `created_at` como mejor aproximación disponible: es una cota —el animal no
--- pudo entrar antes de existir en el sistema— y no un invento.
---
--- Los que no tienen potrero quedan en NULL, y la ficha les muestra un guión en
--- vez de un cero. Un "0 días en el potrero" para un animal sin potrero es
--- sencillamente falso.
-UPDATE caballos
-SET potrero_desde = created_at
-WHERE potrero_id IS NOT NULL
-  AND potrero_desde IS NULL;
 
 -- No hace falta GRANT: los privilegios de tabla que ya tiene `authenticated`
 -- alcanzan a las columnas nuevas. La función es un trigger y se ejecuta con

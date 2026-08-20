@@ -20,7 +20,7 @@ import {
   esquemaTarea,
   validar,
 } from '../src/validaciones';
-import { inicialesDe, nombreParaMostrar, tituloPestana } from '../src/formato';
+import { inicialesDe, microchipCorto, nombreParaMostrar, tituloPestana } from '../src/formato';
 
 let fallos = 0;
 function chequear(nombre: string, condicion: boolean, extra: unknown = '') {
@@ -486,6 +486,30 @@ console.log('\nMi cuenta — cómo se muestra el usuario');
     inicialesDe(vacio, 'pedro@ejemplo.com') === 'P');
   chequear('sin nada, un signo de pregunta y no una caja vacía',
     inicialesDe(vacio, null) === '?');
+}
+
+console.log('\nMicrochip abreviado en las listas');
+{
+  chequear('muestra los últimos cuatro con puntos suspensivos',
+    microchipCorto('982000123456789') === '…6789');
+  // El "…" es la señal de que hay más adelante: sin él, cuatro dígitos sueltos
+  // se leen como el chip entero.
+  chequear('el recorte se anuncia',
+    microchipCorto('982000123456789')!.startsWith('…'));
+  // Los chips viejos pueden venir con puntos o guiones: sin normalizar,
+  // "…-789" sería un final que no existe en el número real.
+  chequear('normaliza antes de cortar',
+    microchipCorto('982-000.123.456.789') === '…6789');
+  // Nada omitido, nada que anunciar.
+  chequear('un chip corto va entero y sin puntos suspensivos',
+    microchipCorto('789') === '789');
+  chequear('justo cuatro dígitos no lleva puntos suspensivos',
+    microchipCorto('6789') === '6789');
+  chequear('sin chip devuelve null, no un texto vacío',
+    microchipCorto(null) === null && microchipCorto(undefined) === null
+      && microchipCorto('') === null);
+  // Un chip cargado con basura no deja "…" colgando de la nada.
+  chequear('sin dígitos devuelve null', microchipCorto('---') === null);
 }
 
 console.log(fallos === 0 ? '\nTodo OK\n' : `\n${fallos} fallas\n`);

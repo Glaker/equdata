@@ -7,12 +7,12 @@ import {
   Center,
   Checkbox,
   Collapse,
+  Grid,
   Group,
   Loader,
   Menu,
   Paper,
   Select,
-  SimpleGrid,
   Stack,
   Text,
   TextInput,
@@ -27,9 +27,16 @@ import {
 } from '@tabler/icons-react';
 import { useDisclosure, useMediaQuery } from '@mantine/hooks';
 import ItemLista, { Lista } from './ItemLista';
-import { LABEL_CATEGORIA, LABEL_ESTADO } from '../formato';
+import {
+  LABEL_CATEGORIA,
+  LABEL_CONDICION,
+  LABEL_ESTADO,
+  badgesDeEstado,
+  microchipCorto,
+} from '../formato';
 import {
   CRITERIOS_VACIOS,
+  SIN_NOVEDAD,
   LABEL_ORDEN,
   ORDEN_POR_DEFECTO,
   contarFiltros,
@@ -38,9 +45,11 @@ import {
   opcionesDePotrero,
 } from '../busqueda';
 import type { CriteriosBusqueda, Orden } from '../busqueda';
-import { CATEGORIAS } from '../validaciones';
-import { ESTADOS_INACTIVOS, colorEstado } from '../types';
-import type { Caballo, CategoriaCaballo, EstadoCaballo, SexoCaballo } from '../types';
+import { CATEGORIAS, CONDICIONES } from '../validaciones';
+import { ESTADOS_INACTIVOS } from '../types';
+import type {
+  Caballo, CategoriaCaballo, CondicionCaballo, EstadoCaballo, SexoCaballo,
+} from '../types';
 
 /**
  * Cuánto ancho se lleva cada campo de la fila.
@@ -54,17 +63,82 @@ import type { Caballo, CategoriaCaballo, EstadoCaballo, SexoCaballo } from '../t
  * animal. Por eso los campos vacíos igual ocupan su lugar — si se cayeran,
  * cada fila arrancaría sus columnas en otro lado.
  *
- * Los pesos salen del largo típico de cada dato: el microchip son quince
- * dígitos y el potrero suele ser una palabra corta. Se van a ir regulando
- * mirando datos reales.
+ * Los pesos salen del largo típico de cada dato: el potrero suele ser una
+ * palabra corta. Se van a ir regulando mirando datos reales.
+ *
+ * El microchip pasó de 1.6 a 1 cuando se lo empezó a mostrar abreviado: en la
+ * fila son cinco caracteres ("…6789"), no quince dígitos, y dejarle el ancho
+ * de antes era reservar la columna más grande de la hacienda para el dato más
+ * corto. Lo que se liberó fue al nombre, que es la identidad del animal y el
+ * único campo que se corta cuando es largo.
  */
 const ANCHO_CAMPO = {
-  nombre: 1.4,
-  microchip: 1.6,
-  tipo: 1.3,
-  estado: 1,
+  nombre: 1.8,
+  microchip: 1,
+  tipo: 1.2,
+  // Puede llevar DOS badges ("Preñada" + "Enferma"), no uno: es la columna que
+  // más creció cuando las condiciones pasaron a ser varias por animal.
+  estado: 1.8,
   potrero: 1,
 } as const;
+
+/**
+ * Cuánto ancho se lleva cada filtro, en columnas de `COLUMNAS_FILTROS`.
+ *
+ * NO son todos iguales, y ése es el punto: con cinco columnas idénticas los
+ * cinco filtros no entraban en una línea, porque el ancho lo fijaba el más
+ * largo ("Yegua receptora") y los más cortos se lo llevaban igual.
+ *
+ * Los pesos salen del largo real de lo que muestran: `Sexo` sólo dice "Macho" o
+ * "Hembra" y `Generación` un código de cuatro caracteres ("P-24"), así que se
+ * achican; `Categoría` y `Condición` necesitan más. `Potrero` queda en el medio
+ * — el nombre lo pone el usuario y es corto en la práctica, pero no está
+ * acotado como los otros dos.
+ *
+ * El ORDEN de las claves es el orden en pantalla: categoría · condición ·
+ * potrero · sexo · generación. En el historial de bajas, "motivo de baja" ocupa
+ * el lugar de "condición": las dos son el filtro de en qué estado está el
+ * animal, y ninguna vista muestra las dos.
+ */
+const ANCHO_FILTRO = {
+  categoria: 5,
+  condicion: 5,
+  potrero: 4,
+  sexo: 3,
+  generacion: 3,
+} as const;
+
+/** Total de las de arriba. La `Grid` se configura con esto, no con un 12 fijo. */
+const COLUMNAS_FILTROS = 20;
+
+/**
+ * El `span` responsive de un filtro: uno por fila en el celular, dos desde
+ * `xs`, y su ancho fino desde `md`.
+ *
+ * Los anchos de `ANCHO_FILTRO` sólo tienen sentido cuando los cinco entran en
+ * una línea. Más abajo de `md` no entran por angostos que se los haga, y
+ * aplicarlos igual dejaría un "Sexo" de 60px al lado de un "Categoría" de 100
+ * en dos renglones, que se lee peor que dos columnas parejas.
+ */
+const spanFiltro = (ancho: number) => ({
+  base: COLUMNAS_FILTROS,
+  xs: COLUMNAS_FILTROS / 2,
+  md: ancho,
+});
+
+/**
+ * Cuántos badges de estado entran en un renglón de escritorio.
+ *
+ * Un animal puede estar preñado, enfermo y lesionado a la vez: tres badges no
+ * entran en la columna sin romper el renglón único, y dejar que se corten
+ * solos esconde justo el dato que hay que ver. Con el tope, los que no entran
+ * se anuncian con un "+N" — la ficha los muestra todos.
+ *
+ * Van los DOS primeros y no dos cualesquiera porque `badgesDeEstado` devuelve
+ * la lista ordenada por urgencia: lo que queda afuera es siempre lo menos
+ * urgente.
+ */
+const MAX_BADGES_EN_FILA = 2;
 
 /** Lo que se lleva el detalle: todo menos el nombre. */
 const ANCHO_DETALLE = ANCHO_CAMPO.microchip + ANCHO_CAMPO.tipo
@@ -173,6 +247,44 @@ interface Props {
    */
   seleccion?: string[];
   onAlternarSeleccion?: (caballoId: string) => void;
+}
+
+/**
+ * Los badges de estado de un animal, con tope opcional.
+ *
+ * Existe como componente y no como un `.map()` suelto porque lo usan el
+ * renglón de escritorio y la tarjeta del celular con reglas distintas —uno
+ * corta en dos, el otro los muestra todos— y son las dos únicas diferencias:
+ * el color, el texto y el orden salen igual de `badgesDeEstado`.
+ */
+function BadgesEstado({
+  caballo, tope, size,
+}: {
+  caballo: Caballo;
+  /** Sin tope, van todos. */
+  tope?: number;
+  size?: 'sm';
+}) {
+  const todos = badgesDeEstado(caballo);
+  const visibles = tope ? todos.slice(0, tope) : todos;
+  const ocultos = todos.length - visibles.length;
+
+  return (
+    <Group gap={4} wrap="nowrap">
+      {visibles.map((b) => (
+        <Badge key={b.texto} color={b.color} variant="light" size={size}>
+          {b.texto}
+        </Badge>
+      ))}
+      {ocultos > 0 && (
+        // Gris y sin color semántico: no es un estado más, es el aviso de que
+        // faltan. El detalle está en la ficha.
+        <Badge color="gray" variant="light" size={size} title="Ver la ficha para el detalle">
+          {`+${ocultos}`}
+        </Badge>
+      )}
+    </Group>
+  );
 }
 
 /**
@@ -413,15 +525,22 @@ function ListadoCaballos({
 
   return (
     <>
-      {/* EN ESCRITORIO los filtros están SIEMPRE a la vista: el estado de la
-          búsqueda se lee de un vistazo en vez de deducirse de un número.
+      {/* UNA sola línea de controles, igual en escritorio y en celular:
+          buscador · Filtros · orden. Los filtros viven detrás del botón.
 
-          EN CELULAR no entran. Cuatro selects se comen la pantalla entera
-          antes de que aparezca el primer animal, así que ahí sí van detrás de
-          un botón — pero el botón LLEVA EL CONTADOR de filtros puestos, que es
-          justamente lo que hace tolerable esconderlos: un filtro activo que no
-          se ve en ningún lado es cómo se termina mirando una lista recortada
-          creyendo que es toda la hacienda. */}
+          ⚠️ Esto REVIERTE la decisión anterior de tenerlos siempre a la vista
+          (pedido de Gero, 20/08/2026). El riesgo de esconderlos es concreto y
+          conocido: un filtro puesto que no se ve en ningún lado es cómo se
+          termina mirando una lista recortada creyendo que es toda la hacienda.
+          Por eso NO alcanza con meterlos en un Collapse — las tres señales de
+          abajo son parte del trato y no se pueden sacar:
+
+            1. el botón LLEVA EL CONTADOR de filtros puestos;
+            2. el botón se marca en color cuando hay alguno;
+            3. debajo queda "N de M coinciden" + "Limpiar todo".
+
+          Si alguna vez se saca una de las tres, hay que volver a mostrar los
+          filtros. */}
       <Paper withBorder p={enCelular ? 'sm' : 'md'} radius="md">
         <Stack gap="sm">
           <Group gap="sm" wrap="nowrap" align="center">
@@ -444,28 +563,37 @@ function ListadoCaballos({
               />
             </Box>
 
-            {enCelular && (
-              <Button
-                variant={filtrosPuestos > 0 ? 'light' : 'default'}
-                leftSection={<IconAdjustmentsHorizontal size={18} />}
-                onClick={alternarFiltros}
-                aria-expanded={filtrosAbiertos}
-                style={{ flexShrink: 0 }}
-                px="sm"
-              >
-                <Group gap={6} wrap="nowrap">
-                  <span>Filtros</span>
-                  {filtrosPuestos > 0 && (
-                    <Badge size="sm" circle variant="filled">{filtrosPuestos}</Badge>
-                  )}
-                </Group>
-              </Button>
-            )}
+            {/* El contador y el color NO son decoración: son lo único que
+                avisa de un filtro puesto mientras el panel está cerrado. Ver
+                el comentario de arriba. */}
+            <Button
+              variant={filtrosPuestos > 0 ? 'light' : 'default'}
+              leftSection={<IconAdjustmentsHorizontal size={18} />}
+              onClick={alternarFiltros}
+              aria-expanded={filtrosAbiertos}
+              aria-label={filtrosPuestos > 0
+                ? `Filtros (${filtrosPuestos} puestos)`
+                : 'Filtros'}
+              style={{ flexShrink: 0 }}
+              px="sm"
+            >
+              <Group gap={6} wrap="nowrap">
+                {/* En el celular el label se cae y queda sólo el ícono con el
+                    contador: con "Filtros" escrito, los tres controles no
+                    entran en la línea y el buscador se queda sin ancho. Es la
+                    única excepción a "ningún ícono va solo" y se compensa con
+                    el `aria-label` del botón. */}
+                {!enCelular && <span>Filtros</span>}
+                {filtrosPuestos > 0 && (
+                  <Badge size="sm" circle variant="filled">{filtrosPuestos}</Badge>
+                )}
+              </Group>
+            </Button>
 
-            {/* El botón de ordenar acompaña al buscador en el celular: los tres
-                controles de la búsqueda quedan en la misma línea, que es lo
-                único que entra sin empujar la lista fuera de pantalla. */}
-            {enCelular && orden !== undefined && onOrden !== undefined && (
+            {/* El orden va al final de la línea: es de otra naturaleza —no
+                recorta la lista, la reacomoda— y ponerlo entre el buscador y
+                los filtros lo haría leer como un filtro más. */}
+            {orden !== undefined && onOrden !== undefined && (
               <BotonOrden
                 orden={orden}
                 onOrden={onOrden}
@@ -477,28 +605,31 @@ function ListadoCaballos({
             )}
           </Group>
 
-          {/* En el celular los filtros viven adentro del desplegable; en
-              escritorio se muestran siempre y el Collapse queda abierto de
-              forma permanente, sin animación ni botón que lo gobierne. */}
-          <Collapse in={!enCelular || filtrosAbiertos}>
-            {/* Los filtros ocupan el ancho y el botón de orden queda al final,
-                pegado al borde: es de otra naturaleza —no recorta la lista, la
-                reacomoda— y mezclarlo entre los selects lo haría leer como un
-                filtro más. */}
-            <Group align="flex-end" gap="sm" wrap="nowrap">
-              <Box style={{ flex: 1, minWidth: 0 }}>
-                <SimpleGrid
-                  cols={{ base: 1, xs: 2, md: 3, lg: conMotivoBaja ? 5 : 4 }}
-                  spacing="sm"
-                >
-                  {/* El nombre del filtro va DENTRO, como placeholder, y no
-                      arriba en una etiqueta: la fila baja de dos alturas a una y
-                      los cuatro filtros quedan alineados con el buscador.
+          {/* Los filtros, detrás del botón. El panel arranca cerrado y sólo lo
+              gobierna "Filtros" — el orden ya no vive acá adentro, subió a la
+              línea de arriba: escondido con los filtros, ordenar por edad
+              obligaba a desplegar un panel que no tiene nada que ver. */}
+          <Collapse in={filtrosAbiertos}>
+            <Box pt="xs">
+              {/* Grid con spans y no SimpleGrid: SimpleGrid reparte columnas
+                  IGUALES, y con cinco iguales el ancho lo fijaba el filtro más
+                  largo ("Yegua receptora") mientras Sexo y Generación se
+                  llevaban lo mismo sin necesitarlo — por eso no entraban en una
+                  línea. Los pesos salen de `ANCHO_FILTRO`.
 
-                      Cada uno lleva `aria-label` con el mismo texto porque el
-                      placeholder desaparece en cuanto se elige un valor: sin eso,
-                      un lector de pantalla anuncia "Yegua" sin decir nunca de qué
-                      filtro se trata. */}
+                  Los anchos finos arrancan en `md`: más abajo no hay ancho para
+                  cinco controles por angosto que se los haga, así que se apilan
+                  de a dos (`xs`) y de a uno en el celular. */}
+              <Grid columns={COLUMNAS_FILTROS} gutter="sm">
+                {/* El nombre del filtro va DENTRO, como placeholder, y no
+                    arriba en una etiqueta: la fila baja de dos alturas a una y
+                    los cinco filtros quedan alineados con el buscador.
+
+                    Cada uno lleva `aria-label` con el mismo texto porque el
+                    placeholder desaparece en cuanto se elige un valor: sin eso,
+                    un lector de pantalla anuncia "Yegua" sin decir nunca de qué
+                    filtro se trata. */}
+                <Grid.Col span={spanFiltro(ANCHO_FILTRO.categoria)}>
                   <Select
                     placeholder="Categoría"
                     aria-label="Filtrar por categoría"
@@ -507,37 +638,17 @@ function ListadoCaballos({
                     value={criterios.categoria}
                     onChange={(v) => setCriterio('categoria', v as CategoriaCaballo | null)}
                   />
-                  <Select
-                    placeholder="Sexo"
-                    aria-label="Filtrar por sexo"
-                    clearable
-                    data={[
-                      { value: 'MACHO', label: 'Macho' },
-                      { value: 'HEMBRA', label: 'Hembra' },
-                    ]}
-                    value={criterios.sexo}
-                    onChange={(v) => setCriterio('sexo', v as SexoCaballo | null)}
-                  />
-                  <Select
-                    placeholder="Potrero"
-                    aria-label="Filtrar por potrero"
-                    clearable
-                    disabled={potreros.length === 0}
-                    data={potreros}
-                    value={criterios.potreroId}
-                    onChange={(v) => setCriterio('potreroId', v)}
-                  />
-                  <Select
-                    placeholder="Generación"
-                    aria-label="Filtrar por generación"
-                    clearable
-                    disabled={generaciones.length === 0}
-                    data={generaciones}
-                    value={criterios.generacion}
-                    onChange={(v) => setCriterio('generacion', v)}
-                  />
+                </Grid.Col>
 
-                  {conMotivoBaja && (
+                {/* Condición y Motivo de baja comparten el lugar: las dos dicen
+                    en qué estado está el animal y ninguna vista muestra las dos.
+                    La condición sólo tiene sentido en la hacienda activa — en el
+                    historial es de cuando el animal todavía estaba, y filtrar
+                    por ella ahí no separa nada útil. El "Sin novedad" del final
+                    es el complemento que hace útil al filtro: sin él se puede
+                    pedir "los enfermos" pero no "los que están bien". */}
+                <Grid.Col span={spanFiltro(ANCHO_FILTRO.condicion)}>
+                  {conMotivoBaja ? (
                     <Select
                       placeholder="Motivo de baja"
                       aria-label="Filtrar por motivo de baja"
@@ -549,25 +660,66 @@ function ListadoCaballos({
                       value={criterios.estado}
                       onChange={(v) => setCriterio('estado', v as EstadoCaballo | null)}
                     />
+                  ) : (
+                    <Select
+                      placeholder="Condición"
+                      aria-label="Filtrar por condición"
+                      clearable
+                      data={[
+                        ...CONDICIONES.map((c) => ({
+                          value: c,
+                          label: LABEL_CONDICION[c],
+                        })),
+                        { value: SIN_NOVEDAD, label: 'Sin novedad' },
+                      ]}
+                      value={criterios.condicion}
+                      onChange={(v) => setCriterio(
+                        'condicion',
+                        v as CondicionCaballo | typeof SIN_NOVEDAD | null,
+                      )}
+                    />
                   )}
-                </SimpleGrid>
-              </Box>
+                </Grid.Col>
 
-              {/* En escritorio el botón de orden queda al final de la fila de
-                  filtros, pegado al borde: es de otra naturaleza —no recorta la
-                  lista, la reacomoda— y mezclarlo entre los selects lo haría
-                  leer como un filtro más. En el celular sube junto al buscador. */}
-              {!enCelular && orden !== undefined && onOrden !== undefined && (
-                <BotonOrden
-                  orden={orden}
-                  onOrden={onOrden}
-                  criterios={criterios}
-                  setCriterio={setCriterio}
-                  conFavoritos={conFavoritos}
-                  enCelular={enCelular}
-                />
-              )}
-            </Group>
+                <Grid.Col span={spanFiltro(ANCHO_FILTRO.potrero)}>
+                  <Select
+                    placeholder="Potrero"
+                    aria-label="Filtrar por potrero"
+                    clearable
+                    disabled={potreros.length === 0}
+                    data={potreros}
+                    value={criterios.potreroId}
+                    onChange={(v) => setCriterio('potreroId', v)}
+                  />
+                </Grid.Col>
+
+                <Grid.Col span={spanFiltro(ANCHO_FILTRO.sexo)}>
+                  <Select
+                    placeholder="Sexo"
+                    aria-label="Filtrar por sexo"
+                    clearable
+                    data={[
+                      { value: 'MACHO', label: 'Macho' },
+                      { value: 'HEMBRA', label: 'Hembra' },
+                    ]}
+                    value={criterios.sexo}
+                    onChange={(v) => setCriterio('sexo', v as SexoCaballo | null)}
+                  />
+                </Grid.Col>
+
+                <Grid.Col span={spanFiltro(ANCHO_FILTRO.generacion)}>
+                  <Select
+                    placeholder="Generación"
+                    aria-label="Filtrar por generación"
+                    clearable
+                    disabled={generaciones.length === 0}
+                    data={generaciones}
+                    value={criterios.generacion}
+                    onChange={(v) => setCriterio('generacion', v)}
+                  />
+                </Grid.Col>
+              </Grid>
+            </Box>
           </Collapse>
 
           {algoAplicado && (
@@ -662,15 +814,21 @@ function ListadoCaballos({
             // Pasa de verdad: el microchip es obligatorio en las altas nuevas,
             // pero los animales cargados antes de esa regla pueden no tenerlo.
             const campos = [
-              { peso: ANCHO_CAMPO.microchip, nodo: c.microchip ?? null },
+              {
+                peso: ANCHO_CAMPO.microchip,
+                // Sólo los últimos cuatro (ver `microchipCorto`). El `title`
+                // deja el chip completo a un hover de distancia: recortarlo es
+                // para que la fila se lea, no para esconder el dato.
+                nodo: c.microchip
+                  ? <span title={c.microchip}>{microchipCorto(c.microchip)}</span>
+                  : null,
+              },
               { peso: ANCHO_CAMPO.tipo, nodo: LABEL_CATEGORIA[c.categoria] },
               {
                 peso: ANCHO_CAMPO.estado,
-                nodo: (
-                  <Badge color={colorEstado(c.estado)} variant="light">
-                    {LABEL_ESTADO[c.estado]}
-                  </Badge>
-                ),
+                // Muestra las CONDICIONES si el animal tiene (enfermo,
+                // lesionado, preñada) y el estado si no. Ver `badgesDeEstado`.
+                nodo: <BadgesEstado caballo={c} tope={MAX_BADGES_EN_FILA} />,
               },
               { peso: ANCHO_CAMPO.potrero, nodo: c.potrero?.nombre ?? null },
             ];
@@ -725,11 +883,10 @@ function ListadoCaballos({
                   )}
                   derecha={estrella}
                   badges={(
-                    <Badge color={colorEstado(c.estado)} variant="light" size="sm">
-                      {LABEL_ESTADO[c.estado]}
-                    </Badge>
+                    // Sin tope: la tarjeta apila y no hay renglón que romper.
+                    <BadgesEstado caballo={c} size="sm" />
                   )}
-                  secundario={c.microchip ?? undefined}
+                  secundario={microchipCorto(c.microchip) ?? undefined}
                   terciario={c.potrero?.nombre
                     ? <Badge color="marino" variant="outline" size="sm">{c.potrero.nombre}</Badge>
                     : undefined}

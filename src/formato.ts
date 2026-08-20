@@ -1,8 +1,12 @@
 // Presentación y normalización de texto: cómo se muestra un dato y cómo se
 // compara uno que el usuario tipeó a mano. Vive acá y no en types.ts porque
 // no es dominio.
+import {
+  colorCondicion, colorEstado, esCaballoActivo, ordenarCondiciones,
+} from './types';
 import type {
   CategoriaCaballo,
+  CondicionCaballo,
   EstadoCaballo,
   PerfilUsuario,
   RolCampo,
@@ -31,6 +35,38 @@ export const normalizarTexto = (texto: string): string =>
 
 /** Sólo los dígitos: el microchip se tipea con puntos, guiones o nada. */
 export const soloDigitos = (texto: string): string => texto.replace(/\D/g, '');
+
+/** Cuántos dígitos del microchip se muestran en las listas. */
+export const DIGITOS_CHIP_VISIBLES = 4;
+
+/**
+ * El microchip como se muestra en un listado: sólo los últimos cuatro dígitos,
+ * precedidos por "…".
+ *
+ * Son quince dígitos y en una fila se leen como un número de serie que nadie
+ * termina de recorrer — ocupan la columna más ancha de la hacienda para
+ * aportar, en la práctica, el final. Es el mismo motivo por el que el buscador
+ * es la ÚNICA excepción a "buscar por el comienzo" y matchea el chip por
+ * cualquier parte: la gente se acuerda de los últimos.
+ *
+ * El "…" adelante NO es decoración: sin él, cuatro dígitos sueltos se leen como
+ * el chip entero y quien compara contra un papel piensa que el dato está mal
+ * cargado. Con los puntos suspensivos se lee como lo que es, un final.
+ *
+ * Normaliza con `soloDigitos()` antes de cortar: los chips viejos pueden tener
+ * puntos o guiones, y sin eso "…-123" sería un final que no existe.
+ *
+ * Devuelve null cuando no hay chip, para que quien la llama decida qué poner
+ * ahí (en la hacienda, la columna queda vacía y no desaparece).
+ */
+export const microchipCorto = (microchip?: string | null): string | null => {
+  const digitos = soloDigitos(microchip ?? '');
+  if (!digitos) return null;
+  // Un chip más corto que el recorte se muestra ENTERO y sin "…": no hay nada
+  // omitido que anunciar.
+  if (digitos.length <= DIGITOS_CHIP_VISIBLES) return digitos;
+  return `…${digitos.slice(-DIGITOS_CHIP_VISIBLES)}`;
+};
 
 /** Argentina, en minutos respecto de UTC. Fijo: acá no hay horario de verano
  *  (mismo criterio que `ahoraEnArgentina()` en InicioView.tsx). */
@@ -129,11 +165,28 @@ export const LABEL_EVENTO: Record<TipoEvento, string> = {
   DESTETE: 'Destete',
   DOMA: 'Doma',
   TRATAMIENTO: 'Tratamiento',
+  ENFERMEDAD: 'Enfermedad',
+  LESION: 'Lesión',
+  ALTA_MEDICA: 'Alta médica',
   HERRADO: 'Herrado',
   DENTADO: 'Dentado',
   BAJA: 'Baja',
   VENTA: 'Venta',
   OTRO: 'Otro',
+};
+
+/**
+ * Nombre legible de cada condición.
+ *
+ * "Preñada" no tiene masculino a propósito: la condición sólo se le aplica a
+ * una hembra (ver `efectoEnCondicion`). Enfermo y lesionado, en cambio, los
+ * lleva cualquiera, y se escriben en masculino genérico como el resto de los
+ * enums de la app — el badge acompaña al nombre del animal, que ya dice cuál es.
+ */
+export const LABEL_CONDICION: Record<CondicionCaballo, string> = {
+  ENFERMO: 'Enfermo',
+  LESIONADO: 'Lesionado',
+  'PREÑADA': 'Preñada',
 };
 
 /** Nombre legible de cada estado, para badges y filtros. */
@@ -154,6 +207,61 @@ export const LABEL_ESTADO_PLURAL: Record<EstadoCaballo, string> = {
   VENDIDO: 'Vendidos',
   MUERTO: 'Muertos',
   ELIMINADO: 'Eliminados',
+};
+
+/**
+ * Qué decir después de que un evento cambió las condiciones de un animal.
+ *
+ * Enumera el conjunto RESULTANTE y no lo que se sumó o se restó. Es a propósito:
+ * lo que hay que poder verificar de un vistazo es que la preñez sigue ahí
+ * después de marcar una enfermedad — con "se agregó Enfermo" a secas, quien
+ * viene de la versión que pisaba las condiciones no tiene cómo saberlo.
+ *
+ * Usa las etiquetas tal cual, sin concordar en género: "queda como: Enfermo,
+ * Preñada" evita el problema de que la misma frase tenga que servir para un
+ * padrillo y para una yegua. Ver `LABEL_CONDICION`.
+ */
+export const textoCambioDeCondicion = (
+  nombre: string,
+  despues: CondicionCaballo[],
+): string => (
+  despues.length === 0
+    ? `${nombre} queda sin novedad.`
+    : `${nombre} queda como: ${despues.map((c) => LABEL_CONDICION[c]).join(', ')}.`
+);
+
+/**
+ * Los badges de estado de un animal: qué dicen y de qué color van.
+ *
+ * La regla, en un solo lugar: **si el animal tiene condiciones, se muestran las
+ * condiciones; si no, el estado.** "Activo" se ve sólo cuando no hay otra cosa
+ * que decir — está ahí para no dejar la fila vacía, no porque agregue algo
+ * sobre una yegua de la que ya sabemos que está preñada.
+ *
+ * Devuelve una LISTA porque un animal puede estar preñado y enfermo a la vez.
+ * Viene ordenada por urgencia (`ORDEN_CONDICIONES`), así que quien no tenga
+ * lugar para todos puede cortar por el final sin esconder lo que hay que
+ * atender. Nunca devuelve vacío: sin condiciones, el estado.
+ *
+ * El ciclo de vida le GANA a las condiciones: un animal vendido dice "Vendido"
+ * aunque haya quedado con condiciones viejas encima. Lo primero que hay que
+ * saber de un animal que no está más en el campo es que no está más.
+ *
+ * Va acá y no repetido en cada vista por lo mismo que `colorEstado`: la
+ * hacienda, el historial de bajas, la ficha y el modal de potreros tienen que
+ * decir todos lo mismo del mismo animal.
+ */
+export const badgesDeEstado = (
+  c: { estado: EstadoCaballo; condiciones?: CondicionCaballo[] | null },
+): { texto: string; color: string }[] => {
+  const condiciones = esCaballoActivo(c) ? ordenarCondiciones(c.condiciones) : [];
+  if (condiciones.length === 0) {
+    return [{ texto: LABEL_ESTADO[c.estado], color: colorEstado(c.estado) }];
+  }
+  return condiciones.map((cond) => ({
+    texto: LABEL_CONDICION[cond],
+    color: colorCondicion(cond),
+  }));
 };
 
 /**

@@ -1,3 +1,176 @@
+## Hecho — los filtros de Hacienda vuelven detrás de un botón (20/08/2026) — Gero
+
+Una sola línea de controles, igual en escritorio y en celular: **buscador ·
+Filtros · orden**. Revierte la decisión anterior de tenerlos siempre a la vista.
+
+- **Los filtros van en un `Collapse` que arranca cerrado**, gobernado por el
+  botón "Filtros". En escritorio se comportan ahora como ya se comportaban en
+  el celular.
+- **El orden subió a la línea de arriba y NO vive adentro del panel.** Escondido
+  con los filtros, ordenar por edad obligaba a desplegar un panel que no tiene
+  nada que ver. En escritorio el botón dice el criterio activo con todas las
+  letras ("Nombre (A-Z)").
+- **Se avisó del riesgo antes de hacerlo:** un filtro puesto que no se ve en
+  ningún lado es cómo se termina mirando una lista recortada creyendo que es
+  toda la hacienda — que es exactamente por lo que se los había sacado de atrás
+  del botón. Se mantiene con tres señales, que quedan documentadas como parte
+  del trato: el contador en el botón, el botón marcado en color, y
+  "N de M coinciden" + "Limpiar todo" debajo.
+- En el celular el botón queda sólo con ícono y contador (no entra el label sin
+  comerse el ancho del buscador); el `aria-label` dice cuántos filtros hay.
+- **Los cinco filtros entran en una línea, con anchos distintos**
+  (`ANCHO_FILTRO`), en el orden categoría · condición · potrero · sexo ·
+  generación. Con `SimpleGrid` las columnas eran iguales y el ancho lo fijaba el
+  filtro más largo, así que Sexo y Generación se llevaban lo mismo sin
+  necesitarlo. Pasó a `Grid` con spans; los pesos finos arrancan en `md`.
+- **"Condición" y "Motivo de baja" ahora comparten lugar en la fila**: las dos
+  dicen en qué estado está el animal y ninguna vista muestra las dos, así que
+  las dos secciones tienen la misma grilla y los filtros no se corren al
+  cambiar de sección.
+
+## Hecho — un animal puede tener VARIAS condiciones (20/08/2026) — Gero
+
+Corrección del modelo de la 013, no un agregado. Guardaba UNA sola condición, y
+eso estaba mal contra la realidad del campo: **marcarle una enfermedad a una
+yegua preñada le borraba la preñez**.
+
+- **`caballos.condiciones` pasó a ser un `TEXT[]`** (migración 014, ya aplicada).
+  Vacío = sin novedad. La `condicion` única se migró y se borró: dejar las dos
+  columnas era garantizar que en algún momento dijeran cosas distintas.
+- **Array y no dos columnas** (sanitaria + reproductiva), que era el plan
+  anotado en la 013: dos columnas resuelven "preñada + enferma" pero no
+  "enferma + lesionada", que también pasa. Tampoco valores combinados tipo
+  `PREÑADA_ENFERMA`: con eso, cada condición nueva multiplica la lista.
+- **Cada evento SUMA o RESTA del conjunto, nunca lo reemplaza.** El alta médica
+  saca lo sanitario y deja la preñez; el parto saca la preñez y deja la
+  enfermedad. Los dos casos están en `verificar-condicion.ts`.
+- **`efectoEnCondicion` devuelve `cambia: false` si el conjunto no cambió.** Sin
+  eso, registrar dos enfermedades seguidas avisaba "ahora figura como enfermo"
+  de algo que ya era así, y escribía en la base al pedo.
+- **Orden por urgencia** (`ORDEN_CONDICIONES`), no por orden de carga: si
+  dependiera de eso, el mismo animal se leería distinto según en qué orden se
+  enfermó. Lo que requiere acción va primero, así cortar por el final en una
+  lista angosta nunca esconde lo que hay que atender.
+- **En el renglón de la hacienda entran dos badges y el resto va como "+N"**;
+  en la tarjeta del celular y en la ficha van todos.
+- **El menú manual pasó a ser de casillas**, con "Quitar todas" aparte: tildar
+  una no puede destildar las otras, que es justo el bug que se corrige.
+- **El filtro filtra por pertenencia, no por igualdad**: pedir "las preñadas"
+  trae también a la que además está enferma. Con igualdad, el animal que más
+  importa vigilar era el único que no salía en ninguna lista.
+- **El CHECK prohíbe repetidos con una suma de `CASE`**: Postgres no admite
+  subconsultas en un CHECK (error 0A000), así que el `SELECT DISTINCT` obvio ni
+  se puede crear. Si se agrega una condición, hay que sumarla en los dos lados.
+- Se verificó contra la base que acepta las combinaciones y rechaza valores
+  inventados, repetidos y NULL — todo en transacciones con ROLLBACK, sin dejar
+  datos de prueba. La yegua que ya estaba marcada preñada se migró bien.
+
+## Hecho — el croquis se guarda solo (20/08/2026) — Gero
+
+- **Subir la foto la guarda en el acto.** El único guardado vivía dentro del
+  modal de dibujo, pero "Subir foto" está en la tarjeta de la ficha: se subía
+  la foto, aparecía "acordate de guardar el croquis" y no había dónde hacerlo
+  sin abrir el modal. Una foto además no es un borrador —no hay nada que
+  ajustar antes de confirmarla, como sí pasa con los trazos—, así que el paso
+  extra no decidía nada.
+- **Quitar la foto también se guarda solo, y primero va la base.** Si se borra
+  el archivo y después falla el guardado, la columna queda apuntando a una foto
+  que no existe y la ficha muestra un fondo roto. En el otro sentido (subida OK,
+  guardado falla) se avisa con un error explícito en vez de dejarlo pasar.
+- **Salir del modal guarda los trazos pendientes** — por "Listo", por la X o por
+  Escape. Antes "Cerrar" no descartaba ni confirmaba: los trazos quedaban en el
+  estado del componente, se seguían viendo en la tarjeta —así que parecían
+  guardados— y se perdían al salir de la ficha.
+- **Se eliminó el botón "Guardar croquis".** Quedó haciendo exactamente lo mismo
+  que salir, y tener los dos era justamente lo que hacía dudar de si cerrar
+  perdía el dibujo. Queda un solo botón, "Listo".
+- `persistir()` recibe foto y trazos **por parámetro**: la llaman handlers que
+  acaban de hacer `setRutaFoto(...)` y el estado de React todavía no se
+  actualizó — leyéndolo de afuera se guardaba la ruta anterior.
+
+## Hecho — microchip abreviado + condición del animal (20/08/2026) — Gero
+
+### El microchip en las listas va abreviado
+- **Sólo los últimos cuatro dígitos, con "…" adelante** (`microchipCorto()` en
+  `formato.ts`). Quince dígitos ocupaban la columna más ancha de la hacienda
+  para aportar, en la práctica, el final — es el mismo motivo por el que el
+  buscador es la única excepción a "buscar por el comienzo".
+- **El "…" no es decoración**: sin él, cuatro dígitos sueltos se leen como el
+  chip entero y quien compara contra un papel piensa que está mal cargado.
+- Normaliza con `soloDigitos()` antes de cortar (los chips viejos pueden traer
+  puntos), y un chip más corto que el recorte va entero y sin "…".
+- El completo queda en el `title` de la celda y en la ficha.
+- **La columna bajó de 1.6 a 1 y el nombre subió a 2**: son cinco caracteres,
+  no quince, y dejarle el ancho de antes era reservar la columna más grande
+  para el dato más corto.
+
+### Condición del animal: enfermo, lesionado, preñada
+- **Columna propia `caballos.condicion`, NO un valor más de `estado`.** `estado`
+  es el ciclo de vida y de él dependen el soft-delete, el Historial de Bajas y
+  `esCaballoActivo()`: con ENFERMO ahí adentro, un animal enfermo dejaba de
+  contar como hacienda activa.
+- **Un solo badge en pantalla, y la condición le gana al estado**
+  (`badgeDeEstado()`): "Activo" se ve sólo cuando no hay otra cosa que decir.
+  El ciclo de vida es la excepción — un vendido dice "Vendido".
+- **Eventos nuevos: ENFERMEDAD, LESION y ALTA_MEDICA.** La regla completa vive
+  en `efectoEnCondicion()` de `types.ts`, con sus dos bordes finos verificados:
+  el alta médica cura lo sanitario pero **no** le saca la preñez a una yegua, y
+  el parto saca la preñez pero **no** cura una enfermedad.
+- **TRATAMIENTO no cura a propósito**: lleva el historial de lo que se le está
+  haciendo y el animal sigue enfermo hasta que haya un alta.
+- **El resultado de un TACTO o una PREÑEZ pasó a ser un desplegable
+  (Preñada / Vacía).** De ese valor depende que el animal quede marcado, y a
+  mano "preñada"/"positivo" son respuestas distintas para la base. Sin
+  resultado cargado no cambia nada. Sólo se pregunta para hembras.
+- **Es UNA sola condición por animal y se avisa cuando se pisa**: enfermar a
+  una yegua preñada le borra la preñez, y la ficha lo dice al guardar en vez de
+  perderla en silencio.
+- **Menú "Condición" en la ficha** para corregir a mano, que aclara que no deja
+  rastro en el historial.
+- `scripts/verificar-condicion.ts` cubre 33 casos, incluidos "un macho nunca
+  queda preñado" y "un tacto sin resultado no afirma nada".
+- **Filtro de Condición en Hacienda**, con "Sin novedad" como última opción:
+  sin ella se podía pedir "los enfermos" pero no "los que están bien". No se
+  ofrece en el Historial de Bajas —ahí la condición es de cuando el animal
+  todavía estaba— y se declara en el encabezado del informe como cualquier
+  otro filtro. `SIN_NOVEDAD` agarra tanto `null` como el `undefined` de las
+  filas cargadas antes de la migración.
+### Base: se aplicaron las cuatro migraciones pendientes (20/08/2026)
+- ✅ **010, 011, 012 y 013 aplicadas y verificadas** vía Management API. La base
+  quedó al día con el front; no queda ninguna pendiente.
+- 🐛 **Bug encontrado y corregido en la 011 antes de aplicarla:** el relleno de
+  `potrero_desde` estaba después de crear el trigger. El trigger es BEFORE
+  UPDATE y, cuando el potrero no cambió, pisa `NEW.potrero_desde` con
+  `OLD.potrero_desde` — que ahí es NULL. El UPDATE corría, no fallaba y no
+  avisaba, pero dejaba la columna en NULL para toda la hacienda: la ficha iba a
+  mostrar un guión en "Días en potrero actual" para todos, que es exactamente
+  lo que la migración venía a resolver. Se movió el relleno antes del trigger.
+  Un BEFORE trigger que modifica NEW le gana siempre al SET de la sentencia.
+- El trigger se probó funcionando (conserva la fecha al tocar otro campo, la
+  pone en NULL al sacar el potrero) dentro de transacciones con ROLLBACK, así
+  que no quedó ningún dato de prueba escrito.
+
+## Hecho — el selector de campo baja al pie del sidebar (20/08/2026) — Gero
+
+Portado de RodeoControl, que lo tiene abajo a la izquierda desde siempre.
+
+- **En desktop el selector salió del header y bajó al pie del sidebar.** Son dos
+  cosas distintas y ahora están en dos lugares: el header dice *en qué* campo
+  estás (se lee todo el tiempo) y el pie sirve para *cambiarlo* (se usa una vez
+  por sesión). Con el selector arriba, el dato más consultado de la pantalla
+  vivía adentro de un control desplegable.
+- **El pie sólo se monta si hay más de un establecimiento.** Con uno solo es un
+  desplegable que no despliega nada, y el nombre ya está en el header.
+- **No va dentro de `SidebarNav`.** Ese componente lo reusa tal cual el panel
+  "Más" del bottom nav de mobile, donde el selector ya vive en el header:
+  metido ahí adentro quedaría duplicado en la misma pantalla.
+- **El navbar pasó a columna flex con la lista en un `ScrollArea`.** Sin eso el
+  pie flota pegado al último ítem, con el hueco vacío debajo, y se lee como un
+  ítem más de la lista en vez de como el pie.
+- **En mobile no cambia nada**: el selector sigue en el header, ocupando el
+  lugar del título de la vista (la vista actual ya se ve marcada en el bottom
+  nav).
+
 ## Hecho — rama `mejoras-hacienda` (20/08/2026) — Augusto
 
 Siete puntos de una revisión de diseño de Hacienda. **En escritorio, con el modo

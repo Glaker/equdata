@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { notifications } from '@mantine/notifications';
 import { supabase } from '../supabase';
 import { tipoMovimientoDeEvento } from '../types';
-import type { EstadoCaballo, Evento, TipoEvento } from '../types';
+import type { CondicionCaballo, EstadoCaballo, Evento, TipoEvento } from '../types';
 
 interface AddEventoPayload {
   caballo_id: string;
@@ -98,5 +98,41 @@ export function useEventos() {
     return true;
   };
 
-  return { eventos, loading, fetchEventos, addEvento, updateEstadoCaballo };
+  /**
+   * Escribe el CONJUNTO de condiciones del animal (enfermo / lesionado /
+   * preñada), o un array vacío para dejarlo sin novedad.
+   *
+   * Se escribe el conjunto entero y no "sumá esta condición": el cálculo de
+   * qué queda lo hace `efectoEnCondicion()` sobre lo que la ficha ya tiene
+   * cargado, en un solo lugar. Un update incremental desde el cliente
+   * necesitaría leer, calcular y escribir con una carrera en el medio.
+   *
+   * Aparte de `updateEstadoCaballo` a propósito: aquélla es la baja, y arrastra
+   * la cascada que borra las tareas pendientes de la agenda. Una yegua que
+   * queda preñada no tiene que perder sus tareas — es justo cuando más
+   * seguimiento necesita.
+   *
+   * QUÉ condición corresponde no se decide acá: sale de `efectoEnCondicion()`
+   * en types.ts, que es la única fuente de la regla.
+   */
+  const updateCondicionesCaballo = async (
+    caballoId: string,
+    condiciones: CondicionCaballo[],
+  ): Promise<boolean> => {
+    const { error } = await supabase
+      .from('caballos')
+      .update({ condiciones })
+      .eq('id', caballoId);
+
+    if (error) {
+      notifications.show({ color: 'red', message: error.message });
+      return false;
+    }
+    return true;
+  };
+
+  return {
+    eventos, loading, fetchEventos, addEvento,
+    updateEstadoCaballo, updateCondicionesCaballo,
+  };
 }

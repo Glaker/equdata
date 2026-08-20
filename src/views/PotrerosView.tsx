@@ -37,7 +37,8 @@ import {
   hexDeColor,
   type PoligonoPotrero,
 } from '../geo';
-import { colorEstado, esCaballoActivo } from '../types';
+import { esCaballoActivo } from '../types';
+import { badgesDeEstado } from '../formato';
 import type { Potrero } from '../types';
 import { esquemaPotrero, sinError, validar } from '../validaciones';
 import type { ErroresCampo } from '../validaciones';
@@ -591,11 +592,14 @@ function PotrerosView({ campoId, onVerFicha }: Props) {
                   key={c.id}
                   primario={c.nombre}
                   secundario={c.categoria}
-                  badges={
-                    <Badge color={colorEstado(c.estado)} variant="light">
-                      {c.estado}
+                  // El valor legible, no el crudo del enum: acá decía
+                  // "ACTIVO" tal cual sale de la base. Puede haber más de uno
+                  // (preñada + enferma), así que se mapean todos.
+                  badges={badgesDeEstado(c).map((b) => (
+                    <Badge key={b.texto} color={b.color} variant="light">
+                      {b.texto}
                     </Badge>
-                  }
+                  ))}
                   onClick={onVerFicha
                     ? () => { setVerAnimalesDe(null); onVerFicha(c.id); }
                     : undefined}

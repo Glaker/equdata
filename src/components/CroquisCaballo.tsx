@@ -16,7 +16,6 @@ import { useMediaQuery } from '@mantine/hooks';
 import {
   IconArrowBackUp,
   IconCamera,
-  IconDeviceFloppy,
   IconPencil,
   IconPhotoOff,
   IconTrash,
@@ -267,18 +266,61 @@ function CroquisCaballo({ campoId, caballoId, inicial, puedeEditar, onGuardado }
   const deshacer = () => { setTrazos((p) => p.slice(0, -1)); setSucio(true); };
   const borrarTodo = () => { setTrazos([]); setSucio(true); };
 
-  const handleGuardar = async () => {
-    const error = await guardar(caballoId, { version: 1, fotoUrl: rutaFoto, trazos });
+  /**
+   * Escribe el croquis entero (foto + trazos) en la base.
+   *
+   * Recibe la foto y los trazos por parámetro en vez de leerlos del estado: la
+   * llaman handlers que acaban de hacer `setRutaFoto(...)`, y el estado de
+   * React todavía no se actualizó en ese punto. Leyéndolo de afuera, subir una
+   * foto guardaba la ruta ANTERIOR.
+   */
+  const persistir = async (
+    fotoUrl: string | null,
+    losTrazos: Trazo[],
+  ): Promise<boolean> => {
+    const error = await guardar(caballoId, { version: 1, fotoUrl, trazos: losTrazos });
     if (error) {
       notifications.show({ title: 'No se pudo guardar', message: error, color: 'red' });
-      return;
+      return false;
     }
-    setSucio(false);
-    setDibujando(false);
-    notifications.show({ title: 'Croquis guardado', message: '', color: 'verde' });
     onGuardado();
+    return true;
   };
 
+  /**
+   * Cerrar el modal GUARDA lo que haya pendiente, en vez de dejarlo en el aire.
+   *
+   * Antes, "Cerrar" no descartaba ni guardaba: los trazos quedaban en el estado
+   * del componente —se seguían viendo en la tarjeta, así que parecían
+   * guardados— pero nunca llegaban a la base, y se perdían al salir de la
+   * ficha. Un botón que no cancela y no confirma es la peor de las tres
+   * opciones, porque lo que se ve en pantalla miente.
+   *
+   * Vale también para la X, el fondo y la tecla Escape: todos pasan por el
+   * `onClose` del Modal, que es este mismo handler.
+   */
+  const cerrarDibujo = async () => {
+    if (sucio && await persistir(rutaFoto, trazos)) {
+      setSucio(false);
+      notifications.show({ title: 'Croquis guardado', message: '', color: 'verde' });
+    }
+    setDibujando(false);
+  };
+
+  /**
+   * La foto se guarda SOLA al subirla, sin pasar por ningún botón.
+   *
+   * Antes el único guardado vivía dentro del modal de dibujo, pero "Subir
+   * foto" está en la tarjeta de la ficha: quien subía una foto desde ahí leía
+   * "acordate de guardar el croquis" y no tenía dónde hacerlo sin abrir el
+   * modal. Además una foto no es un borrador —no hay nada que ajustar antes de
+   * confirmarla, como sí pasa con los trazos—, así que pedir una confirmación
+   * aparte era pedir un paso que no decide nada.
+   *
+   * Se guardan también los trazos que haya en pantalla: es lo que se está
+   * viendo, y escribir la foto nueva junto a los trazos viejos de la base
+   * dejaría la ficha mostrando una cosa y la base otra.
+   */
   const handleFoto = async (archivo: File | null) => {
     if (!archivo) return;
     const r = await subirFoto(campoId, caballoId, archivo);
@@ -287,19 +329,38 @@ function CroquisCaballo({ campoId, caballoId, inicial, puedeEditar, onGuardado }
       return;
     }
     setRutaFoto(r.ruta);
-    setSucio(true);
-    notifications.show({
-      title: 'Foto cargada',
-      message: 'Acordate de guardar el croquis.',
-      color: 'verde',
-    });
+    if (!await persistir(r.ruta, trazos)) {
+      // La foto quedó en el bucket pero la base no la referencia. Se avisa en
+      // vez de dejarlo pasar: al recargar la ficha, la foto no va a estar.
+      notifications.show({
+        title: 'Foto subida pero no guardada',
+        message: 'Volvé a intentar; si sigue fallando, avisale a soporte.',
+        color: 'red',
+      });
+      return;
+    }
+    setSucio(false);
+    notifications.show({ title: 'Foto cargada y guardada', message: '', color: 'verde' });
   };
 
+  /**
+   * Quitar la foto también se guarda solo, y el ORDEN importa: primero la base,
+   * después el archivo.
+   *
+   * Al revés, si el archivo se borra y el guardado falla, la columna queda
+   * apuntando a una foto que ya no existe y la ficha muestra un fondo roto sin
+   * forma de arreglarlo desde la app.
+   */
   const handleQuitarFoto = async () => {
     const ruta = rutaFoto;
     setRutaFoto(null);
-    setSucio(true);
+    if (!await persistir(null, trazos)) {
+      setRutaFoto(ruta);  // no se pudo: se deja como estaba
+      return;
+    }
+    setSucio(false);
     if (ruta) await borrarFoto(ruta);
+    notifications.show({ title: 'Volviste a la plantilla', message: '', color: 'verde' });
   };
 
   // `urlFondo` sólo cuenta si TODAVÍA hay una foto puesta: si no, la firma de
@@ -325,7 +386,10 @@ function CroquisCaballo({ campoId, caballoId, inicial, puedeEditar, onGuardado }
                   {...props}
                   variant="default"
                   leftSection={<IconCamera size={18} />}
-                  loading={subiendo}
+                  // También mientras GUARDA: subir y guardar son un solo gesto
+                  // desde acá, y un botón que vuelve a estar disponible en el
+                  // medio invita a tocarlo dos veces.
+                  loading={subiendo || guardando}
                 >
                   {rutaFoto ? 'Cambiar foto' : 'Subir foto'}
                 </Button>
@@ -351,7 +415,7 @@ function CroquisCaballo({ campoId, caballoId, inicial, puedeEditar, onGuardado }
           imposible. En el celular va a pantalla completa por lo mismo. */}
       <Modal
         opened={dibujando}
-        onClose={() => setDibujando(false)}
+        onClose={() => void cerrarDibujo()}
         title="Dibujar croquis"
         size="xl"
         fullScreen={enCelular}
@@ -458,21 +522,20 @@ function CroquisCaballo({ campoId, caballoId, inicial, puedeEditar, onGuardado }
                 <Button
                   variant="subtle"
                   leftSection={<IconPhotoOff size={16} />}
+                  loading={guardando}
                   onClick={handleQuitarFoto}
                 >
                   Volver a la plantilla
                 </Button>
               )}
-              <Button variant="default" onClick={() => setDibujando(false)}>
-                Cerrar
-              </Button>
-              <Button
-                leftSection={<IconDeviceFloppy size={18} />}
-                loading={guardando}
-                disabled={!sucio}
-                onClick={handleGuardar}
-              >
-                Guardar croquis
+              {/* UN solo botón, y guarda: ya no hay "Guardar croquis" aparte.
+                  Hacía exactamente lo mismo que salir —persistir y cerrar—, y
+                  tener los dos era lo que hacía dudar de si cerrar perdía el
+                  dibujo. Se llama "Listo" y no "Guardar" porque también se sale
+                  por la X y por Escape, que guardan igual: el nombre tiene que
+                  describir el momento, no el único camino que lleva a él. */}
+              <Button loading={guardando} onClick={() => void cerrarDibujo()}>
+                Listo
               </Button>
             </Group>
           </Group>

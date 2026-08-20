@@ -10,6 +10,7 @@ import {
   Grid,
   Group,
   Loader,
+  Menu,
   Modal,
   NumberInput,
   Paper,
@@ -28,12 +29,14 @@ import {
   IconArrowLeft,
   IconCalendarEvent,
   IconChartBar,
+  IconCheck,
   IconChevronRight,
   IconClock,
   IconClockHour4,
   IconDownload,
   IconFileDescription,
   IconHeartbeat,
+  IconVaccine,
   IconPencil,
   IconPlus,
   IconSearch,
@@ -50,7 +53,9 @@ import CaballoForm from '../components/CaballoForm';
 import CroquisCaballo from '../components/CroquisCaballo';
 import {
   LABEL_CATEGORIA,
-  LABEL_ESTADO,
+  LABEL_CONDICION,
+  badgesDeEstado,
+  textoCambioDeCondicion,
   LABEL_EVENTO,
   coincideEnCampos,
   formatoARS,
@@ -59,8 +64,15 @@ import { croquisDe } from '../croquis';
 import { LABEL_SANIDAD } from '../sanidad';
 import { edadDe, estadoDePractica, fechaCorta, resumenDeFicha } from '../ficha';
 import type { ResumenFicha } from '../ficha';
-import { colorEstado, esCaballoActivo, tipoMovimientoDeEvento } from '../types';
-import type { CaballoPayload, EstadoCaballo, TipoEvento } from '../types';
+import {
+  RESULTADO_PRENADA,
+  RESULTADO_VACIA,
+  ordenarCondiciones,
+  efectoEnCondicion,
+  esCaballoActivo,
+  tipoMovimientoDeEvento,
+} from '../types';
+import type { CaballoPayload, CondicionCaballo, EstadoCaballo, TipoEvento } from '../types';
 
 interface Props {
   caballoId: string;
@@ -74,8 +86,26 @@ interface Props {
 const TIPOS_EVENTO: TipoEvento[] = [
   'VACUNACION', 'DESPARASITACION', 'ECOGRAFIA', 'TACTO',
   'PREÑEZ', 'PARTO', 'DESTETE', 'DOMA', 'TRATAMIENTO',
+  'ENFERMEDAD', 'LESION', 'ALTA_MEDICA',
   'HERRADO', 'DENTADO', 'BAJA', 'VENTA', 'OTRO',
 ];
+
+/**
+ * Los eventos que preguntan si la yegua quedó preñada o vacía.
+ *
+ * Es la MISMA lista que mira `efectoEnCondicion()` para los dos casos de
+ * preñez: si acá se agrega un tipo y allá no (o al revés), el formulario
+ * pregunta algo que después no tiene ningún efecto.
+ */
+const EVENTOS_QUE_PREGUNTAN_PRENEZ: TipoEvento[] = ['TACTO', 'PREÑEZ'];
+
+/**
+ * Las condiciones que se pueden poner a mano desde la ficha.
+ *
+ * "Sin novedad" (la ausencia de condición) va aparte en el menú porque no es
+ * una condición más: es sacarlas todas.
+ */
+const CONDICIONES_MANUALES: CondicionCaballo[] = ['ENFERMO', 'LESIONADO', 'PREÑADA'];
 
 // `LABEL_EVENTO` se mudó a formato.ts cuando el Registro de actividad necesitó
 // las mismas etiquetas: con una copia por vista, el mismo evento terminaba
@@ -88,8 +118,12 @@ const LABEL_ORIGEN: Record<string, string> = {
 };
 
 function colorEvento(tipo: TipoEvento): string {
-  if (['VACUNACION', 'DESPARASITACION', 'TRATAMIENTO'].includes(tipo)) return 'verde';
+  if (['VACUNACION', 'DESPARASITACION', 'TRATAMIENTO', 'ALTA_MEDICA'].includes(tipo)) return 'verde';
   if (['PREÑEZ', 'PARTO', 'DESTETE'].includes(tipo)) return 'dorado';
+  // Enfermedad y lesión se pintan como lo que son —el hecho que hay que ver al
+  // recorrer el historial—, con los mismos colores que el badge de condición.
+  if (tipo === 'ENFERMEDAD') return 'red';
+  if (tipo === 'LESION') return 'orange';
   if (['BAJA', 'OTRO'].includes(tipo)) return 'red';
   if (tipo === 'VENTA') return 'orange';
   return 'marino';
@@ -158,7 +192,8 @@ function Dato({ rotulo, children }: { rotulo: string; children: ReactNode }) {
 function FichaCaballoView({ caballoId, campoId, nombreCampo, onVolver, onBaja }: Props) {
   const { caballos, loading, fetchCaballos } = useCaballos();
   const {
-    eventos, loading: loadingEventos, fetchEventos, addEvento, updateEstadoCaballo,
+    eventos, loading: loadingEventos, fetchEventos, addEvento,
+    updateEstadoCaballo, updateCondicionesCaballo,
   } = useEventos();
   const { tareas, fetchAgenda } = useAgenda();
   const [modalOpened, { open: openModal, close: closeModal }] = useDisclosure();
@@ -279,10 +314,65 @@ function FichaCaballoView({ caballoId, campoId, nombreCampo, onVolver, onBaja }:
     setEErrores((prev) => sinError(prev, key as string));
   };
 
+  /**
+   * Corrección MANUAL de la condición, sin evento de por medio.
+   *
+   * El camino normal es registrar el evento (una enfermedad, un alta médica, un
+   * tacto): eso deja rastro en el historial y es lo que hay que mirar dentro de
+   * seis meses. Esto es el escape para cuando nadie cargó el evento o quedó mal
+   * — no escribe nada en el historial, y por eso el menú lo dice con todas las
+   * letras en vez de ofrecerlo como si fuera equivalente.
+   */
+  const guardarCondiciones = async (condiciones: CondicionCaballo[]) => {
+    if (!caballo) return;
+    const ok = await updateCondicionesCaballo(caballo.id, condiciones);
+    if (!ok) return;
+    await fetchCaballos(campoId);
+    notifications.show({
+      title: 'Condición corregida',
+      message: textoCambioDeCondicion(caballo.nombre, condiciones),
+      color: 'verde',
+    });
+  };
+
+  /**
+   * Tilda o destilda UNA condición, dejando las demás como estaban.
+   *
+   * Es lo que hace que el menú sea de casillas y no de opciones excluyentes:
+   * marcarle una enfermedad a una yegua preñada no puede sacarle la preñez.
+   */
+  const alternarCondicion = (condicion: CondicionCaballo) => {
+    const actuales = ordenarCondiciones(caballo?.condiciones);
+    void guardarCondiciones(
+      actuales.includes(condicion)
+        ? actuales.filter((c) => c !== condicion)
+        : ordenarCondiciones([...actuales, condicion]),
+    );
+  };
+
+  /**
+   * Cambiar el tipo BORRA el resultado.
+   *
+   * El campo cambia de forma según el tipo (un desplegable preñada/vacía en un
+   * tacto, texto libre en el resto). Sin esto, elegir TACTO, marcar "Preñada" y
+   * después cambiar a HERRADO dejaba "Preñada" como resultado del herrado — y
+   * al revés, un texto libre viejo quedaba adentro del desplegable como un
+   * valor que no es ninguna de las dos opciones.
+   */
+  const cambiarTipoEvento = (tipo: TipoEvento | '') => {
+    setEForm((p) => ({ ...p, tipo, resultado: '' }));
+    setEErrores((prev) => sinError(sinError(prev, 'tipo'), 'resultado'));
+  };
+
   // La venta es el único evento por el que entra plata, así que el formulario
   // se comporta distinto. Se deriva de la misma regla que usa useEventos para
   // decidir el signo del movimiento — no se compara con 'VENTA' a mano.
   const esVenta = eForm.tipo !== '' && tipoMovimientoDeEvento(eForm.tipo) === 'INGRESO';
+
+  // Sólo para hembras: ver el comentario del campo Resultado en el modal.
+  const preguntaPrenez = eForm.tipo !== ''
+    && EVENTOS_QUE_PREGUNTAN_PRENEZ.includes(eForm.tipo)
+    && caballo?.sexo === 'HEMBRA';
 
   const handleGuardarEvento = async () => {
     if (!caballo) return;
@@ -324,9 +414,31 @@ function FichaCaballoView({ caballoId, campoId, nombreCampo, onVolver, onBaja }:
       return;
     }
 
+    // El evento puede sumarle o sacarle condiciones al animal. QUÉ queda lo
+    // decide `efectoEnCondicion()` en types.ts, nunca un `if` acá adentro: es
+    // la misma regla que va a necesitar cualquier otro camino que registre
+    // eventos (una carga masiva, el día que exista).
+    let avisoCondicion: string | null = null;
+    if (ok) {
+      const efecto = efectoEnCondicion(datos.tipo, {
+        sexo: caballo.sexo,
+        condicionesActuales: caballo.condiciones,
+        resultado: datos.resultado,
+      });
+      if (efecto.cambia) {
+        await updateCondicionesCaballo(caballo.id, efecto.condiciones);
+        await fetchCaballos(campoId);
+        avisoCondicion = textoCambioDeCondicion(caballo.nombre, efecto.condiciones);
+      }
+    }
+
     setESaving(false);
     if (ok) {
-      notifications.show({ title: 'Evento registrado', message: '', color: 'verde' });
+      notifications.show({
+        title: 'Evento registrado',
+        message: avisoCondicion ?? '',
+        color: 'verde',
+      });
       closeModal();
       setEForm({
         tipo: '', fecha_evento: dayjs().format('YYYY-MM-DD'),
@@ -384,7 +496,11 @@ function FichaCaballoView({ caballoId, campoId, nombreCampo, onVolver, onBaja }:
   }
 
   const activo = esCaballoActivo(caballo);
-  const colorDelEstado = colorEstado(caballo.estado);
+  // Dice las condiciones si el animal tiene, y el estado si no. Ver
+  // `badgesDeEstado`: la regla es la misma en la ficha y en la hacienda. Acá
+  // se muestran TODAS: es la pantalla del animal, no una fila de lista.
+  const badgesEstado = badgesDeEstado(caballo);
+  const condicionesActuales = ordenarCondiciones(caballo.condiciones);
 
   /** Las dos prácticas de sanidad, que se dibujan igual. */
   const practicas = [
@@ -405,21 +521,84 @@ function FichaCaballoView({ caballoId, campoId, nombreCampo, onVolver, onBaja }:
         <Group justify="space-between" align="center" wrap="wrap" gap="sm">
           <Group gap="sm" align="center" wrap="nowrap">
             <Title order={1} fz="2rem" lh={1.1}>{caballo.nombre}</Title>
-            <Badge
-              color={colorDelEstado}
-              variant="light"
-              size="lg"
-              leftSection={(
-                <Box
-                  w={8}
-                  h={8}
-                  bg={`${colorDelEstado}.6`}
-                  style={{ borderRadius: '50%' }}
-                />
-              )}
-            >
-              {LABEL_ESTADO[caballo.estado]}
-            </Badge>
+            {/* Uno por condición, o uno solo con el estado si no hay ninguna.
+                Van TODOS: es la pantalla del animal, el lugar donde el dato
+                completo tiene que estar. El punto de color queda sólo en el
+                primero — repetido en cada badge, tres puntos seguidos se leen
+                como una lista con viñetas y no como estados. */}
+            {badgesEstado.map((b, i) => (
+              <Badge
+                key={b.texto}
+                color={b.color}
+                variant="light"
+                size="lg"
+                leftSection={i === 0 ? (
+                  <Box
+                    w={8}
+                    h={8}
+                    bg={`${b.color}.6`}
+                    style={{ borderRadius: '50%' }}
+                  />
+                ) : undefined}
+              >
+                {b.texto}
+              </Badge>
+            ))}
+
+            {/* Corrección a mano de la condición. Sólo para animales que siguen
+                en el campo: en uno vendido o muerto el badge dice el motivo de
+                la baja y marcarlo enfermo no significa nada.
+                Con texto y no un ícono suelto (regla 1.1 de la skill): el
+                ícono solo tiene permiso únicamente en el header de la app. */}
+            {activo && (
+              <Menu shadow="md" width={240} position="bottom-start">
+                <Menu.Target>
+                  <Button
+                    variant="subtle"
+                    size="compact-sm"
+                    color="gray"
+                    leftSection={<IconVaccine size={16} />}
+                  >
+                    Condición
+                  </Button>
+                </Menu.Target>
+                <Menu.Dropdown>
+                  {/* Lo dice sin vueltas: esto NO deja rastro. Lo que se lee
+                      dentro de seis meses es el historial de eventos. */}
+                  <Menu.Label>Corrección manual (no queda en el historial)</Menu.Label>
+                  {/* Casillas, NO opciones excluyentes: un animal puede estar
+                      preñado y enfermo a la vez, así que tildar una no puede
+                      destildar las otras. El tilde a la izquierda dice cuáles
+                      están puestas sin tener que cerrar el menú y mirar los
+                      badges. `closeOnItemClick={false}` para poder tildar dos
+                      seguidas sin reabrirlo. */}
+                  {CONDICIONES_MANUALES
+                    .filter((c) => c !== 'PREÑADA' || caballo.sexo === 'HEMBRA')
+                    .map((c) => {
+                      const puesta = condicionesActuales.includes(c);
+                      return (
+                        <Menu.Item
+                          key={c}
+                          closeMenuOnClick={false}
+                          leftSection={puesta
+                            ? <IconCheck size={16} />
+                            : <Box w={16} h={16} />}
+                          onClick={() => alternarCondicion(c)}
+                        >
+                          {LABEL_CONDICION[c]}
+                        </Menu.Item>
+                      );
+                    })}
+                  <Menu.Divider />
+                  <Menu.Item
+                    disabled={condicionesActuales.length === 0}
+                    onClick={() => void guardarCondiciones([])}
+                  >
+                    Quitar todas
+                  </Menu.Item>
+                </Menu.Dropdown>
+              </Menu>
+            )}
           </Group>
           {/* Disponible también para animales dados de baja: corregir un
               microchip mal cargado sigue siendo válido después de la venta. */}
@@ -817,7 +996,7 @@ function FichaCaballoView({ caballoId, campoId, nombreCampo, onVolver, onBaja }:
             placeholder="Seleccioná"
             data={TIPOS_EVENTO.map((t) => ({ value: t, label: LABEL_EVENTO[t] }))}
             value={eForm.tipo || null}
-            onChange={(v) => setCampoEvento('tipo', (v ?? '') as TipoEvento | '')}
+            onChange={(v) => cambiarTipoEvento((v ?? '') as TipoEvento | '')}
             error={eErrores.tipo}
           />
           <TextInput
@@ -837,15 +1016,37 @@ function FichaCaballoView({ caballoId, campoId, nombreCampo, onVolver, onBaja }:
             onChange={(e) => setCampoEvento('descripcion', e.currentTarget.value)}
             error={eErrores.descripcion}
           />
-          <Textarea
-            label="Resultado"
-            placeholder="Resultado u observaciones..."
-            minRows={2}
-            autosize
-            value={eForm.resultado}
-            onChange={(e) => setCampoEvento('resultado', e.currentTarget.value)}
-            error={eErrores.resultado}
-          />
+          {/* En un tacto o una revisación de preñez el resultado NO es texto
+              libre: es preñada o vacía, y de eso depende que el animal quede
+              marcado. Escrito a mano, "preñada"/"PREÑADA"/"positivo" son tres
+              respuestas distintas para la base y ninguna se puede usar.
+              Sólo se pregunta para una hembra: un padrillo no queda preñado, y
+              ofrecer la opción invita a cargar un dato imposible. */}
+          {preguntaPrenez ? (
+            <Select
+              label="Resultado"
+              placeholder="Seleccioná"
+              data={[RESULTADO_PRENADA, RESULTADO_VACIA]}
+              value={eForm.resultado || null}
+              onChange={(v) => setCampoEvento('resultado', v ?? '')}
+              error={eErrores.resultado}
+              description={eForm.resultado === RESULTADO_PRENADA
+                ? `${caballo.nombre} va a figurar como preñada.`
+                : (eForm.resultado === RESULTADO_VACIA
+                    ? 'Se le saca la marca de preñada, si la tenía.'
+                    : undefined)}
+            />
+          ) : (
+            <Textarea
+              label="Resultado"
+              placeholder="Resultado u observaciones..."
+              minRows={2}
+              autosize
+              value={eForm.resultado}
+              onChange={(e) => setCampoEvento('resultado', e.currentTarget.value)}
+              error={eErrores.resultado}
+            />
+          )}
           {/* El mismo campo cambia de nombre según el evento: en una venta el
               importe es lo que ENTRA, no un gasto. Con la etiqueta "Costo"
               fija, el usuario cargaba el precio de venta ahí igual y terminaba

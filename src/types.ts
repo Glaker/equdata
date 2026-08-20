@@ -17,6 +17,51 @@ export type OrigenCaballo = 'NATURAL' | 'EMBRION' | 'CLON';
 
 export type EstadoCaballo = 'ACTIVO' | 'VENDIDO' | 'MUERTO' | 'ELIMINADO';
 
+/**
+ * Cómo está el animal HOY, aparte de si sigue o no en el campo.
+ *
+ * Va en una columna propia y no adentro de `estado` a propósito: `estado` es el
+ * ciclo de vida (sigue acá / se vendió / se murió / se borró) y de él dependen
+ * `esCaballoActivo()`, el soft-delete y el Historial de Bajas. Metiendo
+ * ENFERMO ahí adentro, un animal enfermo dejaría de contar como hacienda
+ * activa — que es exactamente lo contrario de lo que pasa en el campo.
+ *
+ * **Un animal puede tener VARIAS a la vez**: una yegua preñada se enferma sin
+ * dejar de estar preñada. Por eso `caballos.condiciones` es un array y no un
+ * valor único. La primera versión guardaba una sola y marcarle una enfermedad a
+ * una preñada le borraba la preñez — el dato más caro de perder en un haras.
+ *
+ * Se guardan como CONJUNTO: sin repetidos y sin orden significativo. El orden
+ * para mostrarlas lo fija `ORDEN_CONDICIONES`, no el orden en que se cargaron:
+ * si dependiera de eso, el mismo animal se leería distinto según en qué orden
+ * se enfermó y quedó preñado.
+ *
+ * Un array vacío es "sin novedad": el animal está sano y vacío. En pantalla, un
+ * animal sin condiciones muestra su `estado` ("Activo"); si tiene, se muestran
+ * las condiciones. Es decir: **Activo se ve sólo cuando no hay otra cosa que
+ * decir.**
+ *
+ * NO se agrega un valor combinado tipo 'PREÑADA_ENFERMA': con valores
+ * combinados, cada condición nueva multiplica la lista.
+ */
+export type CondicionCaballo = 'ENFERMO' | 'LESIONADO' | 'PREÑADA';
+
+/**
+ * En qué orden se muestran cuando hay más de una.
+ *
+ * Por URGENCIA, no alfabético ni por orden de carga: lo que requiere acción va
+ * primero, así el badge que siempre se ve —el primero— es el que hay que
+ * atender. En una lista donde no entran todos, cortar por el final tiene que
+ * dejar afuera lo menos urgente.
+ */
+export const ORDEN_CONDICIONES: CondicionCaballo[] = ['ENFERMO', 'LESIONADO', 'PREÑADA'];
+
+/** Las condiciones de un animal, sin repetidos y en el orden canónico. */
+export const ordenarCondiciones = (
+  condiciones?: CondicionCaballo[] | null,
+): CondicionCaballo[] =>
+  ORDEN_CONDICIONES.filter((c) => (condiciones ?? []).includes(c));
+
 export type TipoEvento =
   | 'VACUNACION'
   | 'DESPARASITACION'
@@ -27,6 +72,9 @@ export type TipoEvento =
   | 'DESTETE'
   | 'DOMA'
   | 'TRATAMIENTO'
+  | 'ENFERMEDAD'
+  | 'LESION'
+  | 'ALTA_MEDICA'
   | 'HERRADO'
   | 'DENTADO'
   | 'OTRO'
@@ -60,6 +108,14 @@ export interface Caballo {
   domador?: string | null;
   microchip?: string | null;
   estado: EstadoCaballo;
+  /**
+   * Ver `CondicionCaballo`. Vacío/ausente = sin novedad (sano y vacía).
+   *
+   * Se lee SIEMPRE con `ordenarCondiciones()`: la columna es un array de la
+   * base y puede llegar con el orden en que se fue cargando, o con repetidos si
+   * alguien tocó la fila a mano.
+   */
+  condiciones?: CondicionCaballo[] | null;
   detalle_baja?: string | null;
   notas?: string | null;
   establecimiento_id: string;
@@ -289,6 +345,17 @@ export const colorEstado = (estado: EstadoCaballo): string =>
     ELIMINADO: 'red',
   })[estado];
 
+// Color del badge de condición. Misma familia semántica que `colorEstado`:
+// rojo/naranja = requiere atención, violeta = reproducción (el mismo violeta
+// con el que ya se pintan TACTO, PREÑEZ y PARTO en el registro de actividad,
+// así que la preñez se lee igual mire donde mire).
+export const colorCondicion = (condicion: CondicionCaballo): string =>
+  ({
+    ENFERMO: 'red',
+    LESIONADO: 'orange',
+    'PREÑADA': 'grape',
+  })[condicion];
+
 // Color del badge de rol en un campo. Única fuente de verdad, igual que
 // colorEstado: el dueño se distingue del resto (es el único que puede editar
 // o borrar el campo), veterinario y cuidador se leen como participantes.
@@ -325,6 +392,13 @@ const COLOR_POR_ETIQUETA: Record<string, string> = {
   TRATAMIENTO: 'blue',
   DENTADO: 'blue',
   HERRADO: 'blue',
+  ALTA_MEDICA: 'blue',
+
+  // Enfermedad y lesión NO son sanidad de rutina: son el hecho que hay que ver
+  // al recorrer el registro. Van con el color de "requiere acción" de la app,
+  // el mismo de `colorCondicion`, y no en el azul del resto de la sanidad.
+  ENFERMEDAD: 'red',
+  LESION: 'orange',
 
   ECOGRAFIA: 'grape',
   TACTO: 'grape',
@@ -359,6 +433,117 @@ export const EVENTOS_QUE_INGRESAN: TipoEvento[] = ['VENTA'];
 
 export const tipoMovimientoDeEvento = (tipo: TipoEvento): TipoMovimientoCaja =>
   EVENTOS_QUE_INGRESAN.includes(tipo) ? 'INGRESO' : 'EGRESO';
+
+// ---------------------------------------------------------------------------
+// Eventos que cambian la condición del animal
+// ---------------------------------------------------------------------------
+// Única fuente de verdad de qué evento deja al animal enfermo, lesionado o
+// preñado — y de cuál se lo saca. Misma idea que `tipoMovimientoDeEvento`: la
+// regla vive acá y no adentro del formulario, para poder verificarla con un
+// script sin abrir la UI.
+
+/**
+ * Los dos resultados posibles de un tacto o una revisación de preñez.
+ *
+ * Se guardan en `eventos.resultado`, que ya existía como texto libre: no hace
+ * falta una columna nueva y el historial los muestra tal cual ("Resultado:
+ * Preñada"). Son constantes y no literales sueltos porque la comparación de
+ * más abajo tiene que dar contra exactamente el mismo texto que escribió el
+ * formulario.
+ */
+export const RESULTADO_PRENADA = 'Preñada';
+export const RESULTADO_VACIA = 'Vacía';
+
+/**
+ * Qué le hace un evento a las condiciones del animal.
+ *
+ * `cambia: false` es distinto de `condiciones: []`: el primero es "este evento
+ * no opina" (un herrado no dice nada de si la yegua está preñada) y el segundo
+ * es "este evento la deja sin ninguna". Colapsarlos en un solo valor haría que
+ * cualquier evento común borrara las condiciones que había.
+ */
+export type EfectoEnCondicion =
+  | { cambia: false }
+  | { cambia: true; condiciones: CondicionCaballo[] };
+
+const SIN_CAMBIO: EfectoEnCondicion = { cambia: false };
+
+/** Las dos condiciones que un alta médica resuelve. La preñez NO es una de ellas. */
+const CONDICIONES_SANITARIAS: CondicionCaballo[] = ['ENFERMO', 'LESIONADO'];
+
+/**
+ * La regla completa, en un solo lugar. Cada evento SUMA o RESTA condiciones del
+ * conjunto que el animal ya tenía — nunca lo reemplaza entero:
+ *
+ * - ENFERMEDAD suma ENFERMO y LESION suma LESIONADO. **Sin tocar la preñez**:
+ *   una yegua preñada que se enferma sigue preñada, y esa es toda la razón por
+ *   la que esto es un conjunto y no un valor único.
+ * - ALTA_MEDICA saca lo sanitario (ENFERMO y LESIONADO) y **sólo eso**: un
+ *   veterinario que da de alta una lesión no está diciendo que el animal dejó
+ *   de estar preñado.
+ * - PARTO saca la preñez, y sólo eso: parir no cura una enfermedad.
+ * - TACTO y PREÑEZ dependen del resultado que cargó el veterinario: preñada
+ *   suma, vacía resta. Sin resultado no cambian nada — un tacto del que no se
+ *   anotó el resultado no autoriza a afirmar ninguna de las dos cosas.
+ * - TRATAMIENTO no cura A PROPÓSITO (decisión de Gero): registra el historial
+ *   del tratamiento, y el animal sigue enfermo hasta que haya un alta médica.
+ *   Es la diferencia entre "lo estoy atendiendo" y "ya está".
+ * - Todo el resto no toca nada.
+ *
+ * `PREÑADA` se le aplica sólo a una HEMBRA. El formulario ya no ofrece el
+ * resultado para un macho, pero la regla se protege igual acá: es el único
+ * lugar que puede garantizarlo para cualquier camino futuro (una carga masiva,
+ * una RPC) — mismo criterio que el trigger de `potrero_desde`.
+ *
+ * Devuelve `cambia: false` cuando el conjunto resultante es igual al que ya
+ * había: registrar dos enfermedades seguidas no es un cambio, y sin este
+ * chequeo la ficha avisaría "ahora figura como enfermo" de algo que ya era así.
+ */
+export const efectoEnCondicion = (
+  tipo: TipoEvento,
+  ctx: {
+    sexo: SexoCaballo;
+    condicionesActuales?: CondicionCaballo[] | null;
+    resultado?: string | null;
+  },
+): EfectoEnCondicion => {
+  const actuales = ordenarCondiciones(ctx.condicionesActuales);
+
+  const con = (c: CondicionCaballo) => ordenarCondiciones([...actuales, c]);
+  const sin = (quitar: CondicionCaballo[]) =>
+    actuales.filter((c) => !quitar.includes(c));
+
+  const resultante = ((): CondicionCaballo[] | null => {
+    switch (tipo) {
+      case 'ENFERMEDAD': return con('ENFERMO');
+      case 'LESION': return con('LESIONADO');
+      case 'ALTA_MEDICA': return sin(CONDICIONES_SANITARIAS);
+      case 'PARTO': return sin(['PREÑADA']);
+
+      case 'TACTO':
+      case 'PREÑEZ': {
+        if (ctx.sexo !== 'HEMBRA') return null;
+        if (ctx.resultado === RESULTADO_PRENADA) return con('PREÑADA');
+        // Vacía sólo tiene efecto sobre la preñez: no cura una enfermedad ni
+        // una lesión que el animal ya tenía.
+        if (ctx.resultado === RESULTADO_VACIA) return sin(['PREÑADA']);
+        return null;
+      }
+
+      default: return null;
+    }
+  })();
+
+  if (resultante === null) return SIN_CAMBIO;
+  if (mismasCondiciones(resultante, actuales)) return SIN_CAMBIO;
+  return { cambia: true, condiciones: resultante };
+};
+
+/** Dos conjuntos de condiciones son iguales. Asume ambos ya ordenados. */
+export const mismasCondiciones = (
+  a: CondicionCaballo[],
+  b: CondicionCaballo[],
+): boolean => a.length === b.length && a.every((c, i) => c === b[i]);
 
 // ---------------------------------------------------------------------------
 // Notificaciones

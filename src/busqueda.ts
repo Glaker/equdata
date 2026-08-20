@@ -5,10 +5,22 @@
 // completa del campo y el plan tope hoy en 20 animales, así que no hay nada
 // que ganar mandándolo a la base y sí algo que perder (una query por tecla).
 import { empiezaAlgunaPalabra, normalizarTexto, soloDigitos } from './formato';
-import type { Caballo, CategoriaCaballo, EstadoCaballo, SexoCaballo } from './types';
+import type {
+  Caballo, CategoriaCaballo, CondicionCaballo, EstadoCaballo, SexoCaballo,
+} from './types';
 
 /** Valor centinela del filtro de potrero para "los que no tienen ninguno". */
 export const SIN_POTRERO = 'SIN_POTRERO';
+
+/**
+ * Valor centinela del filtro de condición para "los que no tienen ninguna".
+ *
+ * Hace falta por lo mismo que `SIN_POTRERO`: en los criterios, `null` ya
+ * significa "este filtro no está puesto", así que sin un centinela no habría
+ * forma de pedir explícitamente los animales sin novedad — que es justamente el
+ * complemento útil de "mostrame los enfermos".
+ */
+export const SIN_NOVEDAD = 'SIN_NOVEDAD';
 
 export interface CriteriosBusqueda {
   /** Se compara contra nombre y microchip a la vez. */
@@ -24,6 +36,15 @@ export interface CriteriosBusqueda {
    * discriminaría nada y la vista no lo muestra.
    */
   estado: EstadoCaballo | null;
+  /**
+   * Enfermo / lesionado / preñada, o `SIN_NOVEDAD` para los que no tienen
+   * ninguna. Es el filtro que hace útil a la condición: sin él se puede ver
+   * quién está preñada mirando fila por fila, pero no pedir la lista.
+   *
+   * Filtra por PERTENENCIA, no por igualdad: un animal puede tener varias, y
+   * pedir "las preñadas" tiene que traer también a la que además está enferma.
+   */
+  condicion: CondicionCaballo | typeof SIN_NOVEDAD | null;
   /**
    * Deja SÓLO los animales marcados con estrella.
    *
@@ -46,12 +67,13 @@ export const CRITERIOS_VACIOS: CriteriosBusqueda = {
   potreroId: null,
   generacion: null,
   estado: null,
+  condicion: null,
   soloFavoritos: false,
 };
 
 /** Cuántos filtros hay puestos. El buscador NO cuenta: se ve solo. */
 export function contarFiltros(c: CriteriosBusqueda): number {
-  const selects = [c.categoria, c.sexo, c.potreroId, c.generacion, c.estado]
+  const selects = [c.categoria, c.sexo, c.potreroId, c.generacion, c.estado, c.condicion]
     .filter((v) => v !== null).length;
   return selects + (c.soloFavoritos ? 1 : 0);
 }
@@ -115,6 +137,16 @@ export function filtrarCaballos(
 
     if (criterios.generacion && c.generacion !== criterios.generacion) return false;
     if (criterios.estado && c.estado !== criterios.estado) return false;
+
+    // `?? []` porque la columna es nueva: los animales cargados antes de la
+    // migración la traen `undefined`, y sin normalizar no entrarían en "sin
+    // novedad" —que es exactamente lo que son—.
+    const condiciones = c.condiciones ?? [];
+    if (criterios.condicion === SIN_NOVEDAD) {
+      if (condiciones.length > 0) return false;
+    } else if (criterios.condicion && !condiciones.includes(criterios.condicion)) {
+      return false;
+    }
 
     return true;
   });

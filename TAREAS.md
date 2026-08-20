@@ -24,9 +24,27 @@ tienen que acomodar el disenio de la pagina en pc y movil
 
 ## pendiente gero
 
-- **APLICAR LA MIGRACIÓN `010_croquis.sql`.** Sin esto el croquis no guarda nada y el botón de subir foto falla. Crea la columna `caballos.croquis` y el PRIMER bucket de Storage del proyecto (`croquis`: privado, 5 MB, sólo PNG/JPG/WEBP) con sus cuatro policies. El bucket se crea desde el SQL — no hace falta tocar el dashboard.
-- **APLICAR LA MIGRACIÓN `011_potrero_desde.sql`.** Agrega `caballos.potrero_desde` y el trigger que la mantiene. Sin esto, la tarjeta "Días en potrero actual" de la ficha muestra un guión para todos los animales (no rompe nada, sólo no tiene el dato).
-- **APLICAR LA MIGRACIÓN `012_potranca.sql` ANTES DE DESPLEGAR EL FRONT.** Renombra POTRILLA → POTRANCA en el CHECK de `caballos.categoria` y en las filas existentes. El orden importa: si el front sale primero, cada alta o edición de una hembra joven falla con una violación de CHECK. Al revés no rompe nada.
+> **NO QUEDAN MIGRACIONES PENDIENTES.** Las 010 a la 014 se aplicaron y
+> verificaron el 20/08/2026 contra `badjjdcftdfjzigwnblg`:
+>
+> - `010` — `caballos.croquis` con su CHECK, y el bucket `croquis` **privado**
+>   (5 MB, PNG/JPG/WEBP) con sus cuatro policies.
+> - `011` — `caballos.potrero_desde` + el trigger. Los 4 animales con potrero
+>   quedaron con fecha y ninguno sin potrero quedó con una. **Ojo: se le
+>   corrigió el orden antes de aplicarla** (ver abajo).
+> - `012` — el CHECK de `caballos.categoria` ya dice POTRANCA y la única
+>   POTRILLA que había quedó migrada.
+> - `013` — `caballos.condicion` y los tres tipos de evento nuevos.
+>
+> **Corrección hecha sobre la 011 antes de aplicarla:** el relleno de
+> `potrero_desde` estaba DESPUÉS de crear el trigger, y el trigger lo anulaba.
+> Es BEFORE UPDATE y, cuando el potrero no cambió, pisa `NEW.potrero_desde` con
+> `OLD.potrero_desde` — que en ese momento es NULL. El UPDATE corría, no
+> fallaba, no avisaba, y dejaba la columna en NULL para todos: la ficha habría
+> mostrado un guión en "Días en potrero actual" para toda la hacienda, que es
+> justo lo que la migración venía a resolver. Se movió el relleno antes del
+> trigger.
+
 
 ### Grandes pendientes (arquitectura — orden de prioridad y conveniencia)
 

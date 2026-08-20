@@ -5,12 +5,14 @@
 // es capricho: esto es lo que hay que verificar (los números y los textos), y
 // se puede ejercitar desde un script sin abrir un visor de PDF.
 import { cargaCompacta } from './actividad';
-import { LABEL_CATEGORIA, formatoARS, LABEL_ESTADO } from './formato';
-import { tipoMovimientoDeEvento } from './types';
+import { LABEL_CATEGORIA, LABEL_CONDICION, formatoARS, LABEL_ESTADO } from './formato';
+import { ordenarCondiciones, tipoMovimientoDeEvento } from './types';
 import type { ActividadItem } from './hooks/useActividad';
+import { SIN_NOVEDAD } from './busqueda';
 import type {
   Caballo,
   CategoriaCaballo,
+  CondicionCaballo,
   Evento,
   MovimientoCaja,
   SexoCaballo,
@@ -215,6 +217,7 @@ export function descripcionHacienda(
     categoria: CategoriaCaballo | null;
     sexo: SexoCaballo | null;
     generacion: string | null;
+    condicion: CondicionCaballo | typeof SIN_NOVEDAD | null;
     soloFavoritos: boolean;
   },
   nombrePotrero: string | null,
@@ -225,6 +228,14 @@ export function descripcionHacienda(
   if (criterios.sexo) filtros.push(`Sexo: ${criterios.sexo === 'MACHO' ? 'Macho' : 'Hembra'}`);
   if (nombrePotrero) filtros.push(`Potrero: ${nombrePotrero}`);
   if (criterios.generacion) filtros.push(`Generación: ${criterios.generacion}`);
+  // "Sin novedad" se declara con esas palabras y no como "Condición: ninguna":
+  // quien recibe la planilla tiene que entender que se filtró, no leerlo como
+  // que el filtro estaba vacío.
+  if (criterios.condicion === SIN_NOVEDAD) {
+    filtros.push('Condición: sin novedad');
+  } else if (criterios.condicion) {
+    filtros.push(`Condición: ${LABEL_CONDICION[criterios.condicion]}`);
+  }
   // Va declarado como cualquier otro filtro: un listado de 3 animales que no
   // dice que son sólo los marcados se lee como si el campo tuviera 3.
   if (criterios.soloFavoritos) filtros.push('Sólo favoritos');
@@ -257,7 +268,7 @@ export function datosDeFicha(
 ): [string, string][] {
   const g = (v: string | null | undefined) => (v && v !== '' ? v : '—');
 
-  return [
+  const filas: [string, string][] = [
     ['Categoría', LABEL_CATEGORIA[caballo.categoria]],
     ['Sexo', caballo.sexo === 'MACHO' ? 'Macho' : 'Hembra'],
     ['Generación', g(caballo.generacion)],
@@ -271,6 +282,24 @@ export function datosDeFicha(
     ['Alta en el sistema', extra.altaEnSistema],
     ['Estado', LABEL_ESTADO[caballo.estado]],
   ];
+
+  // Las condiciones van como fila propia y SÓLO si hay alguna. No se escribe "sin
+  // novedad" cuando la columna está vacía: los animales cargados antes de la
+  // migración 013 la tienen en null sin que nadie haya afirmado que están
+  // sanos, y un informe que lo dijera estaría inventando un dato. Misma regla
+  // que el guión de la ficha frente a un 0 fabricado.
+  //
+  // A diferencia de la pantalla —donde la condición REEMPLAZA al estado en un
+  // único badge— acá van las dos: un PDF es un documento que se lee entero, no
+  // una fila de lista donde hay que elegir qué entra.
+  const condiciones = ordenarCondiciones(caballo.condiciones);
+  if (condiciones.length > 0) {
+    // Todas en una fila, separadas por coma: son pocas y caben. Una fila por
+    // condición haría que la tabla del PDF cambiara de alto según el animal.
+    filas.push(['Condición', condiciones.map((c) => LABEL_CONDICION[c]).join(', ')]);
+  }
+
+  return filas;
 }
 
 /** Padre, madre y —según el origen— receptora y dador. */
