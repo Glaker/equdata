@@ -1,0 +1,22 @@
+/* Sólo el hover de la tira de días: el resto de los colores de esta pantalla
+   van inline porque dependen de estado (día activo). El hover no puede ir
+   inline (no hay pseudo-clases en `style`), así que necesita esta hoja
+   aparte, con transición leve para que el cambio no se sienta brusco. */
+.diaCelda {
+  transition: background-color 150ms ease;
+}
+
+.diaCelda:not([data-activo]):hover {
+  background-color: var(--mantine-color-marino-2);
+}
+
+/* El checkbox de "completar tarea" no tenía ninguna señal de que se puede
+   tocar más allá del cursor — Mantine no le pone hover por defecto. Va en
+   verde y no en marino: es la acción de "esto se terminó", y el verde es el
+   color que la app ya usa para "al día / hecho" (sanidad, indicadores de
+   Inicio). La transición ya viene declarada por Mantine en el propio
+   elemento, así que sale suave gratis. */
+.checkboxInput:hover {
+  border-color: var(--mantine-color-verde-6);
+  background-color: var(--mantine-color-verde-0);
+}

@@ -1,3 +1,56 @@
+## Hecho — rediseño de Agenda: tira de días + línea de tiempo (22/08/2026) — Pilar
+
+Primera dirección visual de tres que se armaron con la skill de diseño, elegida
+por Pilar. Extiende el patrón que ya tenía Agenda (fila + selector de
+período), no lo reemplaza.
+
+- **Tira de días** arriba del buscador: 7 días con flechas para moverse de
+  semana en semana, tocar un día filtra la agenda a ese día. Dice el mes/año
+  de la semana visible (decidido por el jueves, mismo criterio que ISO 8601
+  para semanas a caballo entre meses). `MESES` salió de `periodo.ts` a
+  exportado para no duplicar la tabla de nombres en español otra vez.
+- **Línea de tiempo real**: un punto de color a la izquierda de cada tarea
+  (color de urgencia — vencida/próxima/programada, gris si está completada),
+  unido por una línea vertical a la siguiente tarea del MISMO día — no cruza
+  al día siguiente, para no sugerir que el hilo sigue.
+- **Tarjetas con fondo teñido** rojo/naranja cuando la tarea está vencida o
+  próxima a vencer, mismo criterio de "fondo teñido = significado" que ya usa
+  el resto de la app.
+- **Encabezados por día** ("Hoy", "Martes 18/08/2026"), reusando
+  `etiquetaDeDia()` de `actividad.ts` — no se duplicó la lógica de agrupar.
+- **Sacada una redundancia real**: al tocar un día en la tira, el filtro de
+  abajo pasaba a "Día" y abría un SEGUNDO campo de fecha diciendo lo mismo.
+  Se sacó `'dia'` de las opciones que Agenda le pasa a `SelectorPeriodo`, y de
+  paso se corrigió el componente compartido para que ese campo sólo aparezca
+  si la granularidad está reelmente ofrecida (antes dependía sólo de
+  `valor.tipo`, así que el estado podía llegar en "día" desde afuera —como
+  hace la tira— y abrir el campo aunque no estuviera en las opciones).
+- **Checkbox de completar con hover verde** (antes no tenía ninguna señal de
+  que se podía tocar) + `Tooltip` que dice "Marcar como completada/pendiente".
+- **Notificación al completar una tarea**, con botón "Deshacer" adentro:
+  antes no avisaba nada (inconsistente con crear/borrar, que sí avisan), y si
+  tenías activo "Mostrar solo pendientes" la tarea desaparecía de la lista sin
+  ningún rastro de a dónde fue ni cómo deshacerlo. Fondo verde oscuro a
+  propósito, para que se note entre las notificaciones comunes.
+- **"Mostrar solo tareas pendientes" pasó a cajita dorada** (checkbox +
+  texto, toda la caja clickeable): el dorado la distingue de todo el marino
+  que ya domina el resto de la pantalla, mismo criterio de color que "Sólo
+  favoritos" en Hacienda.
+- **Contador** ("N tareas" / "N de M tareas" con filtro puesto), mismo
+  criterio que "Mostrando N de M" en Hacienda.
+
+**Para discutir con el equipo:** la línea de tiempo es un layout hecho a
+mano en `AgendaView.tsx`, no con `ItemLista` — no encaja en el patrón de
+filas porque la línea que conecta los puntos tiene que cruzar el espacio
+entre tarjetas. Hoy la única excepción documentada a "`ItemLista` es la
+única forma de listar" es el Registro de actividad (y Potreros, con
+`Table`). Si esto se queda así, es una tercera excepción y CLAUDE.md dice
+que hay que discutirla de nuevo, no darla por sentada.
+
+**Sin probar en el navegador por otra persona ni en celular real** — todo lo
+de arriba se verificó a mano en desktop en esta sesión (`tsc`, `lint`, `build`
+limpios en cada paso), falta la pasada de responsive.
+
 ## Hecho — los filtros de Hacienda vuelven detrás de un botón (20/08/2026) — Gero
 
 Una sola línea de controles, igual en escritorio y en celular: **buscador ·

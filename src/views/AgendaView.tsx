@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   ActionIcon,
   Badge,
+  Box,
   Button,
   Center,
   Checkbox,
@@ -9,23 +10,28 @@ import {
   Loader,
   Modal,
   NumberInput,
+  Paper,
   Select,
   Stack,
   Text,
   TextInput,
   Textarea,
   Title,
+  Tooltip,
 } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import { notifications } from '@mantine/notifications';
 import dayjs from 'dayjs';
-import { IconPlus, IconSearch, IconTrash, IconX } from '@tabler/icons-react';
+import {
+  IconChevronLeft, IconChevronRight, IconPlus, IconSearch, IconTrash, IconX,
+} from '@tabler/icons-react';
 import { useAgenda } from '../hooks/useAgenda';
 import { useCaballos } from '../hooks/useCaballos';
-import ItemLista, { Lista } from '../components/ItemLista';
 import SelectorPeriodo from '../components/SelectorPeriodo';
+import { etiquetaDeDia } from '../actividad';
 import { coincideEnCampos } from '../formato';
-import { enRango, periodoInicial, rangoDePeriodo } from '../periodo';
+import { MESES, enRango, lunesDeLaSemana, periodoInicial, rangoDePeriodo } from '../periodo';
+import classes from './AgendaView.module.css';
 import { esquemaTarea, sinError, validar } from '../validaciones';
 import type { ErroresCampo } from '../validaciones';
 import {
@@ -42,6 +48,10 @@ interface Props {
   /** Abre el modal de alta al montar: atajo "Nueva tarea" desde Inicio. */
   abrirNuevaTarea?: boolean;
 }
+
+// Igual que en actividad.ts: escritos a mano y no con toLocaleDateString,
+// para no depender de qué locale tenga instalado el navegador que abre.
+const DIAS_CORTOS = ['DOM', 'LUN', 'MAR', 'MIE', 'JUE', 'VIE', 'SAB'];
 
 function AgendaView({ campoId, abrirNuevaTarea }: Props) {
   const { tareas, loading, fetchAgenda, addTarea, toggleCompletado, deleteTarea } = useAgenda();
@@ -61,12 +71,28 @@ function AgendaView({ campoId, abrirNuevaTarea }: Props) {
   // filtrara al mes, la tarea del 3 del mes que viene desaparecería, que es
   // justo la que hay que tener presente.
   const [periodo, setPeriodo] = useState(() => periodoInicial('todas'));
+  // Semana que muestra la tira de días de arriba. Independiente del filtro de
+  // período: la tira es un atajo para pararse en un día puntual, no reemplaza
+  // "Semana" ni "Todas".
+  const [anclaTira, setAnclaTira] = useState(() => lunesDeLaSemana(dayjs()));
 
+  const hoy = dayjs().format('YYYY-MM-DD');
+  const diaSeleccionado = periodo.tipo === 'dia' ? periodo.dia : hoy;
+  // A qué mes pertenece la semana visible en la tira: decide el jueves, el
+  // mismo criterio con el que ISO 8601 resuelve una semana a caballo entre
+  // dos meses (o dos años, en la última semana de diciembre).
+  const mesDeLaTira = anclaTira.add(3, 'day');
   const rango = rangoDePeriodo(periodo);
   const hayBusqueda = busqueda.trim() !== '';
   const hayFiltro = hayBusqueda || periodo.tipo !== 'todas';
 
-  const visibles = (soloPendientes ? tareas.filter((t) => !t.completado) : tareas)
+  // Base antes de período y búsqueda: contra esto se compara "N de M", igual
+  // que "Mostrando N de M" en Hacienda — el criterio de abajo ("sólo
+  // pendientes") sigue contando, porque es el que decide qué universo se está
+  // mirando; período y búsqueda son los que recortan DENTRO de ese universo.
+  const baseTareas = soloPendientes ? tareas.filter((t) => !t.completado) : tareas;
+
+  const visibles = baseTareas
     .filter((t) => enRango(t.fecha_programada, rango))
     // El buscador respeta el checkbox de arriba: si está tildado "sólo
     // pendientes", buscar no trae las que ya cumpliste. Para eso se destilda.
@@ -137,8 +163,55 @@ function AgendaView({ campoId, abrirNuevaTarea }: Props) {
   };
 
   const handleToggle = async (t: AgendaItem) => {
-    const ok = await toggleCompletado(t.id, !t.completado);
-    if (ok) void fetchAgenda(campoId);
+    const completando = !t.completado;
+    const ok = await toggleCompletado(t.id, completando);
+    if (!ok) return;
+    void fetchAgenda(campoId);
+
+    // Sólo al completar: con "Mostrar solo pendientes" activo (el default),
+    // la tarea desaparece de la lista en el acto y hasta ahora no quedaba
+    // ningún aviso ni forma rápida de deshacerlo si fue un toque de más.
+    // Al volver a marcarla pendiente no hace falta nada de esto: reaparece
+    // sola, que es la dirección "buena" y no confunde a nadie.
+    if (completando) {
+      // Id propio y no el que devuelve `notifications.show(...)`: el botón
+      // de "Deshacer" vive DENTRO del mensaje y necesita el id para poder
+      // cerrar la notificación sola, pero a esa altura el valor de retorno
+      // todavía no existiría — con un id fijo, no hace falta esperarlo.
+      const idAviso = `agenda-completada-${t.id}`;
+      notifications.show({
+        id: idAviso,
+        // Fondo verde OSCURO y no el relleno clarito por defecto de Mantine:
+        // el aviso por default se pierde entre las notificaciones comunes, y
+        // éste tiene una acción adentro (Deshacer) que hay que poder ver de
+        // reojo, no leer con atención.
+        styles: {
+          root: {
+            backgroundColor: 'var(--mantine-color-verde-7)',
+            borderColor: 'var(--mantine-color-verde-8)',
+          },
+        },
+        message: (
+          <Group justify="space-between" wrap="nowrap" gap="sm">
+            <Text size="sm" c="white" fw={600}>Tarea completada</Text>
+            <Button
+              size="xs"
+              variant="white"
+              color="verde"
+              onClick={async () => {
+                await toggleCompletado(t.id, false);
+                void fetchAgenda(campoId);
+                notifications.hide(idAviso);
+              }}
+            >
+              Deshacer
+            </Button>
+          </Group>
+        ),
+        color: 'verde',
+        autoClose: 6000,
+      });
+    }
   };
 
   const handleEliminar = async (id: string) => {
@@ -158,6 +231,76 @@ function AgendaView({ campoId, abrirNuevaTarea }: Props) {
             Nueva tarea
           </Button>
         </Group>
+
+        {/* Tira de días: atajo para pararse en un día puntual sin abrir el
+            almanaque del selector de período. Clickear un día filtra la
+            agenda a ese día ("dia" de EstadoPeriodo); las flechas mueven la
+            semana visible sin tocar el filtro. */}
+        <Paper
+          withBorder radius="md" p={3}
+          style={{
+            background: 'var(--mantine-color-marino-1)',
+            borderColor: 'var(--mantine-color-marino-2)',
+          }}
+        >
+          <Text ta="center" size="xs" fw={700} c="marino.7" tt="capitalize" py={2}>
+            {MESES[mesDeLaTira.month()]} {mesDeLaTira.year()}
+          </Text>
+          <Group gap={4} wrap="nowrap">
+            <ActionIcon
+              variant="subtle" color="marino"
+              onClick={() => setAnclaTira((a) => a.subtract(7, 'day'))}
+              aria-label="Semana anterior"
+            >
+              <IconChevronLeft size={18} />
+            </ActionIcon>
+            <Group gap={4} wrap="nowrap" style={{ flex: 1 }}>
+              {Array.from({ length: 7 }, (_, i) => {
+                const dia = anclaTira.add(i, 'day');
+                const fecha = dia.format('YYYY-MM-DD');
+                const activo = fecha === diaSeleccionado;
+                return (
+                  <Box
+                    key={fecha}
+                    className={classes.diaCelda}
+                    data-activo={activo ? '' : undefined}
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => setPeriodo(periodoInicial('dia', dia))}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        setPeriodo(periodoInicial('dia', dia));
+                      }
+                    }}
+                    style={{
+                      flex: 1,
+                      textAlign: 'center',
+                      padding: '4px 4px',
+                      borderRadius: 6,
+                      cursor: 'pointer',
+                      background: activo ? 'var(--mantine-color-marino-6)' : undefined,
+                    }}
+                  >
+                    <Text size="xs" fw={600} c={activo ? 'white' : 'marino.7'}>
+                      {DIAS_CORTOS[dia.day()]}
+                    </Text>
+                    <Text size="sm" fw={activo ? 700 : 600} c={activo ? 'white' : undefined}>
+                      {dia.format('D')}
+                    </Text>
+                  </Box>
+                );
+              })}
+            </Group>
+            <ActionIcon
+              variant="subtle" color="marino"
+              onClick={() => setAnclaTira((a) => a.add(7, 'day'))}
+              aria-label="Semana siguiente"
+            >
+              <IconChevronRight size={18} />
+            </ActionIcon>
+          </Group>
+        </Paper>
 
         <TextInput
           placeholder="Buscar tarea, tipo o animal"
@@ -180,15 +323,64 @@ function AgendaView({ campoId, abrirNuevaTarea }: Props) {
           <SelectorPeriodo
             valor={periodo}
             onChange={setPeriodo}
-            opciones={['todas', 'hoy', 'semana', 'dia']}
+            // 'dia' no se ofrece acá: la tira de días de arriba ya cumple
+            // ese rol (elegir un día puntual), y ofrecerlo también acá
+            // abriría un segundo campo de fecha diciendo lo mismo.
+            opciones={['todas', 'hoy', 'semana']}
           />
-          <Checkbox
-            size="lg"
-            label="Mostrar solo pendientes"
-            checked={soloPendientes}
-            onChange={(e) => setSoloPendientes(e.currentTarget.checked)}
-          />
+          {/* Cajita clickeable entera, en dorado (el acento de marca — la
+              barra de arriba y el selector de al lado ya son marino, así
+              que este filtro necesita OTRO color para distinguirse). El
+              checkbox queda `readOnly`: el toggle lo maneja la cajita
+              entera para no duplicar el cambio si tocás justo el
+              cuadradito (bubbling + onChange propio a la vez). */}
+          <Paper
+            withBorder
+            radius="md"
+            px="xs"
+            py={4}
+            role="button"
+            tabIndex={0}
+            onClick={() => setSoloPendientes((v) => !v)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                setSoloPendientes((v) => !v);
+              }
+            }}
+            style={{
+              cursor: 'pointer',
+              background: soloPendientes ? 'var(--mantine-color-dorado-0)' : undefined,
+              borderColor: soloPendientes ? 'var(--mantine-color-dorado-4)' : undefined,
+            }}
+          >
+            <Group gap={6} wrap="nowrap">
+              <Checkbox
+                size="sm"
+                color="dorado"
+                checked={soloPendientes}
+                readOnly
+                aria-hidden
+                tabIndex={-1}
+                style={{ pointerEvents: 'none' }}
+              />
+              <Text size="sm" fw={600} c={soloPendientes ? 'dorado.8' : 'dimmed'}>
+                Mostrar solo tareas pendientes
+              </Text>
+            </Group>
+          </Paper>
         </Group>
+
+        {/* Mismo criterio que "Mostrando N de M" en Hacienda: sin este
+            número, entrar con un filtro puesto y ver dos tareas no distingue
+            "es todo lo que hay" de "hay más, pero filtrado". */}
+        {!loading && baseTareas.length > 0 && (
+          <Text size="sm" c="dimmed">
+            {hayFiltro
+              ? `${visibles.length} de ${baseTareas.length} tareas`
+              : `${visibles.length} tarea${visibles.length === 1 ? '' : 's'}`}
+          </Text>
+        )}
 
         {loading ? (
           <Center py="xl"><Loader /></Center>
@@ -216,55 +408,116 @@ function AgendaView({ campoId, abrirNuevaTarea }: Props) {
             </Stack>
           </Center>
         ) : (
-          <Lista>
-            {visibles.map((t) => {
+          <Stack gap={0}>
+            {visibles.map((t, i) => {
               const urg = urgenciaTarea(t);
+              // Un encabezado por día ("Hoy", "Martes 18/08/2026") en vez de
+              // repetir la fecha en cada fila: mismo criterio que el Registro
+              // de actividad, reusando su etiqueta para que "Hoy" y "Ayer"
+              // signifiquen lo mismo en toda la app.
+              const nuevoDia = i === 0 || visibles[i - 1].fecha_programada !== t.fecha_programada;
+              // La línea sólo une tareas del MISMO día: cruzar el encabezado
+              // del día siguiente sugeriría que ese día sigue el hilo de éste.
+              const siguiente = visibles[i + 1];
+              const sigueLaLinea = siguiente?.fecha_programada === t.fecha_programada;
+              // Color del punto: la urgencia ya es un semáforo confiable en
+              // toda la app. El tipo NO se usa acá porque es texto libre
+              // (agenda.tipo) y pintarlo por categoría inventaría una que no
+              // existe en la base.
+              const colorPunto = t.completado ? 'gray.4' : `${colorUrgencia[urg]}.6`;
+              const tinte = !t.completado
+                ? (urg === 'vencida' ? 'red' : urg === 'proxima' ? 'orange' : undefined)
+                : undefined;
+
               return (
-                <ItemLista
-                  key={t.id}
-                  primario={t.titulo}
-                  tachado={t.completado}
-                  badges={
-                    <>
-                      {!t.completado && (
-                        <Badge color={colorUrgencia[urg]} variant="light">
-                          {labelUrgencia[urg]}
-                        </Badge>
-                      )}
-                      {t.tipo && (
-                        <Badge color="marino" variant="outline">{t.tipo}</Badge>
-                      )}
-                    </>
-                  }
-                  secundario={
-                    `${dayjs(t.fecha_programada + 'T00:00:00').format('DD/MM/YYYY')}`
-                    + ` · ${textoCountdown(t)}`
-                    + (t.caballos?.nombre ? ` · ${t.caballos.nombre}` : '')
-                  }
-                  terciario={t.descripcion ?? undefined}
-                  izquierda={
-                    <Checkbox
-                      // 44px reales de área de toque: el input es el target,
-                      // el padding alrededor no lo sería.
-                      size="2.75rem"
-                      radius="sm"
-                      checked={t.completado}
-                      onChange={() => handleToggle(t)}
-                      aria-label={t.completado ? 'Marcar como pendiente' : 'Marcar como completada'}
-                    />
-                  }
-                  derecha={
-                    <ActionIcon
-                      variant="subtle" color="red"
-                      onClick={() => handleEliminar(t.id)} aria-label="Eliminar tarea"
+                <div key={t.id}>
+                  {nuevoDia && (
+                    <Text fw={700} size="sm" c="dimmed" mt={i === 0 ? 0 : 'md'} mb={6}>
+                      {etiquetaDeDia(t.fecha_programada, hoy)}
+                    </Text>
+                  )}
+                  <Group align="stretch" gap="sm" wrap="nowrap">
+                    {/* Riel de la línea de tiempo: un punto por tarea, unido
+                        al siguiente mientras sea del mismo día. */}
+                    <Stack
+                      align="center" gap={4}
+                      style={{ flexShrink: 0, paddingTop: 20, width: 12 }}
                     >
-                      <IconTrash size={20} />
-                    </ActionIcon>
-                  }
-                />
+                      <Box
+                        style={{
+                          width: 12, height: 12, borderRadius: '50%', flexShrink: 0,
+                          background: `var(--mantine-color-${colorPunto.replace('.', '-')})`,
+                        }}
+                      />
+                      {sigueLaLinea && (
+                        <Box style={{ width: 2, flex: 1, background: 'var(--mantine-color-gray-2)' }} />
+                      )}
+                    </Stack>
+
+                    <Paper
+                      withBorder radius="md" p="sm" mb={10}
+                      style={{
+                        flex: 1, minWidth: 0,
+                        background: tinte ? `var(--mantine-color-${tinte}-0)` : undefined,
+                        borderLeft: tinte ? `3px solid var(--mantine-color-${tinte}-6)` : undefined,
+                      }}
+                    >
+                      <Group wrap="nowrap" gap="sm" align="center">
+                        <Tooltip
+                          label={t.completado ? 'Marcar como pendiente' : 'Marcar como completada'}
+                          openDelay={300}
+                        >
+                          <Checkbox
+                            // 44px reales de área de toque: el input es el
+                            // target, el padding alrededor no lo sería.
+                            size="2.75rem"
+                            radius="sm"
+                            color="verde"
+                            checked={t.completado}
+                            onChange={() => handleToggle(t)}
+                            aria-label={t.completado ? 'Marcar como pendiente' : 'Marcar como completada'}
+                            classNames={{ input: classes.checkboxInput }}
+                          />
+                        </Tooltip>
+                        <Box style={{ flex: 1, minWidth: 0 }}>
+                          <Group gap={8} wrap="wrap">
+                            <Text
+                              fw={700}
+                              c={t.completado ? 'dimmed' : undefined}
+                              td={t.completado ? 'line-through' : undefined}
+                            >
+                              {t.titulo}
+                            </Text>
+                            {!t.completado && (
+                              <Badge color={colorUrgencia[urg]} variant="light">
+                                {labelUrgencia[urg]}
+                              </Badge>
+                            )}
+                            {t.tipo && (
+                              <Badge color="marino" variant="outline">{t.tipo}</Badge>
+                            )}
+                          </Group>
+                          <Text size="sm" c="dimmed">
+                            {textoCountdown(t)}
+                            {t.caballos?.nombre ? ` · ${t.caballos.nombre}` : ''}
+                          </Text>
+                          {t.descripcion && (
+                            <Text size="sm" c="dimmed">{t.descripcion}</Text>
+                          )}
+                        </Box>
+                        <ActionIcon
+                          variant="subtle" color="red"
+                          onClick={() => handleEliminar(t.id)} aria-label="Eliminar tarea"
+                        >
+                          <IconTrash size={20} />
+                        </ActionIcon>
+                      </Group>
+                    </Paper>
+                  </Group>
+                </div>
               );
             })}
-          </Lista>
+          </Stack>
         )}
       </Stack>
 

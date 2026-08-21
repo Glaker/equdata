@@ -1,0 +1,48 @@
+/* Mismo patrón que TabsSeccion.module.css: selectores duplicados
+   (`.control.control`) para subir la especificidad a 0-2-0 y ganarle a las
+   clases de Mantine sin depender del orden en que se cargan las hojas de
+   estilo, y `[data-active]` para distinguir el segmento seleccionado.
+
+   Mantine fija el color de fondo del root y el separador con reglas propias
+   declaradas DIRECTAMENTE sobre esos mismos elementos (no heredadas) — subir
+   la especificidad ahí no alcanza porque no es una pelea de herencia, es una
+   pelea entre dos reglas sobre el mismo elemento. Por eso van con `!important`
+   en esos dos puntos puntuales; el resto (hover, transición) no lo necesita
+   porque Mantine no declara nada ahí. */
+
+.root.root {
+  background-color: var(--mantine-color-marino-1) !important;
+}
+
+/* El divisor entre segmentos ya existe (withItemsBorders, prendido por
+   default) y lee esta variable DESDE EL PROPIO control, no desde el root:
+   sin `!important` acá, la declaración de Mantine sobre el mismo elemento le
+   gana a cualquier cosa puesta más arriba en el árbol. */
+.control.control {
+  --separator-color: var(--mantine-color-marino-3) !important;
+  transition: background-color 150ms ease;
+}
+
+/* El indicador (el segmento seleccionado) se queda oscuro a propósito: es la
+   única señal de "acá estás parado" y tiene que contrastar fuerte contra el
+   resto, que ahora es bien clarito. */
+.indicator.indicator {
+  background-color: var(--mantine-color-marino-6) !important;
+  transition: background-color 150ms ease;
+}
+
+.label.label {
+  color: var(--mantine-color-marino-7);
+  font-weight: 600;
+}
+
+.label.label[data-active] {
+  color: var(--mantine-color-white);
+}
+
+/* Sólo el segmento NO seleccionado se oscurece al pasar el mouse, y apenas:
+   un cambio leve alcanza para avisar "esto se puede tocar" sin competir con
+   el indicador, que es la señal fuerte. */
+.control.control:not([data-active]):hover {
+  background-color: var(--mantine-color-marino-2);
+}
