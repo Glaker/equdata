@@ -38,6 +38,29 @@ período), no lo reemplaza.
   favoritos" en Hacienda.
 - **Contador** ("N tareas" / "N de M tareas" con filtro puesto), mismo
   criterio que "Mostrando N de M" en Hacienda.
+- **El nombre del caballo, clickeable → lleva a su ficha** (`onVerFicha`,
+  mismo gesto que ya tiene el Registro de actividad, con
+  `abrirFicha(id, 'agenda')` en `App.tsx` para que "Volver" te devuelva a
+  Agenda y no a Hacienda). Ahorra la búsqueda manual en Hacienda antes de
+  atender a un animal.
+- **Sanidad vencida integrada en la pantalla**, no sólo en la campana y el
+  dashboard: bloque propio arriba de las tareas, con el mismo `sanidad.ts`
+  que ya usan Inicio y la campana (nada nuevo del lado de datos). **Arranca
+  PLEGADO** — el primer intento lo mostraba siempre expandido y arriba de
+  todo, y quedó claro en el camino que eso rompe el mismo criterio que ya
+  usa la campana ("un aviso agregado, no uno por animal, para no tapar las
+  tareas del día") y los paneles de Inicio (arrancan plegados). Corregido:
+  un resumen ("N prácticas vencidas" + "Ver detalle") que se despliega al
+  tocarlo, con las tarjetas individuales adentro, cada una con el mismo link
+  a la ficha del punto anterior. Respeta el buscador, no el período (no
+  tiene una fecha programada real). Los caballos inactivos (vendido/muerto/
+  eliminado) quedan afuera solos, por el mismo filtro `esCaballoActivo()`
+  que se usa en toda la app — no hizo falta ningún caso especial.
+- **`flexShrink: 0`** agregado a las flechas de la tira, el checkbox y el
+  tacho de cada tarea — sin esto, en una pantalla angosta con contenido
+  largo el flexbox por defecto los podía comprimir por debajo de los 44px
+  de área de toque. Mismo resguardo que ya usa `ItemLista` en sus slots
+  `izquierda`/`derecha`, que este layout a mano no heredaba solo.
 
 **Para discutir con el equipo:** la línea de tiempo es un layout hecho a
 mano en `AgendaView.tsx`, no con `ItemLista` — no encaja en el patrón de
@@ -47,9 +70,10 @@ entre tarjetas. Hoy la única excepción documentada a "`ItemLista` es la
 `Table`). Si esto se queda así, es una tercera excepción y CLAUDE.md dice
 que hay que discutirla de nuevo, no darla por sentada.
 
-**Sin probar en el navegador por otra persona ni en celular real** — todo lo
-de arriba se verificó a mano en desktop en esta sesión (`tsc`, `lint`, `build`
-limpios en cada paso), falta la pasada de responsive.
+**Probado por Pilar en varios anchos de celular (modelos predefinidos del
+inspector) y anduvo bien**, con los `flexShrink` de arriba agregados
+después de una revisión de código puntual. Sigue faltando que lo pruebe
+otra persona y un celular real.
 
 ## Hecho — los filtros de Hacienda vuelven detrás de un botón (20/08/2026) — Gero
 

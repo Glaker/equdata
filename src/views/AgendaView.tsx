@@ -6,6 +6,7 @@ import {
   Button,
   Center,
   Checkbox,
+  Collapse,
   Group,
   Loader,
   Modal,
@@ -18,18 +19,23 @@ import {
   Textarea,
   Title,
   Tooltip,
+  UnstyledButton,
 } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import { notifications } from '@mantine/notifications';
 import dayjs from 'dayjs';
 import {
-  IconChevronLeft, IconChevronRight, IconPlus, IconSearch, IconTrash, IconX,
+  IconChevronDown, IconChevronLeft, IconChevronRight, IconPlus, IconSearch, IconTrash, IconX,
 } from '@tabler/icons-react';
 import { useAgenda } from '../hooks/useAgenda';
 import { useCaballos } from '../hooks/useCaballos';
+import { useSanidad } from '../hooks/useSanidad';
 import SelectorPeriodo from '../components/SelectorPeriodo';
 import { etiquetaDeDia } from '../actividad';
 import { coincideEnCampos } from '../formato';
+import {
+  LABEL_SANIDAD, calcularSanidad, soloVencidas, textoAtraso,
+} from '../sanidad';
 import { MESES, enRango, lunesDeLaSemana, periodoInicial, rangoDePeriodo } from '../periodo';
 import classes from './AgendaView.module.css';
 import { esquemaTarea, sinError, validar } from '../validaciones';
@@ -47,15 +53,22 @@ interface Props {
   campoId: string;
   /** Abre el modal de alta al montar: atajo "Nueva tarea" desde Inicio. */
   abrirNuevaTarea?: boolean;
+  /**
+   * Abre la ficha del animal. Mismo gesto que ya aprendió el usuario en el
+   * Registro de actividad: el nombre del caballo en la tarea lleva a su
+   * ficha, no sólo lo nombra.
+   */
+  onVerFicha: (caballoId: string) => void;
 }
 
 // Igual que en actividad.ts: escritos a mano y no con toLocaleDateString,
 // para no depender de qué locale tenga instalado el navegador que abre.
 const DIAS_CORTOS = ['DOM', 'LUN', 'MAR', 'MIE', 'JUE', 'VIE', 'SAB'];
 
-function AgendaView({ campoId, abrirNuevaTarea }: Props) {
+function AgendaView({ campoId, abrirNuevaTarea, onVerFicha }: Props) {
   const { tareas, loading, fetchAgenda, addTarea, toggleCompletado, deleteTarea } = useAgenda();
   const { caballos, fetchCaballos } = useCaballos();
+  const { eventosSanidad, fetchSanidad } = useSanidad();
 
   useEffect(() => {
     void fetchAgenda(campoId);
@@ -63,6 +76,10 @@ function AgendaView({ campoId, abrirNuevaTarea }: Props) {
 
   useEffect(() => {
     void fetchCaballos(campoId);
+  }, [campoId]);
+
+  useEffect(() => {
+    void fetchSanidad(campoId);
   }, [campoId]);
 
   const [soloPendientes, setSoloPendientes] = useState(true);
@@ -86,6 +103,16 @@ function AgendaView({ campoId, abrirNuevaTarea }: Props) {
   const hayBusqueda = busqueda.trim() !== '';
   const hayFiltro = hayBusqueda || periodo.tipo !== 'todas';
 
+  // Sanidad vencida: se deriva del historial de eventos, no de una tarea que
+  // alguien cargó — por eso NO respeta el filtro de período (no tiene una
+  // fecha programada propia, es un estado que sigue vigente hasta que se
+  // registre el evento) pero SÍ el buscador, por la misma razón que todo lo
+  // demás en la app: quien busca "Trueno" espera encontrar todo lo de Trueno,
+  // no sólo sus tareas manuales.
+  const vencidasSanidad = soloVencidas(
+    calcularSanidad(caballos.filter(esCaballoActivo), eventosSanidad),
+  ).filter((v) => coincideEnCampos(busqueda, [v.caballoNombre, LABEL_SANIDAD[v.tipo]]));
+
   // Base antes de período y búsqueda: contra esto se compara "N de M", igual
   // que "Mostrando N de M" en Hacienda — el criterio de abajo ("sólo
   // pendientes") sigue contando, porque es el que decide qué universo se está
@@ -104,6 +131,11 @@ function AgendaView({ campoId, abrirNuevaTarea }: Props) {
     });
 
   const [modalOpened, { open: openModal, close: closeModal }] = useDisclosure();
+  // Arranca plegada, mismo criterio que los paneles de alerta de Inicio: la
+  // sanidad vencida importa, pero mostrada expandida y siempre arriba de las
+  // tareas le gana el primer vistazo al día de hoy — exactamente lo que la
+  // campana de notificaciones ya evita agrupando el aviso en uno solo.
+  const [sanidadAbierta, { toggle: toggleSanidad }] = useDisclosure(false);
 
   // Solo al montar: si el usuario llegó desde el atajo de Inicio, que ya
   // aparezca el formulario en vez de obligarlo a buscar el botón.
@@ -251,6 +283,7 @@ function AgendaView({ campoId, abrirNuevaTarea }: Props) {
               variant="subtle" color="marino"
               onClick={() => setAnclaTira((a) => a.subtract(7, 'day'))}
               aria-label="Semana anterior"
+              style={{ flexShrink: 0 }}
             >
               <IconChevronLeft size={18} />
             </ActionIcon>
@@ -296,6 +329,7 @@ function AgendaView({ campoId, abrirNuevaTarea }: Props) {
               variant="subtle" color="marino"
               onClick={() => setAnclaTira((a) => a.add(7, 'day'))}
               aria-label="Semana siguiente"
+              style={{ flexShrink: 0 }}
             >
               <IconChevronRight size={18} />
             </ActionIcon>
@@ -382,6 +416,100 @@ function AgendaView({ campoId, abrirNuevaTarea }: Props) {
           </Text>
         )}
 
+        {/* Sanidad vencida: lo que NADIE se acordó de cargar, al lado de lo
+            que alguien sí cargó (las tareas de abajo). Arranca PLEGADA —
+            mismo criterio que los paneles de alerta de Inicio y que el
+            aviso agregado de la campana: importa, pero mostrada expandida
+            de entrada le gana el primer vistazo a las tareas de hoy. */}
+        {vencidasSanidad.length > 0 && (
+          <Paper
+            withBorder radius="md" p="sm"
+            style={{
+              borderColor: 'var(--mantine-color-red-3)',
+              background: 'var(--mantine-color-red-0)',
+            }}
+          >
+            {/* Todo el encabezado es área de toque, no sólo la flecha. */}
+            <UnstyledButton onClick={toggleSanidad} aria-expanded={sanidadAbierta} style={{ width: '100%' }}>
+              <Group justify="space-between" wrap="nowrap">
+                <Group gap="xs" wrap="nowrap">
+                  <Badge color="red" circle>{vencidasSanidad.length}</Badge>
+                  <Text fw={700} c="red.7">
+                    {vencidasSanidad.length === 1
+                      ? 'Práctica sanitaria vencida'
+                      : 'Prácticas sanitarias vencidas'}
+                  </Text>
+                </Group>
+                {/* Con sólo la flecha no queda claro que el bloque entero se
+                    puede tocar para desplegar — el texto lo dice con todas
+                    las letras, y cambia solo según el estado. */}
+                <Group gap={4} wrap="nowrap" style={{ flexShrink: 0 }}>
+                  <Text size="sm" fw={500} c="red.5">
+                    {sanidadAbierta ? 'Ocultar detalle' : 'Ver detalle'}
+                  </Text>
+                  <IconChevronDown
+                    size={18}
+                    stroke={2}
+                    aria-hidden
+                    style={{
+                      transition: 'transform 150ms ease',
+                      transform: sanidadAbierta ? 'rotate(180deg)' : undefined,
+                    }}
+                  />
+                </Group>
+              </Group>
+            </UnstyledButton>
+
+            <Collapse in={sanidadAbierta}>
+              <Stack gap={0} pt="sm">
+                {vencidasSanidad.map((v, i) => (
+              <Group key={`${v.caballoId}-${v.tipo}`} align="stretch" gap="sm" wrap="nowrap">
+                <Stack
+                  align="center" gap={4}
+                  style={{ flexShrink: 0, paddingTop: 20, width: 12 }}
+                >
+                  <Box
+                    style={{
+                      width: 12, height: 12, borderRadius: '50%', flexShrink: 0,
+                      background: 'var(--mantine-color-red-6)',
+                    }}
+                  />
+                  {i < vencidasSanidad.length - 1 && (
+                    <Box style={{ width: 2, flex: 1, background: 'var(--mantine-color-gray-2)' }} />
+                  )}
+                </Stack>
+
+                <Paper
+                  withBorder radius="md" p="sm" mb={10}
+                  onClick={() => onVerFicha(v.caballoId)}
+                  style={{
+                    flex: 1, minWidth: 0, cursor: 'pointer',
+                    // Blanco y no red-0: el contenedor entero ya es red-0
+                    // ahora, y con el mismo tono las tarjetas se mezclaban
+                    // con el fondo y perdían la forma de tarjeta.
+                    background: 'var(--mantine-color-white)',
+                    borderLeft: '3px solid var(--mantine-color-red-6)',
+                  }}
+                >
+                  <Group justify="space-between" wrap="nowrap" gap="sm">
+                    <Box style={{ minWidth: 0 }}>
+                      <Text fw={700} c="marino.6" truncate>{v.caballoNombre}</Text>
+                      <Text size="sm" c="dimmed">
+                        {LABEL_SANIDAD[v.tipo]} vencida {textoAtraso(v.diasDesde ?? 0)}
+                      </Text>
+                    </Box>
+                    <Badge color="red" variant="light" style={{ flexShrink: 0 }}>
+                      Vencida
+                    </Badge>
+                  </Group>
+                </Paper>
+              </Group>
+                ))}
+              </Stack>
+            </Collapse>
+          </Paper>
+        )}
+
         {loading ? (
           <Center py="xl"><Loader /></Center>
         ) : visibles.length === 0 ? (
@@ -463,22 +591,29 @@ function AgendaView({ campoId, abrirNuevaTarea }: Props) {
                       }}
                     >
                       <Group wrap="nowrap" gap="sm" align="center">
-                        <Tooltip
-                          label={t.completado ? 'Marcar como pendiente' : 'Marcar como completada'}
-                          openDelay={300}
-                        >
-                          <Checkbox
-                            // 44px reales de área de toque: el input es el
-                            // target, el padding alrededor no lo sería.
-                            size="2.75rem"
-                            radius="sm"
-                            color="verde"
-                            checked={t.completado}
-                            onChange={() => handleToggle(t)}
-                            aria-label={t.completado ? 'Marcar como pendiente' : 'Marcar como completada'}
-                            classNames={{ input: classes.checkboxInput }}
-                          />
-                        </Tooltip>
+                        {/* `flexShrink: 0` en el wrapper: sin esto, en una
+                            pantalla angosta con un título largo el checkbox
+                            se puede comprimir por debajo de 44px — mismo
+                            resguardo que ya usa `ItemLista` en su slot
+                            `izquierda`. */}
+                        <Box style={{ flexShrink: 0 }}>
+                          <Tooltip
+                            label={t.completado ? 'Marcar como pendiente' : 'Marcar como completada'}
+                            openDelay={300}
+                          >
+                            <Checkbox
+                              // 44px reales de área de toque: el input es el
+                              // target, el padding alrededor no lo sería.
+                              size="2.75rem"
+                              radius="sm"
+                              color="verde"
+                              checked={t.completado}
+                              onChange={() => handleToggle(t)}
+                              aria-label={t.completado ? 'Marcar como pendiente' : 'Marcar como completada'}
+                              classNames={{ input: classes.checkboxInput }}
+                            />
+                          </Tooltip>
+                        </Box>
                         <Box style={{ flex: 1, minWidth: 0 }}>
                           <Group gap={8} wrap="wrap">
                             <Text
@@ -499,7 +634,26 @@ function AgendaView({ campoId, abrirNuevaTarea }: Props) {
                           </Group>
                           <Text size="sm" c="dimmed">
                             {textoCountdown(t)}
-                            {t.caballos?.nombre ? ` · ${t.caballos.nombre}` : ''}
+                            {t.caballos?.nombre && (
+                              <>
+                                {' · '}
+                                {/* Mismo gesto que el Registro de actividad: el
+                                    nombre del animal lleva a su ficha, no sólo
+                                    lo nombra. `stopPropagation` no hace falta
+                                    acá — a diferencia del checkbox y el
+                                    tacho, esta fila no tiene un onClick
+                                    propio del que haya que escaparle. */}
+                                <Text
+                                  component="span"
+                                  c="marino.6"
+                                  fw={600}
+                                  style={{ cursor: 'pointer' }}
+                                  onClick={() => onVerFicha(t.caballo_id!)}
+                                >
+                                  {t.caballos.nombre}
+                                </Text>
+                              </>
+                            )}
                           </Text>
                           {t.descripcion && (
                             <Text size="sm" c="dimmed">{t.descripcion}</Text>
@@ -508,6 +662,7 @@ function AgendaView({ campoId, abrirNuevaTarea }: Props) {
                         <ActionIcon
                           variant="subtle" color="red"
                           onClick={() => handleEliminar(t.id)} aria-label="Eliminar tarea"
+                          style={{ flexShrink: 0 }}
                         >
                           <IconTrash size={20} />
                         </ActionIcon>
