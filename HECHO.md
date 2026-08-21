@@ -1,3 +1,35 @@
+## Hecho — editar tarea en Agenda (21/08/2026) — Pilar
+
+- **Se puede editar una tarea de la agenda.** Antes solo existían alta, tildar
+  completado y borrar — si te equivocabas la fecha o el título, la única
+  salida era borrar y volver a cargarla de cero.
+- **Se reusa el mismo modal de "Nueva tarea"**, con un estado `editandoId`
+  (`null` = alta): al tocar el lápiz de una fila se precarga el formulario con
+  los datos de esa tarea y el título del modal pasa a "Editar tarea"; al
+  guardar, `handleGuardarTarea` llama `updateTarea` en vez de `addTarea`.
+  "Nueva tarea" resetea `editandoId` a `null` antes de abrir, así no arrastra
+  datos de una edición cancelada.
+- **`updateTarea` en `useAgenda.ts`**, mismo patrón que `addTarea` /
+  `toggleCompletado`: un `UPDATE` acotado por `.eq('id', id)`.
+- Ícono de lápiz nuevo al lado del tacho ya existente, en `derecha` de
+  `ItemLista`.
+- No tocó `types.ts` ni migraciones — autocontenido en el hook y la vista.
+  `tsc`, `lint` (2 errores preexistentes, sin nuevos) y `build` sin cambios.
+- Probado a mano en el navegador: alta, edición con y sin animal asignado,
+  cancelar sin dejar cambios a medias, tarea completada editable, y la
+  trazabilidad con Inicio, la campana de notificaciones y la ficha del
+  caballo (la campana filtra las tareas `futura` — al empujar la fecha de una
+  tarea `próxima` lejos, el aviso desaparece solo, sin quedar duplicado).
+- **Quedó afuera a propósito, sin justificación de uso real:** duplicar
+  tarea. Se pensó como parche para la falta de recurrencia, pero el caso de
+  "recordar la próxima vacunación" ya lo resuelve solo `sanidad.ts` a partir
+  del historial de eventos, y el caso de "misma tarea para varios animales"
+  no es cómo se usa el campo `caballo_id` (opcional) en la práctica. No se
+  construyó nada especulativo.
+- **Hueco encontrado y no resuelto (para el backlog):** el Resumen de la
+  ficha del caballo muestra "próxima tarea" como texto plano
+  (`ficha.ts:126`), sin link a Agenda. Sería un PR aparte.
+
 ## Hecho — los filtros de Hacienda vuelven detrás de un botón (20/08/2026) — Gero
 
 Una sola línea de controles, igual en escritorio y en celular: **buscador ·
