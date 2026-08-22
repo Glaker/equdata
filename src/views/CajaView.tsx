@@ -18,6 +18,7 @@ import {
 } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import { notifications } from '@mantine/notifications';
+import dayjs from 'dayjs';
 import { IconFileTypePdf, IconPlus, IconSearch, IconX } from '@tabler/icons-react';
 import { useCaja } from '../hooks/useCaja';
 import ItemLista, { Lista } from '../components/ItemLista';
@@ -89,7 +90,9 @@ function CajaView({ campoId, nombreCampo }: Props) {
   const [modalOpened, { open: openModal, close: closeModal }] = useDisclosure();
   const [mForm, setMForm] = useState({
     tipo: 'INGRESO' as 'INGRESO' | 'EGRESO',
-    fecha: new Date().toISOString().split('T')[0],
+    // Fecha local con dayjs, nunca `toISOString()`: pasadas las 21hs el ISO
+    // (UTC) ya está en el día siguiente y precargaba una fecha equivocada.
+    fecha: dayjs().format('YYYY-MM-DD'),
     categoria: '',
     detalle: '',
     monto: '' as string,
@@ -150,7 +153,7 @@ function CajaView({ campoId, nombreCampo }: Props) {
       notifications.show({ message: 'Movimiento registrado', color: 'verde' });
       closeModal();
       setMForm({
-        tipo: 'INGRESO', fecha: new Date().toISOString().split('T')[0],
+        tipo: 'INGRESO', fecha: dayjs().format('YYYY-MM-DD'),
         categoria: '', detalle: '', monto: '',
       });
       void fetchMovimientos(campoId);

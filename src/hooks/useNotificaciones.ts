@@ -123,7 +123,9 @@ export function useNotificaciones() {
           ? '1 práctica sanitaria vencida'
           : `${vencidasSanidad.length} prácticas sanitarias vencidas`,
         detalle: `La más atrasada: ${vencidasSanidad[0].caballoNombre}.`,
-        fecha: new Date().toISOString().slice(0, 10),
+        // Fecha local, no `toISOString()`: pasadas las 21hs el ISO ya está en
+        // el día siguiente.
+        fecha: dayjs().format('YYYY-MM-DD'),
       }];
 
       // El límite es el del DUEÑO del campo, no el del usuario logueado.
@@ -165,7 +167,7 @@ export function useNotificaciones() {
               ? 'Llegaste al límite de animales del plan'
               : 'Te estás acercando al límite del plan',
             detalle: `${actual} de ${limite} animales cargados.`,
-            fecha: new Date().toISOString().slice(0, 10),
+            fecha: hoy,
           }];
         }
 
