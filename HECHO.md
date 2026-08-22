@@ -1,3 +1,80 @@
+## Hecho — rediseño de Agenda: tira de días + línea de tiempo (22/08/2026) — Pilar
+
+Primera dirección visual de tres que se armaron con la skill de diseño, elegida
+por Pilar. Extiende el patrón que ya tenía Agenda (fila + selector de
+período), no lo reemplaza.
+
+- **Tira de días** arriba del buscador: 7 días con flechas para moverse de
+  semana en semana, tocar un día filtra la agenda a ese día. Dice el mes/año
+  de la semana visible (decidido por el jueves, mismo criterio que ISO 8601
+  para semanas a caballo entre meses). `MESES` salió de `periodo.ts` a
+  exportado para no duplicar la tabla de nombres en español otra vez.
+- **Línea de tiempo real**: un punto de color a la izquierda de cada tarea
+  (color de urgencia — vencida/próxima/programada, gris si está completada),
+  unido por una línea vertical a la siguiente tarea del MISMO día — no cruza
+  al día siguiente, para no sugerir que el hilo sigue.
+- **Tarjetas con fondo teñido** rojo/naranja cuando la tarea está vencida o
+  próxima a vencer, mismo criterio de "fondo teñido = significado" que ya usa
+  el resto de la app.
+- **Encabezados por día** ("Hoy", "Martes 18/08/2026"), reusando
+  `etiquetaDeDia()` de `actividad.ts` — no se duplicó la lógica de agrupar.
+- **Sacada una redundancia real**: al tocar un día en la tira, el filtro de
+  abajo pasaba a "Día" y abría un SEGUNDO campo de fecha diciendo lo mismo.
+  Se sacó `'dia'` de las opciones que Agenda le pasa a `SelectorPeriodo`, y de
+  paso se corrigió el componente compartido para que ese campo sólo aparezca
+  si la granularidad está reelmente ofrecida (antes dependía sólo de
+  `valor.tipo`, así que el estado podía llegar en "día" desde afuera —como
+  hace la tira— y abrir el campo aunque no estuviera en las opciones).
+- **Checkbox de completar con hover verde** (antes no tenía ninguna señal de
+  que se podía tocar) + `Tooltip` que dice "Marcar como completada/pendiente".
+- **Notificación al completar una tarea**, con botón "Deshacer" adentro:
+  antes no avisaba nada (inconsistente con crear/borrar, que sí avisan), y si
+  tenías activo "Mostrar solo pendientes" la tarea desaparecía de la lista sin
+  ningún rastro de a dónde fue ni cómo deshacerlo. Fondo verde oscuro a
+  propósito, para que se note entre las notificaciones comunes.
+- **"Mostrar solo tareas pendientes" pasó a cajita dorada** (checkbox +
+  texto, toda la caja clickeable): el dorado la distingue de todo el marino
+  que ya domina el resto de la pantalla, mismo criterio de color que "Sólo
+  favoritos" en Hacienda.
+- **Contador** ("N tareas" / "N de M tareas" con filtro puesto), mismo
+  criterio que "Mostrando N de M" en Hacienda.
+- **El nombre del caballo, clickeable → lleva a su ficha** (`onVerFicha`,
+  mismo gesto que ya tiene el Registro de actividad, con
+  `abrirFicha(id, 'agenda')` en `App.tsx` para que "Volver" te devuelva a
+  Agenda y no a Hacienda). Ahorra la búsqueda manual en Hacienda antes de
+  atender a un animal.
+- **Sanidad vencida integrada en la pantalla**, no sólo en la campana y el
+  dashboard: bloque propio arriba de las tareas, con el mismo `sanidad.ts`
+  que ya usan Inicio y la campana (nada nuevo del lado de datos). **Arranca
+  PLEGADO** — el primer intento lo mostraba siempre expandido y arriba de
+  todo, y quedó claro en el camino que eso rompe el mismo criterio que ya
+  usa la campana ("un aviso agregado, no uno por animal, para no tapar las
+  tareas del día") y los paneles de Inicio (arrancan plegados). Corregido:
+  un resumen ("N prácticas vencidas" + "Ver detalle") que se despliega al
+  tocarlo, con las tarjetas individuales adentro, cada una con el mismo link
+  a la ficha del punto anterior. Respeta el buscador, no el período (no
+  tiene una fecha programada real). Los caballos inactivos (vendido/muerto/
+  eliminado) quedan afuera solos, por el mismo filtro `esCaballoActivo()`
+  que se usa en toda la app — no hizo falta ningún caso especial.
+- **`flexShrink: 0`** agregado a las flechas de la tira, el checkbox y el
+  tacho de cada tarea — sin esto, en una pantalla angosta con contenido
+  largo el flexbox por defecto los podía comprimir por debajo de los 44px
+  de área de toque. Mismo resguardo que ya usa `ItemLista` en sus slots
+  `izquierda`/`derecha`, que este layout a mano no heredaba solo.
+
+**Para discutir con el equipo:** la línea de tiempo es un layout hecho a
+mano en `AgendaView.tsx`, no con `ItemLista` — no encaja en el patrón de
+filas porque la línea que conecta los puntos tiene que cruzar el espacio
+entre tarjetas. Hoy la única excepción documentada a "`ItemLista` es la
+única forma de listar" es el Registro de actividad (y Potreros, con
+`Table`). Si esto se queda así, es una tercera excepción y CLAUDE.md dice
+que hay que discutirla de nuevo, no darla por sentada.
+
+**Probado por Pilar en varios anchos de celular (modelos predefinidos del
+inspector) y anduvo bien**, con los `flexShrink` de arriba agregados
+después de una revisión de código puntual. Sigue faltando que lo pruebe
+otra persona y un celular real.
+
 ## Hecho — editar tarea en Agenda (21/08/2026) — Pilar
 
 - **Se puede editar una tarea de la agenda.** Antes solo existían alta, tildar

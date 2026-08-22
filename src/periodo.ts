@@ -110,7 +110,11 @@ export function enRango(fecha: string, rango: RangoFechas | null): boolean {
   return fecha >= rango.desde && fecha <= rango.hasta;
 }
 
-const MESES = [
+// Exportado: se reusa donde haga falta nombrar un mes en español sin
+// depender de qué locale tenga cargado dayjs (no se llama `dayjs.locale('es')`
+// en ningún lado, sólo se importa el archivo del locale para el calendario de
+// Mantine).
+export const MESES = [
   'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
   'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre',
 ];

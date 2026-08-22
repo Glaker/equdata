@@ -511,7 +511,11 @@ function App() {
           )
         ) : vistaEfectiva === 'agenda' ? (
           campoId ? (
-            <AgendaView campoId={campoId} abrirNuevaTarea={agendaConModal} />
+            <AgendaView
+              campoId={campoId}
+              abrirNuevaTarea={agendaConModal}
+              onVerFicha={(id) => abrirFicha(id, 'agenda')}
+            />
           ) : (
             <Center py="xl"><Text c="dimmed">Seleccioná un campo.</Text></Center>
           )

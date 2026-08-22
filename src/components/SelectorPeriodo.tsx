@@ -21,6 +21,7 @@ import {
   volverAHoy,
 } from '../periodo';
 import type { EstadoPeriodo, TipoPeriodo } from '../periodo';
+import classes from './SelectorPeriodo.module.css';
 
 interface Props {
   valor: EstadoPeriodo;
@@ -78,9 +79,19 @@ function SelectorPeriodo({ valor, onChange, opciones, calendario }: Props) {
           onChange={(v) => onChange({ ...valor, tipo: v as TipoPeriodo })}
           data={opciones.map((o) => ({ value: o, label: ETIQUETA_TIPO[o] }))}
           aria-label="Período"
+          color="marino"
+          classNames={{
+            root: classes.root, indicator: classes.indicator,
+            label: classes.label, control: classes.control,
+          }}
         />
 
-        {valor.tipo === 'mes' && (
+        {/* `opciones.includes(...)` y no sólo `valor.tipo === ...`: el estado
+            puede llegar en 'dia' desde AFUERA (la tira de días de Agenda
+            pone el filtro en 'dia' sin pasar por este control), y en ese
+            caso este campo sería un segundo selector de fecha compitiendo
+            con el que ya lo puso ahí — mismo dato, dos controles a la vista. */}
+        {opciones.includes('mes') && valor.tipo === 'mes' && (
           <TextInput
             type="month"
             aria-label="Mes"
@@ -90,11 +101,12 @@ function SelectorPeriodo({ valor, onChange, opciones, calendario }: Props) {
           />
         )}
 
-        {valor.tipo === 'dia' && (
+        {opciones.includes('dia') && valor.tipo === 'dia' && (
           <TextInput
             type="date"
-            aria-label="Fecha"
-            w={170}
+            label="Ver tareas de este día"
+            aria-label="Elegir un día para ver sus tareas"
+            w={200}
             value={valor.dia}
             onChange={(e) => onChange({ ...valor, dia: e.currentTarget.value })}
           />
@@ -199,6 +211,11 @@ function SelectorPeriodo({ valor, onChange, opciones, calendario }: Props) {
               onChange={(v) => onChange(cambiarTipoDePeriodo(valor, v as TipoPeriodo))}
               data={granularidades.map((o) => ({ value: o, label: ETIQUETA_TIPO[o] }))}
               aria-label="Ver por día, semana o mes"
+              color="marino"
+              classNames={{
+                root: classes.root, indicator: classes.indicator,
+                label: classes.label, control: classes.control,
+              }}
             />
           )}
 
