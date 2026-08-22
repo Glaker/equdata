@@ -52,6 +52,26 @@ export function useAgenda() {
     return true;
   };
 
+  const updateTarea = async (id: string, payload: AddTareaPayload): Promise<boolean> => {
+    const { error } = await supabase
+      .from('agenda')
+      .update({
+        titulo: payload.titulo,
+        descripcion: payload.descripcion || null,
+        fecha_programada: payload.fecha_programada,
+        tipo: payload.tipo || null,
+        caballo_id: payload.caballo_id || null,
+        dias_anticipacion: payload.dias_anticipacion,
+      })
+      .eq('id', id);
+
+    if (error) {
+      notifications.show({ color: 'red', message: error.message });
+      return false;
+    }
+    return true;
+  };
+
   const toggleCompletado = async (id: string, completado: boolean): Promise<boolean> => {
     const { error } = await supabase
       .from('agenda')
@@ -75,5 +95,5 @@ export function useAgenda() {
     return true;
   };
 
-  return { tareas, loading, fetchAgenda, addTarea, toggleCompletado, deleteTarea };
+  return { tareas, loading, fetchAgenda, addTarea, updateTarea, toggleCompletado, deleteTarea };
 }

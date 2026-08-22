@@ -19,7 +19,7 @@ import {
 import { useDisclosure } from '@mantine/hooks';
 import { notifications } from '@mantine/notifications';
 import dayjs from 'dayjs';
-import { IconPlus, IconSearch, IconTrash, IconX } from '@tabler/icons-react';
+import { IconPencil, IconPlus, IconSearch, IconTrash, IconX } from '@tabler/icons-react';
 import { useAgenda } from '../hooks/useAgenda';
 import { useCaballos } from '../hooks/useCaballos';
 import ItemLista, { Lista } from '../components/ItemLista';
@@ -44,7 +44,7 @@ interface Props {
 }
 
 function AgendaView({ campoId, abrirNuevaTarea }: Props) {
-  const { tareas, loading, fetchAgenda, addTarea, toggleCompletado, deleteTarea } = useAgenda();
+  const { tareas, loading, fetchAgenda, addTarea, updateTarea, toggleCompletado, deleteTarea } = useAgenda();
   const { caballos, fetchCaballos } = useCaballos();
 
   useEffect(() => {
@@ -95,12 +95,38 @@ function AgendaView({ campoId, abrirNuevaTarea }: Props) {
   });
   const [tSaving, setTSaving] = useState(false);
   const [tErrores, setTErrores] = useState<ErroresCampo>({});
+  // null = alta; con id, el modal edita esa tarea en vez de crear una nueva.
+  const [editandoId, setEditandoId] = useState<string | null>(null);
 
   // Editar un campo borra su error: dejarlo en rojo mientras el usuario lo
   // corrige hace pensar que no se arregla con nada.
   const setCampo = <K extends keyof typeof tForm>(key: K, val: (typeof tForm)[K]) => {
     setTForm((p) => ({ ...p, [key]: val }));
     setTErrores((prev) => sinError(prev, key as string));
+  };
+
+  const handleAbrirNueva = () => {
+    setEditandoId(null);
+    setTErrores({});
+    setTForm({
+      titulo: '', descripcion: '', fecha_programada: dayjs().format('YYYY-MM-DD'),
+      tipo: '', caballo_id: null, dias_anticipacion: '3',
+    });
+    openModal();
+  };
+
+  const handleAbrirEdicion = (t: AgendaItem) => {
+    setEditandoId(t.id);
+    setTErrores({});
+    setTForm({
+      titulo: t.titulo,
+      descripcion: t.descripcion ?? '',
+      fecha_programada: t.fecha_programada,
+      tipo: t.tipo ?? '',
+      caballo_id: t.caballo_id ?? null,
+      dias_anticipacion: String(t.dias_anticipacion ?? 3),
+    });
+    openModal();
   };
 
   const handleGuardarTarea = async () => {
@@ -114,7 +140,7 @@ function AgendaView({ campoId, abrirNuevaTarea }: Props) {
     setTErrores({});
     setTSaving(true);
     // Los datos ya vienen recortados y con los vacíos en null.
-    const ok = await addTarea({
+    const payload = {
       establecimiento_id: campoId,
       titulo: resultado.datos.titulo,
       descripcion: resultado.datos.descripcion ?? undefined,
@@ -122,12 +148,14 @@ function AgendaView({ campoId, abrirNuevaTarea }: Props) {
       tipo: resultado.datos.tipo ?? undefined,
       caballo_id: resultado.datos.caballo_id,
       dias_anticipacion: resultado.datos.dias_anticipacion,
-    });
+    };
+    const ok = editandoId ? await updateTarea(editandoId, payload) : await addTarea(payload);
     setTSaving(false);
 
     if (ok) {
-      notifications.show({ message: 'Tarea creada', color: 'verde' });
+      notifications.show({ message: editandoId ? 'Tarea actualizada' : 'Tarea creada', color: 'verde' });
       closeModal();
+      setEditandoId(null);
       setTForm({
         titulo: '', descripcion: '', fecha_programada: dayjs().format('YYYY-MM-DD'),
         tipo: '', caballo_id: null, dias_anticipacion: '3',
@@ -154,7 +182,7 @@ function AgendaView({ campoId, abrirNuevaTarea }: Props) {
       <Stack gap="md">
         <Group justify="space-between">
           <Title order={4}>Agenda / Tareas</Title>
-          <Button leftSection={<IconPlus size={16} />} onClick={openModal}>
+          <Button leftSection={<IconPlus size={16} />} onClick={handleAbrirNueva}>
             Nueva tarea
           </Button>
         </Group>
@@ -254,12 +282,20 @@ function AgendaView({ campoId, abrirNuevaTarea }: Props) {
                     />
                   }
                   derecha={
-                    <ActionIcon
-                      variant="subtle" color="red"
-                      onClick={() => handleEliminar(t.id)} aria-label="Eliminar tarea"
-                    >
-                      <IconTrash size={20} />
-                    </ActionIcon>
+                    <Group gap={4} wrap="nowrap">
+                      <ActionIcon
+                        variant="subtle" color="marino"
+                        onClick={() => handleAbrirEdicion(t)} aria-label="Editar tarea"
+                      >
+                        <IconPencil size={20} />
+                      </ActionIcon>
+                      <ActionIcon
+                        variant="subtle" color="red"
+                        onClick={() => handleEliminar(t.id)} aria-label="Eliminar tarea"
+                      >
+                        <IconTrash size={20} />
+                      </ActionIcon>
+                    </Group>
                   }
                 />
               );
@@ -268,7 +304,7 @@ function AgendaView({ campoId, abrirNuevaTarea }: Props) {
         )}
       </Stack>
 
-      <Modal opened={modalOpened} onClose={closeModal} title="Nueva tarea">
+      <Modal opened={modalOpened} onClose={closeModal} title={editandoId ? 'Editar tarea' : 'Nueva tarea'}>
         <Stack gap="sm">
           <TextInput
             label="Título" required placeholder="Control veterinario"
