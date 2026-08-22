@@ -29,6 +29,23 @@
 - **Hueco encontrado y no resuelto (para el backlog):** el Resumen de la
   ficha del caballo muestra "próxima tarea" como texto plano
   (`ficha.ts:126`), sin link a Agenda. Sería un PR aparte.
+## Hecho — fecha local en vez de `toISOString()` en Caja y notificaciones (22/08/2026) — Pilar
+
+- **Bug:** `new Date().toISOString()` devuelve la fecha en UTC, no en horario de
+  Argentina (UTC-3). Entre las 21:00 y las 23:59 locales, el ISO ya está en el
+  día siguiente, así que el default de fecha quedaba adelantado un día.
+  Confirmado a mano: con el reloj en 22:38, el campo mostraba el día siguiente
+  antes del fix y el correcto después.
+- **`CajaView.tsx:92,153`** (default de fecha del modal de "Nuevo movimiento",
+  ya estaba anotado en TAREAS.md): reemplazado por `dayjs().format('YYYY-MM-DD')`,
+  mismo criterio que ya usan `FichaCaballoView` y `MiPlanView`.
+- **`useNotificaciones.ts:126,168`** (no estaba en TAREAS.md, mismo bug de raíz
+  encontrado al revisar): la fecha del aviso de sanidad vencida y del aviso de
+  límite de plan tenían el mismo problema. La segunda reusa la variable local
+  `hoy` que el archivo ya calculaba bien un poco más abajo, en vez de duplicar
+  el cálculo.
+- No tocó `types.ts` ni migraciones. `tsc`, `lint` (2 errores preexistentes,
+  sin nuevos) y `build` sin cambios.
 
 ## Hecho — los filtros de Hacienda vuelven detrás de un botón (20/08/2026) — Gero
 
