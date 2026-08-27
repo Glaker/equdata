@@ -1,6 +1,6 @@
 
 vayan diorectamente abajo en tareas para arrancar, pero resumidamente, 
-tienen que acomodar el disenio de la pagina en pc y movil
+tienen que acomodar el disenio de la pagina en pc y movil.
 
 
 
