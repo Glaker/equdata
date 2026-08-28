@@ -11,14 +11,16 @@
 // Las decisiones que quedaron abiertas están marcadas con "DECISIÓN PENDIENTE".
 import { z } from 'zod';
 import { normalizarTexto, soloDigitos } from './formato';
-import { esCaballoActivo } from './types';
+import { CALIFICACIONES, esCaballoActivo } from './types';
 import type {
   ActividadLabor,
   CategoriaCaballo,
   CondicionCaballo,
   EstadoCaballo,
+  EstadoReproductivo,
   OrigenCaballo,
   SexoCaballo,
+  TipoCaballo,
   TipoEvento,
 } from './types';
 
@@ -34,8 +36,16 @@ const valoresDe = <T extends string>(mapa: Record<T, true>): T[] =>
 export const SEXOS = valoresDe<SexoCaballo>({ MACHO: true, HEMBRA: true });
 
 export const CATEGORIAS = valoresDe<CategoriaCaballo>({
-  PADRILLO: true, CAPADO: true, YEGUA: true,
-  POTRILLO: true, POTRANCA: true, YEGUA_RECEPTORA: true,
+  AL_PIE: true, DESTETE: true, RECRIA: true, EN_DOMA: true,
+  NUEVO: true, TRAINING: true, TRABAJO: true, DESCANSO: true,
+});
+
+export const TIPOS = valoresDe<TipoCaballo>({
+  PADRILLO: true, CAPADO: true, MANADA: true, RECEPTORA: true,
+});
+
+export const ESTADOS_REPRODUCTIVOS = valoresDe<EstadoReproductivo>({
+  EN_SERVICIO: true, VACIA: true, 'PREÑADA': true,
 });
 
 export const ORIGENES = valoresDe<OrigenCaballo>({
@@ -43,7 +53,7 @@ export const ORIGENES = valoresDe<OrigenCaballo>({
 });
 
 export const CONDICIONES = valoresDe<CondicionCaballo>({
-  ENFERMO: true, LESIONADO: true, 'PREÑADA': true,
+  ENFERMO: true, LESIONADO: true,
 });
 
 /**
@@ -58,7 +68,9 @@ export const ACTIVIDADES = valoresDe<ActividadLabor>({
 
 export const TIPOS_EVENTO = valoresDe<TipoEvento>({
   VACUNACION: true, DESPARASITACION: true, ECOGRAFIA: true, TACTO: true,
-  'PREÑEZ': true, PARTO: true, DESTETE: true, DOMA: true, TRATAMIENTO: true,
+  'PREÑEZ': true, PARTO: true, SERVICIO: true,
+  DESTETE: true, INICIO_RECRIA: true, DOMA: true, FIN_DOMA: true,
+  TRATAMIENTO: true,
   ENFERMEDAD: true, LESION: true, ALTA_MEDICA: true,
   HERRADO: true, DENTADO: true, OTRO: true, BAJA: true, VENTA: true,
 });
@@ -78,6 +90,19 @@ const opcionEntre = <T extends string>(valores: T[], falta: string) =>
     .refine((v): v is T => (valores as string[]).includes(v), 'Valor inválido.');
 
 /**
+ * Select OPCIONAL. El vacío se guarda como NULL, nunca como "": la diferencia
+ * entre "sin calificar" y "calificado con una cadena vacía" tiene que llegar a
+ * la base, donde NULL significa "todavía no se sabe".
+ *
+ * Un valor que no está en la lista SIGUE siendo inválido: opcional es "podés no
+ * elegir", no "podés mandar cualquier cosa".
+ */
+const opcionEntreOpcional = <T extends string>(valores: T[]) =>
+  z.string()
+    .refine((v) => v === '' || (valores as string[]).includes(v), 'Valor inválido.')
+    .transform((v) => (v === '' ? null : (v as T)));
+
+/**
  * Texto obligatorio que NO admite números.
  *
  * Para campos que describen algo con palabras —pelaje, raza—: "Alazán" o
@@ -88,9 +113,18 @@ const opcionEntre = <T extends string>(valores: T[], falta: string) =>
 const textoObligatorio = (falta: string, max: number) =>
   z.string().trim().min(1, falta).max(max, `Máximo ${max} caracteres.`);
 
-const textoSinNumeros = (falta: string, max: number, queEs: string) =>
-  textoObligatorio(falta, max)
-    .refine((v) => !/[0-9]/.test(v), `${queEs} no puede tener números.`);
+/**
+ * Igual que el anterior pero se puede dejar vacío.
+ *
+ * El vacío se guarda como NULL, no como "": "no se cargó el pelaje" y "el
+ * pelaje es la cadena vacía" tienen que llegar distintos a la base. Lo que NO
+ * se afloja es la regla de fondo: si se escribe algo, sigue sin poder llevar
+ * números — un "3" adentro de un pelaje es un dedazo se cargue o no el campo.
+ */
+const textoSinNumerosOpcional = (max: number, queEs: string) =>
+  z.string().trim().max(max, `Máximo ${max} caracteres.`)
+    .refine((v) => !/[0-9]/.test(v), `${queEs} no puede tener números.`)
+    .transform((v) => (v === '' ? null : v));
 
 /** Texto libre: se recorta y el vacío se guarda como NULL, no como "". */
 const textoOpcional = (max: number) =>
@@ -142,18 +176,24 @@ const fechaObligatoria = (falta: string) =>
 /**
  * Fecha de nacimiento OBLIGATORIA, con la misma ventana que la opcional.
  *
- * OJO con la combinación: obligatoria + ventana de 20 años significa que un
- * animal comprado de más de 20 años no se puede cargar de ninguna manera. Si
- * aparece el caso, lo que hay que subir es ANIOS_HACIA_ATRAS.
+ * OPCIONAL desde el 27/08/2026. La ventana de 20 años sigue firme para lo que
+ * SÍ se carga: un año fuera de rango es un dedazo, no un animal.
+ *
+ * Que sea opcional además **destraba el caso que estaba anotado como riesgo**:
+ * hasta acá, un animal comprado de más de 20 años no se podía cargar de ninguna
+ * manera, porque la fecha era obligatoria y su año real caía fuera de la
+ * ventana. Ahora se carga sin fecha, que es la verdad —no se sabe cuándo
+ * nació— en vez de una fecha inventada para poder pasar de pantalla. Si el caso
+ * se vuelve frecuente, lo que hay que subir sigue siendo ANIOS_HACIA_ATRAS.
  */
-const fechaNacimientoObligatoria = () =>
+const fechaNacimientoOpcional = () =>
   z.string()
-    .min(1, 'La fecha de nacimiento es obligatoria.')
-    .regex(FORMATO_FECHA, 'Fecha inválida.')
+    .refine((v) => v === '' || FORMATO_FECHA.test(v), 'Fecha inválida.')
     .refine(
-      anioDeNacimiento,
+      (v) => v === '' || anioDeNacimiento(v),
       `El año de nacimiento tiene que estar entre ${NACIMIENTO_DESDE} y ${ANIO_ACTUAL}.`,
-    );
+    )
+    .transform((v) => (v === '' ? null : v));
 
 const idOpcional = () => z.uuid('Selección inválida.').nullable();
 
@@ -171,92 +211,131 @@ export const MICROCHIP_DIGITOS = 15;
  * una regla de negocio que cambió, no un detalle: si vuelve a haber criollos
  * sin chip, lo que hay que revisar es esta pieza.
  */
-const microchipObligatorio = z.string()
+/**
+ * Microchip OPCIONAL desde el 27/08/2026, y lo que sigue firme es el formato:
+ * si se carga, tienen que ser los 15 dígitos.
+ *
+ * Se guarda normalizado a dígitos aunque se tipee con puntos o guiones. Sin
+ * eso, el mismo chip cargado con distinta puntuación queda como dos chips
+ * distintos y el control de duplicados —que es la única razón por la que el
+ * formato importa— deja de servir.
+ *
+ * El vacío va a NULL y no a "": el control de duplicados compara chip contra
+ * chip, y con cadenas vacías dos animales sin chip se leerían como el mismo.
+ */
+const microchipOpcional = z.string()
   .transform(soloDigitos)
-  .refine((v) => v !== '', 'El microchip es obligatorio.')
   .refine(
     (v) => v === '' || v.length === MICROCHIP_DIGITOS,
     `El microchip debe tener ${MICROCHIP_DIGITOS} dígitos.`,
-  );
+  )
+  .transform((v) => (v === '' ? null : v));
 
 /**
- * Esquema del formulario de caballo, con TODOS los campos obligatorios.
+ * Esquema del formulario de caballo.
  *
- * No hay excepciones por lo que exista en el campo: si un caballo se carga sin
- * padre, sin madre o sin potrero, la ficha queda incompleta y la genealogía no
- * sirve para nada. Decisión de Tomás, tomada dos veces.
+ * Lo OBLIGATORIO quedó en lo que identifica y clasifica al animal: nombre,
+ * sexo, tipo, categoría y generación. Todo lo demás se puede completar
+ * después, porque un animal que entra al campo un sábado a la tarde tiene que
+ * poder quedar cargado aunque falte el pelaje o nadie tenga el lector de chips
+ * a mano — y un formulario que no deja guardar termina en un papel que después
+ * no se pasa nunca.
  *
- * CONSECUENCIA CONOCIDA: un establecimiento recién creado no tiene ningún
- * caballo cargado, así que el PRIMER animal no se puede dar de alta hasta que
- * haya un macho y una hembra para elegir como padres. Cuando aparezca el caso,
- * la salida es una opción explícita "Sin registro" en los selects, no aflojar
- * esta regla en silencio.
+ * **Opcional NO es "sin reglas".** Lo que se carga se sigue validando igual: el
+ * microchip tiene que tener sus 15 dígitos, el pelaje y la raza no pueden
+ * llevar números, y los duplicados se chequean cuando hay algo con qué
+ * comparar.
+ *
+ * La GENEALOGÍA es la excepción, desde el 27/08/2026: padre, madre, receptora
+ * y dador son OPCIONALES. La regla anterior los exigía siempre, con la
+ * consecuencia —anotada entonces como aceptada— de que en un campo sin
+ * animales el PRIMER caballo no se podía dar de alta, porque no había ningún
+ * macho para elegir como padre. El caso apareció de verdad (un campo que quedó
+ * con un solo animal, imposible de editar), y ahí quedó claro que la regla no
+ * protegía la genealogía sino que impedía que existiera. Decisión de Gero, que
+ * revierte la de Tomás.
+ *
+ * Lo que se sigue validando es la COHERENCIA de lo que sí se carga: el padre
+ * tiene que ser un macho y la madre una hembra. Eso vive en `resolverVinculo()`
+ * de `genealogia.ts`, que necesita la lista de caballos del campo y por eso va
+ * aparte del esquema — igual que `erroresDuplicados`.
  */
 export const esquemaCaballo = z.object({
   nombre: textoObligatorio('El nombre es obligatorio.', 80),
   sexo: opcionEntre(SEXOS, 'El sexo es obligatorio.'),
   categoria: opcionEntre(CATEGORIAS, 'La categoría es obligatoria.'),
-  tipo_origen: opcionEntre(ORIGENES, 'El tipo de origen es obligatorio.'),
-  fecha_nacimiento: fechaNacimientoObligatoria(),
-  pelaje: textoSinNumeros('El pelaje es obligatorio.', 60, 'El pelaje'),
-  raza: textoSinNumeros('La raza es obligatoria.', 60, 'La raza'),
+  tipo: opcionEntre(TIPOS, 'El tipo es obligatorio.'),
+  // La ÚNICA excepción opcional del alta además de las observaciones: a un
+  // potrillo al pie nadie le puede poner todavía una A, y exigirla garantiza
+  // que se cargue cualquier cosa para poder pasar de pantalla. Ver Calificacion
+  // en types.ts.
+  calificacion: opcionEntreOpcional(CALIFICACIONES),
+  tipo_origen: opcionEntreOpcional(ORIGENES),
+  fecha_nacimiento: fechaNacimientoOpcional(),
+  pelaje: textoSinNumerosOpcional(60, 'El pelaje'),
+  raza: textoSinNumerosOpcional(60, 'La raza'),
   generacion: textoObligatorio('La generación es obligatoria.', 20),
-  microchip: microchipObligatorio,
+  microchip: microchipOpcional,
   // Las observaciones NO entran: son notas libres, no un dato del animal.
   notas: textoOpcional(2000),
-  padre_id: idOpcional(),
-  madre_id: idOpcional(),
-  receptora_id: idOpcional(),
-  dador_id: idOpcional(),
+  // Los CUATRO vínculos genealógicos NO entran acá: desde la migración 017 se
+  // eligen o se escriben, y resolver cuál de las dos cosas quedó necesita la
+  // lista de caballos del campo, que el esquema no tiene ni debería tener. Van
+  // por `resolverVinculo()` en genealogia.ts, igual que los duplicados van por
+  // `erroresDuplicados`.
   potrero_id: idOpcional(),
 })
   .superRefine((valores, ctx) => {
     const falta = (campo: string, mensaje: string) =>
       ctx.addIssue({ code: 'custom', path: [campo], message: mensaje });
 
-    // Coherencia categoría/sexo.
+    // Coherencia tipo/sexo.
     //
     // OJO: Zod corre este bloque AUNQUE la validación de los campos de adentro
     // haya fallado, así que `sexo` puede llegar vacío. Sin este guard,
-    // CATEGORIAS_POR_SEXO[''] es undefined y revienta antes de que el usuario
-    // llegue a ver el error de "el sexo es obligatorio".
-    const categoriasDelSexo = CATEGORIAS_POR_SEXO[valores.sexo];
-    if (categoriasDelSexo && valores.categoria
-        && !categoriasDelSexo.includes(valores.categoria)) {
-      falta('categoria', valores.sexo === 'MACHO'
-        ? 'Un macho puede ser Padrillo, Capado o Potrillo.'
-        : 'Una hembra puede ser Yegua, Potranca o Yegua receptora.');
+    // TIPOS_POR_SEXO[''] es undefined y revienta antes de que el usuario llegue
+    // a ver el error de "el sexo es obligatorio".
+    //
+    // La CATEGORÍA ya no se valida contra el sexo: desde la migración 016 las
+    // ocho valen para los dos. Lo que quedó atado al sexo es el tipo.
+    const tiposDelSexo = TIPOS_POR_SEXO[valores.sexo];
+    if (tiposDelSexo && valores.tipo && !tiposDelSexo.includes(valores.tipo)) {
+      falta('tipo', valores.sexo === 'MACHO'
+        ? 'Un macho puede ser Padrillo o Capado.'
+        : 'Una hembra puede ser de Manada o Receptora.');
     }
 
-    if (!valores.potrero_id) falta('potrero_id', 'El potrero es obligatorio.');
-
-    // La genealogía se exige SÓLO por los campos que el formulario muestra
-    // para ese tipo de origen: un clon no tiene padre ni madre, y pedírselos
-    // sería exigir un dato que ni siquiera está en pantalla.
-    const origen = valores.tipo_origen;
-
-    if (origen === 'NATURAL' || origen === 'EMBRION') {
-      if (!valores.padre_id) falta('padre_id', 'El padre es obligatorio.');
-      if (!valores.madre_id) falta('madre_id', 'La madre es obligatoria.');
-    }
-    if (origen === 'EMBRION' && !valores.receptora_id) {
-      falta('receptora_id', 'La receptora es obligatoria.');
-    }
-    if ((origen === 'EMBRION' || origen === 'CLON') && !valores.dador_id) {
-      falta('dador_id', 'El dador es obligatorio.');
-    }
+    // La GENEALOGÍA ya NO se exige (decisión de Gero, 27/08/2026), y revierte
+    // la regla anterior de "padre y madre siempre obligatorios".
+    //
+    // El motivo es el que ya estaba anotado como consecuencia conocida y
+    // resultó bloqueante en la práctica: en un campo sin animales cargados no
+    // hay ningún macho para elegir como padre, así que el PRIMER animal no se
+    // podía dar de alta — y un campo que quedaba con un solo animal tampoco se
+    // podía editar. La regla no protegía la genealogía: impedía que existiera.
+    //
+    // Lo que SÍ se sigue validando es la coherencia de lo que se carga: el
+    // padre tiene que ser un macho y la madre una hembra. Eso vive en
+    // `resolverVinculo()` de genealogia.ts. Un vínculo cargado mal es un error;
+    // uno sin cargar es un dato que todavía no se sabe, y son cosas distintas.
+    //
   });
 
 /**
- * Qué categorías corresponden a cada sexo.
+ * Qué TIPOS corresponden a cada sexo.
  *
- * Las seis categorías del dominio están repartidas entre los dos sexos sin
- * superposición: si alguna vez se agrega una categoría neutra, esta tabla es
- * lo primero que hay que revisar. El script de verificación recorre las seis.
+ * Reemplaza a `CATEGORIAS_POR_SEXO`, que murió con la migración 016: la
+ * categoría dejó de depender del sexo —una yegua también entra en training y
+ * también descansa— y lo que sí depende es el tipo. Un macho está entero o
+ * castrado; una hembra es de manada o receptora.
+ *
+ * Los cuatro están repartidos sin superposición. La base lo valida además con
+ * un CHECK de dos columnas: esta tabla es la que da el mensaje entendible, el
+ * CHECK es el que lo garantiza cuando el camino no pasa por el formulario.
  */
-export const CATEGORIAS_POR_SEXO: Record<SexoCaballo, CategoriaCaballo[]> = {
-  MACHO: ['PADRILLO', 'CAPADO', 'POTRILLO'],
-  HEMBRA: ['YEGUA', 'POTRANCA', 'YEGUA_RECEPTORA'],
+export const TIPOS_POR_SEXO: Record<SexoCaballo, TipoCaballo[]> = {
+  MACHO: ['PADRILLO', 'CAPADO'],
+  HEMBRA: ['MANADA', 'RECEPTORA'],
 };
 
 /**
@@ -303,30 +382,6 @@ export function erroresDuplicados(
   return errores;
 }
 
-/**
- * Genealogía: `padre_id` sólo puede apuntar a un MACHO y `madre_id` sólo a una
- * HEMBRA (regla crítica de CLAUDE.md).
- *
- * Va como función y NO como parte del esquema Zod a propósito: necesita la
- * lista de caballos del campo, que el esquema no tiene ni debería tener. Los
- * Selects del formulario ya filtran por sexo, así que esto es el segundo
- * cinturón —cubre el caso de que un id llegue de otro lado.
- */
-export function erroresGenealogia(
-  valores: { padre_id: string | null; madre_id: string | null },
-  caballos: { id: string; sexo: SexoCaballo }[],
-): ErroresCampo {
-  const errores: ErroresCampo = {};
-  const sexoDe = (id: string) => caballos.find((c) => c.id === id)?.sexo;
-
-  if (valores.padre_id && sexoDe(valores.padre_id) === 'HEMBRA') {
-    errores.padre_id = 'El padre tiene que ser un macho.';
-  }
-  if (valores.madre_id && sexoDe(valores.madre_id) === 'MACHO') {
-    errores.madre_id = 'La madre tiene que ser una hembra.';
-  }
-  return errores;
-}
 
 // ---------------------------------------------------------------------------
 // Evento
@@ -366,6 +421,26 @@ export const esquemaTarea = z.object({
     .int('Tiene que ser un número entero.')
     .min(0, 'No puede ser negativo.')
     .max(MAX_ANTICIPACION, `Máximo ${MAX_ANTICIPACION} días.`),
+});
+
+// ---------------------------------------------------------------------------
+// Lotes
+// ---------------------------------------------------------------------------
+
+/**
+ * Un lote es un nombre y, si hace falta, una aclaración. Nada más.
+ *
+ * El nombre es lo ÚNICO obligatorio: un grupo de manejo sin nombre no se puede
+ * elegir en ningún desplegable. La descripción es opcional por la misma regla
+ * que las observaciones del animal — pedirla garantiza que se escriba
+ * cualquier cosa para pasar de pantalla.
+ *
+ * El nombre repetido NO se chequea acá: necesita los otros lotes del campo, así
+ * que va en `erroresLote()` de `lotes.ts`, igual que los duplicados de caballo.
+ */
+export const esquemaLote = z.object({
+  nombre: textoObligatorio('El nombre del lote es obligatorio.', 80),
+  descripcion: textoOpcional(2000),
 });
 
 // ---------------------------------------------------------------------------

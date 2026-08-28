@@ -5,14 +5,19 @@
 // es capricho: esto es lo que hay que verificar (los números y los textos), y
 // se puede ejercitar desde un script sin abrir un visor de PDF.
 import { cargaCompacta } from './actividad';
-import { LABEL_CATEGORIA, LABEL_CONDICION, formatoARS, LABEL_ESTADO } from './formato';
+import {
+  LABEL_CATEGORIA, LABEL_CONDICION, LABEL_ESTADO_REPRODUCTIVO, LABEL_TIPO,
+  formatoARS, LABEL_ESTADO, textoCategoria, textoOrigen,
+} from './formato';
 import { ordenarCondiciones, tipoMovimientoDeEvento } from './types';
 import type { ActividadItem } from './hooks/useActividad';
-import { SIN_NOVEDAD } from './busqueda';
+import { SIN_NOVEDAD, SIN_REGISTRO } from './busqueda';
 import type {
   Caballo,
+  Calificacion,
   CategoriaCaballo,
   CondicionCaballo,
+  EstadoReproductivo,
   Evento,
   MovimientoCaja,
   SexoCaballo,
@@ -190,18 +195,30 @@ export function descripcionActividad(
 // Hacienda
 // ---------------------------------------------------------------------------
 
+// Las tres columnas nuevas de la migración 016 van DESPUÉS de las que ya
+// estaban: quien viene abriendo esta planilla todos los meses encuentra lo de
+// siempre en el mismo lugar, y lo nuevo al final. Reordenarlas para que
+// "Categoría · Tipo" queden juntas obligaría a rehacer cualquier planilla que
+// alguien haya armado encima.
 export const COLUMNAS_HACIENDA = [
   'Nombre', 'Categoría', 'Sexo', 'Nacimiento', 'Generación', 'Potrero',
+  'Tipo', 'Calificación', 'Estado reproductivo',
 ];
 
 export function filasDeHacienda(caballos: Caballo[]): string[][] {
   return caballos.map((c) => [
     c.nombre,
-    LABEL_CATEGORIA[c.categoria],
+    textoCategoria(c.categoria),
     c.sexo === 'MACHO' ? 'Macho' : 'Hembra',
     c.fecha_nacimiento ? fechaCorta(c.fecha_nacimiento) : '',
     c.generacion ?? '',
     c.potrero?.nombre ?? '',
+    c.tipo ? LABEL_TIPO[c.tipo] : '',
+    // Celda VACÍA y no un "Sin calificar": en una planilla que se va a ordenar
+    // y filtrar, el vacío es lo que Excel entiende como "no hay dato". Un texto
+    // ahí adentro ordena entre la C y la E, y se cuenta como un valor más.
+    c.calificacion ?? '',
+    c.estado_reproductivo ? LABEL_ESTADO_REPRODUCTIVO[c.estado_reproductivo] : '',
   ]);
 }
 
@@ -218,6 +235,8 @@ export function descripcionHacienda(
     sexo: SexoCaballo | null;
     generacion: string | null;
     condicion: CondicionCaballo | typeof SIN_NOVEDAD | null;
+    estadoReproductivo: EstadoReproductivo | typeof SIN_REGISTRO | null;
+    calificacion: Calificacion | typeof SIN_REGISTRO | null;
     soloFavoritos: boolean;
   },
   nombrePotrero: string | null,
@@ -235,6 +254,19 @@ export function descripcionHacienda(
     filtros.push('Condición: sin novedad');
   } else if (criterios.condicion) {
     filtros.push(`Condición: ${LABEL_CONDICION[criterios.condicion]}`);
+  }
+  // Mismo criterio: "sin registro" se declara con palabras. Y es distinto de
+  // "sin novedad" —allá el vacío es un estado real, acá es la ausencia del
+  // dato—, así que se dice distinto.
+  if (criterios.estadoReproductivo === SIN_REGISTRO) {
+    filtros.push('Estado reproductivo: sin registro');
+  } else if (criterios.estadoReproductivo) {
+    filtros.push(`Estado reproductivo: ${LABEL_ESTADO_REPRODUCTIVO[criterios.estadoReproductivo]}`);
+  }
+  if (criterios.calificacion === SIN_REGISTRO) {
+    filtros.push('Calificación: sin calificar');
+  } else if (criterios.calificacion) {
+    filtros.push(`Calificación: ${criterios.calificacion}`);
   }
   // Va declarado como cualquier otro filtro: un listado de 3 animales que no
   // dice que son sólo los marcados se lee como si el campo tuviera 3.
@@ -269,14 +301,14 @@ export function datosDeFicha(
   const g = (v: string | null | undefined) => (v && v !== '' ? v : '—');
 
   const filas: [string, string][] = [
-    ['Categoría', LABEL_CATEGORIA[caballo.categoria]],
+    ['Categoría', textoCategoria(caballo.categoria)],
     ['Sexo', caballo.sexo === 'MACHO' ? 'Macho' : 'Hembra'],
     ['Generación', g(caballo.generacion)],
     ['Fecha de nacimiento', caballo.fecha_nacimiento ? fechaCorta(caballo.fecha_nacimiento) : '—'],
     ['Edad', g(extra.edad)],
     ['Pelaje', g(caballo.pelaje)],
     ['Raza', g(caballo.raza)],
-    ['Tipo de origen', caballo.tipo_origen],
+    ['Tipo de origen', textoOrigen(caballo.tipo_origen)],
     ['Potrero', g(caballo.potrero?.nombre)],
     ['Microchip', g(caballo.microchip)],
     ['Alta en el sistema', extra.altaEnSistema],

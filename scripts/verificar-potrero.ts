@@ -53,7 +53,7 @@ const caballo = (p: Partial<Caballo>): Caballo => ({
   id: p.id ?? 'c1',
   nombre: p.nombre ?? 'Trueno',
   sexo: 'MACHO',
-  categoria: 'PADRILLO',
+  categoria: 'TRABAJO',
   tipo_origen: 'NATURAL',
   estado: p.estado ?? 'ACTIVO',
   establecimiento_id: 'e1',

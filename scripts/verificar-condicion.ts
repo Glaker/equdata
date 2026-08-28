@@ -1,17 +1,19 @@
-// Ejercita la regla que decide qué evento deja al animal enfermo, lesionado o
-// preñado — y cuál se lo saca. No levanta la UI ni toca Supabase.
+// Ejercita la regla que decide qué evento deja al animal enfermo o lesionado —
+// y cuál se lo saca. No levanta la UI ni toca Supabase.
+//
+// La PREÑEZ ya no se verifica acá: salió de las condiciones en la migración 016
+// y vive en `estado_reproductivo`. Sus casos están en verificar-categoria.ts.
 //
 // Correr:
 //   npx esbuild scripts/verificar-condicion.ts --bundle --platform=node \
 //     --format=esm --outfile=tmp.mjs && node tmp.mjs
 import {
   ORDEN_CONDICIONES,
-  RESULTADO_PRENADA,
-  RESULTADO_VACIA,
   efectoEnCondicion,
   mismasCondiciones,
   ordenarCondiciones,
 } from '../src/types';
+import { badgesDeEstado } from '../src/formato';
 import type { CondicionCaballo, TipoEvento } from '../src/types';
 
 let fallos = 0;
@@ -37,144 +39,101 @@ const resultadoDe = (
   return e.cambia ? (e.condiciones.join(',') || 'SIN_NOVEDAD') : NO_CAMBIA;
 };
 
-const yeguaSana = { sexo: 'HEMBRA' as const, condicionesActuales: [] };
-const yeguaPrenada = {
-  sexo: 'HEMBRA' as const, condicionesActuales: ['PREÑADA'] as CondicionCaballo[],
+const sano = { condicionesActuales: [] };
+const enfermo = { condicionesActuales: ['ENFERMO'] as CondicionCaballo[] };
+const lesionado = { condicionesActuales: ['LESIONADO'] as CondicionCaballo[] };
+// El caso que motivó que esto sea un conjunto: las dos a la vez.
+const enfermoYLesionado = {
+  condicionesActuales: ['ENFERMO', 'LESIONADO'] as CondicionCaballo[],
 };
-const yeguaEnferma = {
-  sexo: 'HEMBRA' as const, condicionesActuales: ['ENFERMO'] as CondicionCaballo[],
-};
-// El caso que motivó todo esto: preñada Y enferma al mismo tiempo.
-const yeguaPrenadaYEnferma = {
-  sexo: 'HEMBRA' as const,
-  condicionesActuales: ['ENFERMO', 'PREÑADA'] as CondicionCaballo[],
-};
-const padrillo = { sexo: 'MACHO' as const, condicionesActuales: [] };
 
 console.log('\nEnfermedad y lesión');
-chequear('ENFERMEDAD deja ENFERMO',
-  resultadoDe('ENFERMEDAD', yeguaSana) === 'ENFERMO');
-chequear('LESION deja LESIONADO',
-  resultadoDe('LESION', yeguaSana) === 'LESIONADO');
-// Un macho se enferma igual que una hembra: el sexo sólo condiciona la preñez.
-chequear('un macho también se enferma',
-  resultadoDe('ENFERMEDAD', padrillo) === 'ENFERMO');
+chequear('ENFERMEDAD deja ENFERMO', resultadoDe('ENFERMEDAD', sano) === 'ENFERMO');
+chequear('LESION deja LESIONADO', resultadoDe('LESION', sano) === 'LESIONADO');
+// Acumulan: es toda la razón por la que esto es un array y no un valor único.
+chequear('una lesión sobre un enfermo NO le borra la enfermedad',
+  resultadoDe('LESION', enfermo) === 'ENFERMO,LESIONADO');
+chequear('una enfermedad sobre un lesionado NO le borra la lesión',
+  resultadoDe('ENFERMEDAD', lesionado) === 'ENFERMO,LESIONADO');
 
 console.log('\nAlta médica');
-chequear('cura una enfermedad',
-  resultadoDe('ALTA_MEDICA', yeguaEnferma) === 'SIN_NOVEDAD');
-chequear('cura una lesión',
-  resultadoDe('ALTA_MEDICA', { sexo: 'MACHO', condicionesActuales: ['LESIONADO'] }) === 'SIN_NOVEDAD');
-// El borde que importa: dar de alta una lesión NO es decir que la yegua dejó
-// de estar preñada. Sin este caso, un alta médica le borraba la preñez.
-chequear('sobre una yegua preñada no hace nada',
-  resultadoDe('ALTA_MEDICA', yeguaPrenada) === NO_CAMBIA);
-chequear('sobre un animal sin novedad no hace nada',
-  resultadoDe('ALTA_MEDICA', yeguaSana) === NO_CAMBIA);
+chequear('ALTA_MEDICA cura al enfermo',
+  resultadoDe('ALTA_MEDICA', enfermo) === 'SIN_NOVEDAD');
+chequear('ALTA_MEDICA saca las DOS condiciones sanitarias',
+  resultadoDe('ALTA_MEDICA', enfermoYLesionado) === 'SIN_NOVEDAD');
+chequear('un alta sobre un animal sano no es un cambio',
+  resultadoDe('ALTA_MEDICA', sano) === NO_CAMBIA);
 
-console.log('\nTratamiento — registra, NO cura');
-// Decisión explícita de Gero: el tratamiento lleva el historial de lo que se
-// le está haciendo, y el animal sigue enfermo hasta que haya un alta médica.
-chequear('un tratamiento no cura a un animal enfermo',
-  resultadoDe('TRATAMIENTO', yeguaEnferma) === NO_CAMBIA);
-chequear('un tratamiento no toca una preñez',
-  resultadoDe('TRATAMIENTO', yeguaPrenada) === NO_CAMBIA);
-
-console.log('\nTacto y preñez');
-chequear('tacto positivo deja PREÑADA',
-  resultadoDe('TACTO', { ...yeguaSana, resultado: RESULTADO_PRENADA }) === 'PREÑADA');
-chequear('preñez positiva deja PREÑADA',
-  resultadoDe('PREÑEZ', { ...yeguaSana, resultado: RESULTADO_PRENADA }) === 'PREÑADA');
-chequear('tacto vacío le saca la preñez',
-  resultadoDe('TACTO', { ...yeguaPrenada, resultado: RESULTADO_VACIA }) === 'SIN_NOVEDAD');
-// Sin resultado cargado no se afirma ninguna de las dos cosas: un tacto del
-// que nadie anotó el resultado no autoriza a marcar ni a desmarcar.
-chequear('tacto sin resultado no cambia nada',
-  resultadoDe('TACTO', yeguaSana) === NO_CAMBIA);
-chequear('tacto con texto libre viejo no cambia nada',
-  resultadoDe('TACTO', { ...yeguaSana, resultado: 'positivo' }) === NO_CAMBIA);
-// "Vacía" sólo tiene efecto sobre una preñez: no cura una enfermedad.
-chequear('tacto vacío no cura una enfermedad',
-  resultadoDe('TACTO', { ...yeguaEnferma, resultado: RESULTADO_VACIA }) === NO_CAMBIA);
-// El disparate que hay que hacer imposible: un padrillo preñado.
-chequear('un macho nunca queda preñado',
-  resultadoDe('TACTO', { ...padrillo, resultado: RESULTADO_PRENADA }) === NO_CAMBIA);
-
-console.log('\nParto');
-chequear('el parto saca la preñez',
-  resultadoDe('PARTO', yeguaPrenada) === 'SIN_NOVEDAD');
-// Parir no cura: si la yegua estaba enferma, sigue enferma.
-chequear('el parto no cura una enfermedad',
-  resultadoDe('PARTO', yeguaEnferma) === NO_CAMBIA);
-chequear('un parto sobre una yegua sin marca no inventa nada',
-  resultadoDe('PARTO', yeguaSana) === NO_CAMBIA);
-
-console.log('\nEventos que no opinan');
-for (const tipo of ['VACUNACION', 'DESPARASITACION', 'ECOGRAFIA', 'DESTETE',
-  'DOMA', 'HERRADO', 'DENTADO', 'OTRO', 'BAJA', 'VENTA'] as TipoEvento[]) {
-  chequear(`${tipo} no toca la condición`,
-    resultadoDe(tipo, yeguaPrenada) === NO_CAMBIA);
-}
-
-console.log('\nLAS CONDICIONES CONVIVEN — el motivo de esta versión');
-{
-  // Éste es EL caso. En el modelo anterior (una sola condición) enfermar a una
-  // yegua preñada le borraba la preñez, en silencio.
-  chequear('enfermar a una preñada NO le saca la preñez',
-    resultadoDe('ENFERMEDAD', yeguaPrenada) === 'ENFERMO,PREÑADA',
-    resultadoDe('ENFERMEDAD', yeguaPrenada));
-  chequear('lesionar a una preñada NO le saca la preñez',
-    resultadoDe('LESION', yeguaPrenada) === 'LESIONADO,PREÑADA');
-  chequear('quedar preñada no cura una enfermedad',
-    resultadoDe('TACTO', { ...yeguaEnferma, resultado: RESULTADO_PRENADA })
-      === 'ENFERMO,PREÑADA');
-  chequear('enferma y lesionada a la vez',
-    resultadoDe('LESION', yeguaEnferma) === 'ENFERMO,LESIONADO');
-
-  // Sobre una que ya tiene las dos: cada evento saca SÓLO lo suyo.
-  chequear('el alta médica de una preñada+enferma la deja sólo preñada',
-    resultadoDe('ALTA_MEDICA', yeguaPrenadaYEnferma) === 'PREÑADA');
-  chequear('el parto de una preñada+enferma la deja sólo enferma',
-    resultadoDe('PARTO', yeguaPrenadaYEnferma) === 'ENFERMO');
-  chequear('un tacto vacío sobre una preñada+enferma la deja sólo enferma',
-    resultadoDe('TACTO', { ...yeguaPrenadaYEnferma, resultado: RESULTADO_VACIA })
-      === 'ENFERMO');
-}
-
-console.log('\nNo se avisa de un cambio que no cambió nada');
-{
-  // Sin esto, registrar dos enfermedades seguidas avisaba "ahora figura como
-  // enfermo" de algo que ya era así, y escribía en la base al pedo.
-  chequear('volver a marcar una enfermedad ya puesta no es un cambio',
-    resultadoDe('ENFERMEDAD', yeguaEnferma) === NO_CAMBIA);
-  chequear('un alta médica sobre una sana no es un cambio',
-    resultadoDe('ALTA_MEDICA', yeguaSana) === NO_CAMBIA);
-  chequear('un tacto preñada sobre una que ya está preñada no es un cambio',
-    resultadoDe('TACTO', { ...yeguaPrenada, resultado: RESULTADO_PRENADA }) === NO_CAMBIA);
-}
+console.log('\nLo que NO cambia nada');
+// TRATAMIENTO no cura A PROPÓSITO: registra que se lo está atendiendo, y el
+// animal sigue enfermo hasta que haya un alta. Es la diferencia entre "lo
+// estoy atendiendo" y "ya está".
+chequear('TRATAMIENTO no cura', resultadoDe('TRATAMIENTO', enfermo) === NO_CAMBIA);
+chequear('un herrado no opina de la salud',
+  resultadoDe('HERRADO', enfermo) === NO_CAMBIA);
+// Los eventos reproductivos dejaron de tocar las condiciones en la 016. Sin
+// este chequeo, alguien podría volver a colgar la preñez del array sin que
+// nada avise.
+chequear('PARTO ya no toca las condiciones',
+  resultadoDe('PARTO', enfermo) === NO_CAMBIA);
+chequear('TACTO ya no toca las condiciones',
+  resultadoDe('TACTO', enfermo) === NO_CAMBIA);
+chequear('SERVICIO no toca las condiciones',
+  resultadoDe('SERVICIO', enfermo) === NO_CAMBIA);
+// Sin este chequeo, registrar dos enfermedades seguidas avisaba "ahora figura
+// como enfermo" de algo que ya era así, y escribía en la base al pedo.
+chequear('una segunda enfermedad sobre un enfermo no es un cambio',
+  resultadoDe('ENFERMEDAD', enfermo) === NO_CAMBIA);
 
 console.log('\nOrden y normalización del conjunto');
 {
-  // El orden lo fija ORDEN_CONDICIONES, no el orden de carga: si dependiera de
-  // eso, el mismo animal se leería distinto según en qué orden se enfermó.
   chequear('siempre sale en orden de urgencia',
-    ordenarCondiciones(['PREÑADA', 'ENFERMO']).join(',') === 'ENFERMO,PREÑADA');
+    ordenarCondiciones(['LESIONADO', 'ENFERMO']).join(',') === 'ENFERMO,LESIONADO');
   chequear('saca repetidos',
     ordenarCondiciones(['ENFERMO', 'ENFERMO']).join(',') === 'ENFERMO');
   chequear('null y undefined dan lista vacía',
     ordenarCondiciones(null).length === 0 && ordenarCondiciones(undefined).length === 0);
-  chequear('el orden canónico cubre las tres condiciones',
-    ORDEN_CONDICIONES.length === 3 && new Set(ORDEN_CONDICIONES).size === 3);
-  // Lo urgente primero: es lo que garantiza que cortar por el final en una
-  // lista angosta nunca esconda lo que hay que atender.
-  chequear('lo que requiere acción va antes que la preñez',
-    ORDEN_CONDICIONES.indexOf('ENFERMO') < ORDEN_CONDICIONES.indexOf('PREÑADA')
-    && ORDEN_CONDICIONES.indexOf('LESIONADO') < ORDEN_CONDICIONES.indexOf('PREÑADA'));
+  chequear('el orden canónico cubre las dos condiciones',
+    ORDEN_CONDICIONES.length === 2 && new Set(ORDEN_CONDICIONES).size === 2);
+  chequear('lo más urgente va primero',
+    ORDEN_CONDICIONES.indexOf('ENFERMO') < ORDEN_CONDICIONES.indexOf('LESIONADO'));
 
   chequear('mismasCondiciones compara conjuntos ordenados',
-    mismasCondiciones(['ENFERMO', 'PREÑADA'], ['ENFERMO', 'PREÑADA'])
-    && !mismasCondiciones(['ENFERMO'], ['ENFERMO', 'PREÑADA'])
-    && !mismasCondiciones(['ENFERMO'], ['PREÑADA']));
+    mismasCondiciones(['ENFERMO', 'LESIONADO'], ['ENFERMO', 'LESIONADO'])
+    && !mismasCondiciones(['ENFERMO'], ['ENFERMO', 'LESIONADO'])
+    && !mismasCondiciones(['ENFERMO'], ['LESIONADO']));
+}
+
+console.log('\nBadges: condiciones y estado reproductivo se muestran juntos');
+{
+  const textos = (c: Parameters<typeof badgesDeEstado>[0]) =>
+    badgesDeEstado(c).map((b) => b.texto).join(',');
+
+  chequear('sin nada que decir, muestra el estado',
+    textos({ estado: 'ACTIVO', condiciones: [] }) === 'Activo');
+  chequear('con condiciones, "Activo" desaparece',
+    textos({ estado: 'ACTIVO', condiciones: ['ENFERMO'] }) === 'Enfermo');
+  // La preñez vive en otra columna desde la 016, pero en pantalla tiene que
+  // seguir viéndose: esta función es donde las dos se vuelven a juntar.
+  chequear('el estado reproductivo se muestra aunque no haya condiciones',
+    textos({ estado: 'ACTIVO', condiciones: [], estado_reproductivo: 'PREÑADA' })
+    === 'Preñada');
+  // El caso de la 014, ahora repartido en dos columnas: tiene que seguir
+  // leyéndose igual que antes.
+  chequear('enferma y preñada muestra las dos, lo sanitario primero',
+    textos({ estado: 'ACTIVO', condiciones: ['ENFERMO'], estado_reproductivo: 'PREÑADA' })
+    === 'Enfermo,Preñada');
+  // null es "todavía no se sabe": inventarle un "Vacía" a una yegua que nadie
+  // revisó es afirmar algo que nadie afirmó.
+  chequear('sin estado reproductivo no se inventa ninguno',
+    textos({ estado: 'ACTIVO', condiciones: [], estado_reproductivo: null }) === 'Activo');
+  // El ciclo de vida le gana a todo: de un animal que no está más, lo primero
+  // que hay que saber es que no está más.
+  chequear('un vendido dice "Vendido" aunque tenga condiciones viejas encima',
+    textos({ estado: 'VENDIDO', condiciones: ['ENFERMO'], estado_reproductivo: 'PREÑADA' })
+    === 'Vendido');
+  chequear('nunca devuelve vacío',
+    badgesDeEstado({ estado: 'ACTIVO', condiciones: null }).length > 0);
 }
 
 console.log(fallos === 0 ? '\nTodo OK\n' : `\n${fallos} fallas\n`);

@@ -17,6 +17,9 @@ import {
   IconChecklist,
   IconDotsVertical,
   IconFileTypeXls,
+  IconArrowsExchange,
+  IconChevronDown,
+  IconClipboardPlus,
   IconMapPin,
   IconPlus,
   IconX,
@@ -36,7 +39,9 @@ import {
 } from '../busqueda';
 import type { CriteriosBusqueda, Orden } from '../busqueda';
 import { descripcionHacienda } from '../informes';
-import { esCaballoActivo } from '../types';
+import { CATEGORIAS_ADULTO, CATEGORIAS_CRIA, esCaballoActivo } from '../types';
+import type { CategoriaCaballo } from '../types';
+import { LABEL_CATEGORIA } from '../formato';
 import { ALTO_HEADER } from '../navegacion';
 
 interface Props {
@@ -45,10 +50,16 @@ interface Props {
   nombreCampo: string;
   onNuevo: () => void;
   onVerFicha: (id: string) => void;
+  /** Lleva los animales marcados a Eventos Masivos, ya seleccionados. */
+  onLlevarAMasivos: (ids: string[]) => void;
 }
 
-function HaciendaView({ campoId, nombreCampo, onNuevo, onVerFicha }: Props) {
-  const { caballos, loading, fetchCaballos, moverAPotrero } = useCaballos();
+function HaciendaView({
+  campoId, nombreCampo, onNuevo, onVerFicha, onLlevarAMasivos,
+}: Props) {
+  const {
+    caballos, loading, fetchCaballos, moverAPotrero, cambiarCategoria,
+  } = useCaballos();
   const { favoritos, alternar } = useFavoritos(campoId);
   // Los potreros del campo, no los que salen de la lista de animales: para
   // MOVER hace falta poder elegir uno que todavía está vacío, y
@@ -108,6 +119,11 @@ function HaciendaView({ campoId, nombreCampo, onNuevo, onVerFicha }: Props) {
   const [seleccionando, setSeleccionando] = useState(false);
   const [seleccion, setSeleccion] = useState<string[]>([]);
   const [moviendo, { open: abrirMover, close: cerrarMover }] = useDisclosure();
+  const [recategorizando, {
+    open: abrirRecategorizar, close: cerrarRecategorizar,
+  }] = useDisclosure();
+  const [categoriaDestino, setCategoriaDestino] = useState<CategoriaCaballo | null>(null);
+  const [guardandoCategoria, setGuardandoCategoria] = useState(false);
   const [destino, setDestino] = useState<string | null>(null);
   const [guardandoMovida, setGuardandoMovida] = useState(false);
 
@@ -175,6 +191,27 @@ function HaciendaView({ campoId, nombreCampo, onNuevo, onVerFicha }: Props) {
 
     cerrarMover();
     setDestino(null);
+    salirDeSeleccion();
+    void fetchCaballos(campoId);
+  };
+
+  const confirmarRecategorizar = async () => {
+    if (!categoriaDestino) return;
+
+    setGuardandoCategoria(true);
+    const ok = await cambiarCategoria(seleccion, categoriaDestino);
+    setGuardandoCategoria(false);
+    if (!ok) return;
+
+    notifications.show({
+      message: seleccion.length === 1
+        ? `1 animal pasa a ${LABEL_CATEGORIA[categoriaDestino]}`
+        : `${seleccion.length} animales pasan a ${LABEL_CATEGORIA[categoriaDestino]}`,
+      color: 'verde',
+    });
+
+    cerrarRecategorizar();
+    setCategoriaDestino(null);
     salirDeSeleccion();
     void fetchCaballos(campoId);
   };
@@ -374,6 +411,59 @@ function HaciendaView({ campoId, nombreCampo, onNuevo, onVerFicha }: Props) {
                 )}
               </Group>
 
+              {/*
+                En celular las tres acciones van adentro de un menú y no en la
+                barra. Con cuatro botones sueltos, en 360px se parten en cuatro
+                renglones de anchos distintos y la barra —que es `sticky` y se
+                queda pegada arriba— se come media pantalla justo mientras se
+                scrollea para seguir marcando. El menú deja la barra en una
+                línea: el conteo, "Acciones" y la X de salir.
+              */}
+              {enCelular ? (
+                <Group gap="xs" wrap="nowrap">
+                  <Menu shadow="md" position="bottom-end" withArrow>
+                    <Menu.Target>
+                      <Button
+                        variant="filled"
+                        disabled={seleccion.length === 0}
+                        rightSection={<IconChevronDown size={16} />}
+                      >
+                        Acciones
+                      </Button>
+                    </Menu.Target>
+                    <Menu.Dropdown>
+                      <Menu.Item
+                        leftSection={<IconMapPin size={18} />}
+                        onClick={abrirMover}
+                      >
+                        Mover a potrero
+                      </Menu.Item>
+                      <Menu.Item
+                        leftSection={<IconArrowsExchange size={18} />}
+                        onClick={abrirRecategorizar}
+                      >
+                        Cambiar categoría
+                      </Menu.Item>
+                      <Menu.Item
+                        leftSection={<IconClipboardPlus size={18} />}
+                        onClick={() => {
+                          onLlevarAMasivos(seleccion);
+                          salirDeSeleccion();
+                        }}
+                      >
+                        Llevar a Masivos
+                      </Menu.Item>
+                    </Menu.Dropdown>
+                  </Menu>
+                  <ActionIcon
+                    variant="default"
+                    onClick={salirDeSeleccion}
+                    aria-label="Salir del modo selección"
+                  >
+                    <IconX size={20} />
+                  </ActionIcon>
+                </Group>
+              ) : (
               <Group gap="sm" wrap="nowrap">
                 <Button
                   leftSection={<IconMapPin size={18} />}
@@ -384,12 +474,45 @@ function HaciendaView({ campoId, nombreCampo, onNuevo, onVerFicha }: Props) {
                 </Button>
                 <Button
                   variant="default"
+                  leftSection={<IconArrowsExchange size={18} />}
+                  disabled={seleccion.length === 0}
+                  onClick={abrirRecategorizar}
+                >
+                  Cambiar categoría
+                </Button>
+                {/*
+                  La tercera acción del lote. Registrar el evento se hace en
+                  Eventos Masivos y no acá: la pantalla necesita el grupo y la
+                  actividad a la vista al mismo tiempo —el reparto del costo y
+                  los descartes se recalculan mientras se marca—, y eso adentro
+                  de un modal termina apretado.
+
+                  La acción NO se sacó de Hacienda, cambió de destino: acá se
+                  arma el grupo con los filtros que ya están, y de acá se lo
+                  lleva marcado. Lo que se pierde es el modal en el lugar; lo
+                  que se gana es que el mismo grupo se pueda corregir sin volver
+                  a empezar.
+                */}
+                <Button
+                  variant="default"
+                  leftSection={<IconClipboardPlus size={18} />}
+                  disabled={seleccion.length === 0}
+                  onClick={() => {
+                    onLlevarAMasivos(seleccion);
+                    salirDeSeleccion();
+                  }}
+                >
+                  Llevar a Masivos
+                </Button>
+                <Button
+                  variant="default"
                   leftSection={<IconX size={18} />}
                   onClick={salirDeSeleccion}
                 >
                   Cancelar
                 </Button>
               </Group>
+              )}
             </Group>
           </Paper>
         )}
@@ -410,6 +533,66 @@ function HaciendaView({ campoId, nombreCampo, onNuevo, onVerFicha }: Props) {
           onAlternarSeleccion={seleccionando ? alternarSeleccion : undefined}
         />
       </Stack>
+
+      <Modal
+        opened={recategorizando}
+        onClose={cerrarRecategorizar}
+        title="Cambiar de categoría"
+        centered
+        fullScreen={enCelular}
+      >
+        <Stack gap="sm">
+          <Text>
+            {seleccion.length === 1
+              ? 'Vas a cambiar 1 animal.'
+              : `Vas a cambiar ${seleccion.length} animales.`}
+          </Text>
+
+          {/* Agrupadas igual que en el alta: ocho opciones planas obligan a
+              leerlas todas para encontrar la que se busca. */}
+          <Select
+            label="Categoría destino"
+            required
+            placeholder="Elegí una categoría"
+            data={[
+              { group: 'Adultos', items: CATEGORIAS_ADULTO.map((c) => ({
+                value: c, label: LABEL_CATEGORIA[c],
+              })) },
+              { group: 'Cría', items: CATEGORIAS_CRIA.map((c) => ({
+                value: c, label: LABEL_CATEGORIA[c],
+              })) },
+            ]}
+            value={categoriaDestino}
+            onChange={(v) => setCategoriaDestino(v as CategoriaCaballo | null)}
+          />
+
+          {/* En lote NO hay evento de por medio, y eso hay que decirlo: para
+              una cría el camino que deja rastro es registrarle el destete o la
+              doma en su ficha. Acá se cambia la etiqueta y nada más. */}
+          <Text size="sm" c="dimmed">
+            El cambio en lote no queda en el historial de ningún animal. Para una
+            cría, lo que corresponde es registrarle el evento (destete, doma) en
+            su ficha.
+          </Text>
+
+          <Group justify="flex-end" mt="xs">
+            <Button
+              variant="default"
+              onClick={cerrarRecategorizar}
+              disabled={guardandoCategoria}
+            >
+              Cancelar
+            </Button>
+            <Button
+              loading={guardandoCategoria}
+              disabled={!categoriaDestino}
+              onClick={confirmarRecategorizar}
+            >
+              Cambiar
+            </Button>
+          </Group>
+        </Stack>
+      </Modal>
 
       <Modal
         opened={moviendo}

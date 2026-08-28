@@ -4,6 +4,8 @@ import { notifications } from '@mantine/notifications';
 import { IconAlertTriangle, IconArrowLeft } from '@tabler/icons-react';
 import { supabase } from '../supabase';
 import { useSuscripcion } from '../hooks/useSuscripcion';
+import { useCroquis } from '../hooks/useCroquis';
+import { CROQUIS_VACIO } from '../croquis';
 import type { LimiteResultado } from '../hooks/useSuscripcion';
 import CaballoForm from '../components/CaballoForm';
 import type { CaballoPayload } from '../types';
@@ -26,13 +28,17 @@ interface Props {
  */
 function AltaCaballoView({ campoId, onVolver, onCreado }: Props) {
   const { verificarLimite } = useSuscripcion();
+  const { subirFoto, guardar: guardarCroquis } = useCroquis();
   const [cupo, setCupo] = useState<LimiteResultado | null>(null);
 
   useEffect(() => {
     verificarLimite(campoId).then(setCupo);
   }, [campoId]);
 
-  const handleGuardar = async (payload: CaballoPayload): Promise<boolean> => {
+  const handleGuardar = async (
+    payload: CaballoPayload,
+    fotoCroquis: File | null,
+  ): Promise<boolean> => {
     // Solo al crear: editar un animal existente no cambia el total.
     const { permitido, limite, actual } = await verificarLimite(campoId);
     if (!permitido) {
@@ -46,16 +52,53 @@ function AltaCaballoView({ campoId, onVolver, onCreado }: Props) {
       return false;
     }
 
-    const { error } = await supabase.from('caballos').insert({
-      ...payload,
-      estado: 'ACTIVO',
-      establecimiento_id: campoId,
-    });
+    // `select('id')` porque la foto lo necesita: la ruta del bucket es
+    // `{campo}/{caballo}.{ext}` y de esa convención depende toda la seguridad
+    // del bucket (las policies leen el id del campo de la primera carpeta), así
+    // que no se puede subir nada antes de que el animal exista.
+    const { data, error } = await supabase
+      .from('caballos')
+      .insert({ ...payload, estado: 'ACTIVO', establecimiento_id: campoId })
+      .select('id')
+      .single();
 
-    if (error) {
-      notifications.show({ message: error.message, color: 'red' });
+    if (error || !data) {
+      notifications.show({ message: error?.message ?? 'No se pudo crear el animal.', color: 'red' });
       return false;
     }
+
+    // La foto va DESPUÉS y aparte, y su fracaso NO cancela el alta: el animal
+    // ya está creado y volver atrás sería borrarlo por una foto. Se avisa con
+    // un error explícito en vez de dejarlo pasar en silencio —misma regla que
+    // la tarjeta de croquis de la ficha— y se dice dónde reintentar, porque el
+    // formulario de alta ya no vuelve a estar disponible para ese animal.
+    if (fotoCroquis) {
+      const subida = await subirFoto(campoId, data.id, fotoCroquis);
+      if ('error' in subida) {
+        notifications.show({
+          title: 'El animal se creó, pero la foto no se pudo subir',
+          message: `${subida.error} Podés volver a subirla desde la ficha del animal.`,
+          color: 'orange',
+          autoClose: 10000,
+        });
+      } else {
+        // Se guarda la RUTA y no una URL firmada: la firma vence en una hora y
+        // una URL guardada en la base deja de funcionar sola.
+        const falla = await guardarCroquis(data.id, {
+          ...CROQUIS_VACIO,
+          fotoUrl: subida.ruta,
+        });
+        if (falla) {
+          notifications.show({
+            title: 'El animal se creó, pero la foto no quedó asociada',
+            message: `${falla} Podés volver a subirla desde la ficha del animal.`,
+            color: 'orange',
+            autoClose: 10000,
+          });
+        }
+      }
+    }
+
     notifications.show({ title: 'Animal registrado', message: '', color: 'verde' });
     onCreado();
     return true;

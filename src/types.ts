@@ -5,13 +5,109 @@ import dayjs from 'dayjs';
 
 export type SexoCaballo = 'MACHO' | 'HEMBRA';
 
+/**
+ * En qué ETAPA está el animal.
+ *
+ * Hasta la migración 016 esta columna mezclaba tres preguntas distintas —qué es
+ * el animal (PADRILLO/CAPADO), en qué etapa está (POTRILLO) y para qué se usa
+ * (YEGUA_RECEPTORA)—, y mezcladas no se podía contestar ninguna: un padrillo
+ * que entraba en descanso no tenía dónde decirlo sin dejar de ser padrillo.
+ * Ahora cada pregunta tiene su columna: `tipo` dice qué es, `categoria` en qué
+ * anda, `estado_reproductivo` cómo viene la yegua.
+ *
+ * Los rangos de edad de las de cría (al pie 0-6m, destete 6m-1,5a, recría
+ * 1,5-2,5a, en doma 2,5-3,5a) son ORIENTATIVOS y no se calculan: lo que mueve
+ * al animal de etapa es el EVENTO que registró alguien que estuvo ahí (ver
+ * `efectoEnCategoria`). Un potrillo no está destetado porque cumplió seis
+ * meses, está destetado porque lo destetaron.
+ *
+ * Las ocho valen para los DOS sexos. Se evaluó reservar las de adulto para los
+ * machos —el pizarrón del veterinario las dibuja en una rama aparte de las
+ * yeguas— y se descartó: una yegua también entra en training y también
+ * descansa. Lo exclusivo de la hembra es el estado reproductivo, no la etapa.
+ */
 export type CategoriaCaballo =
-  | 'PADRILLO'
-  | 'CAPADO'
-  | 'YEGUA'
-  | 'POTRILLO'
-  | 'POTRANCA'
-  | 'YEGUA_RECEPTORA';
+  // Cría
+  | 'AL_PIE'
+  | 'DESTETE'
+  | 'RECRIA'
+  | 'EN_DOMA'
+  // Adultos
+  | 'NUEVO'
+  | 'TRAINING'
+  | 'TRABAJO'
+  | 'DESCANSO';
+
+/**
+ * Las de cría y las de adulto, separadas.
+ *
+ * No es sólo para agrupar el desplegable: las de cría las mueve un evento y las
+ * de adulto se cambian a mano, así que son dos flujos distintos y conviene que
+ * el código pueda preguntar a cuál pertenece una categoría sin enumerarlas de
+ * nuevo en cada lugar.
+ */
+export const CATEGORIAS_CRIA: CategoriaCaballo[] = [
+  'AL_PIE', 'DESTETE', 'RECRIA', 'EN_DOMA',
+];
+
+export const CATEGORIAS_ADULTO: CategoriaCaballo[] = [
+  'NUEVO', 'TRAINING', 'TRABAJO', 'DESCANSO',
+];
+
+export const esCategoriaDeCria = (c: CategoriaCaballo): boolean =>
+  CATEGORIAS_CRIA.includes(c);
+
+/**
+ * Qué ES el animal, que es una pregunta distinta de en qué etapa está.
+ *
+ * ⚠️ NO es el sexo, aunque PADRILLO y CAPADO suenen a "tipo de macho". De
+ * `sexo` dependen las FK de genealogía —`padre_id` sólo apunta a un MACHO y
+ * `madre_id` a una HEMBRA— y los selects de padre/madre del formulario filtran
+ * por ese valor: metiendo el tipo ahí adentro, la genealogía entera se queda
+ * sin criterio. Por eso va en columna propia al lado, y de yapa entran en ella
+ * MANADA y RECEPTORA, que son lo mismo del lado de las hembras.
+ *
+ * El reparto por sexo lo valida `TIPOS_POR_SEXO` en validaciones.ts y, además,
+ * un CHECK de dos columnas en la base: el front no es una garantía porque una
+ * carga masiva o una RPC no pasan por él.
+ */
+export type TipoCaballo = 'PADRILLO' | 'CAPADO' | 'MANADA' | 'RECEPTORA';
+
+/**
+ * Cómo viene la yegua. **Sólo hembras.**
+ *
+ * Salió del array `condiciones` en la migración 016 por dos motivos:
+ *
+ * 1. Las condiciones son un CONJUNTO libre —se pueden dar todas juntas— y
+ *    estos tres son EXCLUYENTES: una yegua no puede estar vacía y preñada a la
+ *    vez, y adentro del array nada lo impedía.
+ * 2. Faltaban los otros dos. EN_SERVICIO y VACIA no son condiciones en el
+ *    sentido sanitario, y meterlas ahí les daba tres badges más compitiendo
+ *    con ENFERMO por el lugar visible de la fila.
+ *
+ * `null` es "todavía no se sabe", que NO es lo mismo que VACIA: una yegua que
+ * nadie tocó todavía no fue declarada vacía por nadie. Misma regla que
+ * ficha.ts — sin el dato, va un guión y no un valor fabricado.
+ */
+export type EstadoReproductivo = 'EN_SERVICIO' | 'VACIA' | 'PREÑADA';
+
+/**
+ * Cuánto vale el animal, de A (mejor) a E.
+ *
+ * Se guarda la LETRA y no un número: es lo que dice el veterinario y lo que va
+ * a leer. Traducido a 1..5 hay que recordar cada vez si el 1 es el mejor o el
+ * peor.
+ *
+ * Es opcional, y es la segunda excepción a "todos los campos del alta son
+ * obligatorios" después de las observaciones: a un potrillo al pie nadie le
+ * puede poner una A todavía, y exigirla en el alta garantiza que se cargue
+ * cualquier cosa para poder pasar de pantalla. `null` = sin calificar, que no
+ * es una E.
+ */
+export type Calificacion = 'A' | 'B' | 'C' | 'D' | 'E';
+
+/** De mejor a peor. El orden es el del dominio, no alfabético por casualidad. */
+export const CALIFICACIONES: Calificacion[] = ['A', 'B', 'C', 'D', 'E'];
 
 export type OrigenCaballo = 'NATURAL' | 'EMBRION' | 'CLON';
 
@@ -26,25 +122,29 @@ export type EstadoCaballo = 'ACTIVO' | 'VENDIDO' | 'MUERTO' | 'ELIMINADO';
  * ENFERMO ahí adentro, un animal enfermo dejaría de contar como hacienda
  * activa — que es exactamente lo contrario de lo que pasa en el campo.
  *
- * **Un animal puede tener VARIAS a la vez**: una yegua preñada se enferma sin
- * dejar de estar preñada. Por eso `caballos.condiciones` es un array y no un
- * valor único. La primera versión guardaba una sola y marcarle una enfermedad a
- * una preñada le borraba la preñez — el dato más caro de perder en un haras.
+ * **Un animal puede tener VARIAS a la vez**: un animal enfermo se lesiona sin
+ * dejar de estar enfermo. Por eso `caballos.condiciones` es un array y no un
+ * valor único. La primera versión guardaba una sola y marcarle una lesión a un
+ * enfermo le borraba la enfermedad.
+ *
+ * **La preñez ya NO vive acá** (migración 016): se fue a `estado_reproductivo`
+ * porque los estados reproductivos son EXCLUYENTES entre sí y estas se
+ * acumulan. Acá quedó lo sanitario, que es un conjunto de verdad.
  *
  * Se guardan como CONJUNTO: sin repetidos y sin orden significativo. El orden
  * para mostrarlas lo fija `ORDEN_CONDICIONES`, no el orden en que se cargaron:
  * si dependiera de eso, el mismo animal se leería distinto según en qué orden
  * se enfermó y quedó preñado.
  *
- * Un array vacío es "sin novedad": el animal está sano y vacío. En pantalla, un
+ * Un array vacío es "sin novedad": el animal está sano. En pantalla, un
  * animal sin condiciones muestra su `estado` ("Activo"); si tiene, se muestran
  * las condiciones. Es decir: **Activo se ve sólo cuando no hay otra cosa que
  * decir.**
  *
- * NO se agrega un valor combinado tipo 'PREÑADA_ENFERMA': con valores
+ * NO se agrega un valor combinado tipo 'ENFERMO_LESIONADO': con valores
  * combinados, cada condición nueva multiplica la lista.
  */
-export type CondicionCaballo = 'ENFERMO' | 'LESIONADO' | 'PREÑADA';
+export type CondicionCaballo = 'ENFERMO' | 'LESIONADO';
 
 /**
  * En qué orden se muestran cuando hay más de una.
@@ -54,7 +154,7 @@ export type CondicionCaballo = 'ENFERMO' | 'LESIONADO' | 'PREÑADA';
  * atender. En una lista donde no entran todos, cortar por el final tiene que
  * dejar afuera lo menos urgente.
  */
-export const ORDEN_CONDICIONES: CondicionCaballo[] = ['ENFERMO', 'LESIONADO', 'PREÑADA'];
+export const ORDEN_CONDICIONES: CondicionCaballo[] = ['ENFERMO', 'LESIONADO'];
 
 /** Las condiciones de un animal, sin repetidos y en el orden canónico. */
 export const ordenarCondiciones = (
@@ -69,8 +169,11 @@ export type TipoEvento =
   | 'TACTO'
   | 'PREÑEZ'
   | 'PARTO'
+  | 'SERVICIO'
   | 'DESTETE'
+  | 'INICIO_RECRIA'
   | 'DOMA'
+  | 'FIN_DOMA'
   | 'TRATAMIENTO'
   | 'ENFERMEDAD'
   | 'LESION'
@@ -118,15 +221,41 @@ export interface Caballo {
   fecha_nacimiento?: string | null;
   generacion?: string | null;
   sexo: SexoCaballo;
-  categoria: CategoriaCaballo;
+  /**
+   * NULL sólo en animales cargados ANTES de la migración 016, que quedaron con
+   * el enum viejo y hay que revisar. El alta la sigue exigiendo: nullable en la
+   * base no significa "se puede dejar vacía".
+   */
+  categoria?: CategoriaCaballo | null;
+  /** Ver `TipoCaballo`. Tiene que corresponder al sexo — lo valida un CHECK. */
+  tipo?: TipoCaballo | null;
+  /** Ver `EstadoReproductivo`. Sólo hembras; null = todavía no se sabe. */
+  estado_reproductivo?: EstadoReproductivo | null;
+  /** De A (mejor) a E. null = sin calificar, que NO es una E. */
+  calificacion?: Calificacion | null;
   pelaje?: string | null;
   raza?: string | null;
-  tipo_origen: OrigenCaballo;
+  /**
+   * Cómo se originó el animal. Opcional desde el 27/08/2026: es un dato que en
+   * un campo chico muchas veces nadie sabe, y exigirlo trababa el alta entera
+   * por una pregunta que no hace falta contestar el primer día.
+   */
+  tipo_origen?: OrigenCaballo | null;
+  /**
+   * Los cuatro vínculos genealógicos van en PARES `_id` / `_nombre` desde la
+   * migración 017: el id cuando el animal está cargado en este campo, el
+   * nombre cuando está en otro haras. **Nunca los dos**, y lo garantiza un
+   * CHECK. Se leen y se escriben con `src/genealogia.ts`, nunca a mano.
+   */
   padre_id?: string | null;
+  padre_nombre?: string | null;
   madre_id?: string | null;
+  madre_nombre?: string | null;
   receptora_id?: string | null;
+  receptora_nombre?: string | null;
   centro_transferencia?: string | null;
   dador_id?: string | null;
+  dador_nombre?: string | null;
   domador?: string | null;
   microchip?: string | null;
   estado: EstadoCaballo;
@@ -160,6 +289,15 @@ export interface Caballo {
    */
   parcela_id?: string | null;
   /**
+   * En qué grupo de MANEJO está, o NULL: sin lote, que es lo normal.
+   *
+   * Independiente de `potrero_id` y de `parcela_id`: mover al animal de potrero
+   * NO lo saca del lote. Y no tiene fecha propia como `potrero_desde` —entrar o
+   * salir de un grupo no mueve al animal de lugar, que es lo que ese contador
+   * mide—, por el mismo motivo que la parcela tampoco lo reinicia.
+   */
+  lote_id?: string | null;
+  /**
    * Reseña gráfica: los trazos que dibujó el veterinario y la foto opcional
    * sobre la que se dibujaron.
    *
@@ -189,6 +327,9 @@ export type CaballoPayload = Required<
     | 'nombre'
     | 'sexo'
     | 'categoria'
+    | 'tipo'
+    | 'calificacion'
+    | 'estado_reproductivo'
     | 'tipo_origen'
     | 'fecha_nacimiento'
     | 'pelaje'
@@ -197,9 +338,13 @@ export type CaballoPayload = Required<
     | 'microchip'
     | 'notas'
     | 'padre_id'
+    | 'padre_nombre'
     | 'madre_id'
+    | 'madre_nombre'
     | 'receptora_id'
+    | 'receptora_nombre'
     | 'dador_id'
+    | 'dador_nombre'
     | 'potrero_id'
   >
 >;
@@ -278,6 +423,25 @@ export interface Parcela {
   hectareas?: number | null;
   created_at?: string;
 }
+
+/**
+ * Un grupo de MANEJO de animales: "Potrancas 2026", "Los que entran a doma".
+ *
+ * NO es un potrero ni una parcela, y por eso es una columna aparte. El potrero
+ * es DÓNDE ESTÁ el animal —físico, excluyente, y le corre el contador de días—;
+ * el lote es PARA QUÉ SE LO AGRUPA, y puede estar repartido en tres potreros
+ * sin dejar de ser un lote. Con las dos cosas en la misma columna, mover una
+ * potranca de potrero la sacaría del grupo con el que se la viene trabajando.
+ */
+export interface Lote {
+  id: string;
+  establecimiento_id: string;
+  nombre: string;
+  descripcion?: string | null;
+  created_at?: string;
+}
+
+export type LotePayload = Required<Pick<Lote, 'nombre' | 'descripcion'>>;
 
 /**
  * Qué se le hizo al potrero.
@@ -465,8 +629,85 @@ export const colorCondicion = (condicion: CondicionCaballo): string =>
   ({
     ENFERMO: 'red',
     LESIONADO: 'orange',
-    'PREÑADA': 'grape',
   })[condicion];
+
+/**
+ * Color del badge del estado reproductivo. Uva para todo lo reproductivo, igual
+ * que `COLOR_ETIQUETA` para los eventos de esa familia: quien mira la fila
+ * reconoce de qué está hablando por el color antes de leer la palabra.
+ *
+ * VACIA va en gris a propósito. Es un estado NORMAL —la mayoría de las yeguas
+ * están vacías la mayor parte del año— y pintarlo de color lo pondría a
+ * competir por la atención con ENFERMO, que es lo que sí requiere acción. El
+ * gris es el mismo criterio con el que un potrero sin dibujar lleva un badge
+ * neutro y no una alerta.
+ */
+export const colorEstadoReproductivo = (estado: EstadoReproductivo): string =>
+  ({
+    EN_SERVICIO: 'blue',
+    'PREÑADA': 'grape',
+    VACIA: 'gray',
+  })[estado];
+
+/**
+ * Un color por categoría, FIJO.
+ *
+ * Atado a la categoría y no a la posición en el gráfico: si un campo no tiene
+ * animales en descanso, el violeta del destete tiene que seguir siendo el
+ * violeta del destete. Con colores por orden de aparición, la misma categoría
+ * cambia de color entre dos campos —o entre dos días— y el gráfico deja de
+ * poder leerse de memoria.
+ *
+ * Los OCHO pasan el validador de daltonismo (separación ΔE ≥ 8 en protan,
+ * deuteran y tritan). Se exporta para que el validador pueda leerlos:
+ *
+ *   npx esbuild scripts/verificar-colores.ts --bundle --platform=node \
+ *     --format=esm --outfile=tmp.mjs && node tmp.mjs
+ *
+ * Si se agrega una categoría hay que volver a correrlo: no alcanza con elegir
+ * "otro color que se vea distinto".
+ *
+ * Las cuatro de cría van en la familia fría y las cuatro de adulto en la
+ * cálida, así el gráfico se lee en dos bloques antes de leer la referencia.
+ * DESCANSO va en gris a propósito: es la única categoría que significa "no está
+ * haciendo nada", y el gris lo dice sin competir por la atención.
+ *
+ * **Ningún ROJO en esta lista, a propósito.** En CabalData el rojo significa
+ * "esto requiere atención" —plan vencido, sanidad vencida, egresos—: gastarlo
+ * en una categoría neutra le enseña al usuario que el rojo no siempre es
+ * urgente. La búsqueda de la paleta lo excluyó por eso y no por estética.
+ */
+export const COLOR_CATEGORIA: Record<CategoriaCaballo, string> = {
+  // Cría: la familia fría, de más claro a más saturado según crecen.
+  AL_PIE: '#748ffc',
+  DESTETE: '#7048e8',
+  RECRIA: '#9c36b5',
+  EN_DOMA: '#3bc9db',
+  // Adultos: la familia cálida.
+  NUEVO: '#099268',
+  TRAINING: '#ffd43b',
+  TRABAJO: '#f76707',
+  DESCANSO: '#343a40',
+};
+
+
+/**
+ * Color de la calificación. Va de verde (A) a rojo (E), que es la escala que
+ * se lee sin leyenda: nadie necesita que le expliquen que el rojo es peor.
+ *
+ * ⚠️ El color NUNCA va solo: la letra se muestra siempre al lado. Un ojo que no
+ * distingue el verde del rojo tiene que poder leer la calificación igual —
+ * misma regla que la referencia del gráfico de categorías, que lleva el número
+ * junto al color.
+ */
+export const colorCalificacion = (calificacion: Calificacion): string =>
+  ({
+    A: 'teal',
+    B: 'lime',
+    C: 'yellow',
+    D: 'orange',
+    E: 'red',
+  })[calificacion];
 
 // Color del badge de rol en un campo. Única fuente de verdad, igual que
 // colorEstado: el dueño se distingue del resto (es el único que puede editar
@@ -516,9 +757,14 @@ const COLOR_POR_ETIQUETA: Record<string, string> = {
   TACTO: 'grape',
   'PREÑEZ': 'grape',
   PARTO: 'grape',
+  SERVICIO: 'grape',
   DESTETE: 'grape',
 
+  // Los saltos de etapa: no son sanidad ni reproducción, son manejo. Van en
+  // gris para que no compitan en el registro con lo que requiere acción.
   DOMA: 'gray',
+  INICIO_RECRIA: 'gray',
+  FIN_DOMA: 'gray',
   OTRO: 'gray',
 };
 
@@ -590,22 +836,15 @@ const CONDICIONES_SANITARIAS: CondicionCaballo[] = ['ENFERMO', 'LESIONADO'];
  * - ENFERMEDAD suma ENFERMO y LESION suma LESIONADO. **Sin tocar la preñez**:
  *   una yegua preñada que se enferma sigue preñada, y esa es toda la razón por
  *   la que esto es un conjunto y no un valor único.
- * - ALTA_MEDICA saca lo sanitario (ENFERMO y LESIONADO) y **sólo eso**: un
- *   veterinario que da de alta una lesión no está diciendo que el animal dejó
- *   de estar preñado.
- * - PARTO saca la preñez, y sólo eso: parir no cura una enfermedad.
- * - TACTO y PREÑEZ dependen del resultado que cargó el veterinario: preñada
- *   suma, vacía resta. Sin resultado no cambian nada — un tacto del que no se
- *   anotó el resultado no autoriza a afirmar ninguna de las dos cosas.
+ * - ALTA_MEDICA saca lo sanitario (ENFERMO y LESIONADO), que desde la
+ *   migración 016 es todo lo que hay acá adentro.
  * - TRATAMIENTO no cura A PROPÓSITO (decisión de Gero): registra el historial
  *   del tratamiento, y el animal sigue enfermo hasta que haya un alta médica.
  *   Es la diferencia entre "lo estoy atendiendo" y "ya está".
- * - Todo el resto no toca nada.
- *
- * `PREÑADA` se le aplica sólo a una HEMBRA. El formulario ya no ofrece el
- * resultado para un macho, pero la regla se protege igual acá: es el único
- * lugar que puede garantizarlo para cualquier camino futuro (una carga masiva,
- * una RPC) — mismo criterio que el trigger de `potrero_desde`.
+ * - Todo el resto no toca nada. **PARTO, TACTO y PREÑEZ ya no entran acá**:
+ *   se fueron a `efectoEnEstadoReproductivo` junto con la preñez. Un alta
+ *   médica nunca pudo sacarle la preñez a una yegua y ahora eso no depende de
+ *   recordarlo, depende de que sean dos columnas distintas.
  *
  * Devuelve `cambia: false` cuando el conjunto resultante es igual al que ya
  * había: registrar dos enfermedades seguidas no es un cambio, y sin este
@@ -613,35 +852,17 @@ const CONDICIONES_SANITARIAS: CondicionCaballo[] = ['ENFERMO', 'LESIONADO'];
  */
 export const efectoEnCondicion = (
   tipo: TipoEvento,
-  ctx: {
-    sexo: SexoCaballo;
-    condicionesActuales?: CondicionCaballo[] | null;
-    resultado?: string | null;
-  },
+  ctx: { condicionesActuales?: CondicionCaballo[] | null },
 ): EfectoEnCondicion => {
   const actuales = ordenarCondiciones(ctx.condicionesActuales);
 
   const con = (c: CondicionCaballo) => ordenarCondiciones([...actuales, c]);
-  const sin = (quitar: CondicionCaballo[]) =>
-    actuales.filter((c) => !quitar.includes(c));
 
   const resultante = ((): CondicionCaballo[] | null => {
     switch (tipo) {
       case 'ENFERMEDAD': return con('ENFERMO');
       case 'LESION': return con('LESIONADO');
-      case 'ALTA_MEDICA': return sin(CONDICIONES_SANITARIAS);
-      case 'PARTO': return sin(['PREÑADA']);
-
-      case 'TACTO':
-      case 'PREÑEZ': {
-        if (ctx.sexo !== 'HEMBRA') return null;
-        if (ctx.resultado === RESULTADO_PRENADA) return con('PREÑADA');
-        // Vacía sólo tiene efecto sobre la preñez: no cura una enfermedad ni
-        // una lesión que el animal ya tenía.
-        if (ctx.resultado === RESULTADO_VACIA) return sin(['PREÑADA']);
-        return null;
-      }
-
+      case 'ALTA_MEDICA': return actuales.filter((c) => !CONDICIONES_SANITARIAS.includes(c));
       default: return null;
     }
   })();
@@ -649,6 +870,147 @@ export const efectoEnCondicion = (
   if (resultante === null) return SIN_CAMBIO;
   if (mismasCondiciones(resultante, actuales)) return SIN_CAMBIO;
   return { cambia: true, condiciones: resultante };
+};
+
+// ---------------------------------------------------------------------------
+// Eventos que mueven al animal de etapa
+// ---------------------------------------------------------------------------
+
+/**
+ * Qué le hace un evento a la CATEGORÍA del animal.
+ *
+ * Mismo contrato que `efectoEnCondicion`: `cambia: false` es "este evento no
+ * opina" y no "dejalo sin categoría". Colapsarlos haría que un herrado le
+ * borrara la etapa a un animal.
+ */
+export type EfectoEnCategoria =
+  | { cambia: false }
+  | { cambia: true; categoria: CategoriaCaballo };
+
+const SIN_CAMBIO_CATEGORIA: EfectoEnCategoria = { cambia: false };
+
+/**
+ * Los cuatro eventos que mueven una cría de etapa, en un solo lugar.
+ *
+ * - DESTETE → DESTETE
+ * - INICIO_RECRIA → RECRIA
+ * - DOMA → EN_DOMA
+ * - FIN_DOMA → NUEVO (el animal termina la doma y entra a la vida adulta)
+ *
+ * **La edad no interviene.** Un potrillo no está destetado porque cumplió seis
+ * meses: está destetado porque alguien lo destetó y lo registró. Los rangos del
+ * pizarrón (0-6m, 6m-1,5a, 1,5-2,5a, 2,5-3,5a) son orientativos y quedan como
+ * ayuda en el formulario, nunca como regla — el animal que se desteta tarde es
+ * un caso normal, no un error de carga.
+ *
+ * **Las categorías de ADULTO no salen de acá**, salvo el NUEVO con el que se
+ * entra: pasar de trabajo a descanso y volver es una decisión de manejo que se
+ * toma varias veces por año, y atarla a un evento obligaría a inventar cuatro
+ * eventos que nadie querría cargar. Se cambian a mano, y en lote.
+ *
+ * FIN_DOMA cae en NUEVO por decisión de Gero, con la aclaración de que más
+ * adelante el evento va a preguntar a qué categoría de adulto pasa. Cuando eso
+ * exista, se agrega acá y en ningún otro lado.
+ */
+export const efectoEnCategoria = (
+  tipo: TipoEvento,
+  ctx: { categoriaActual?: CategoriaCaballo | null },
+): EfectoEnCategoria => {
+  const destino = ((): CategoriaCaballo | null => {
+    switch (tipo) {
+      case 'DESTETE': return 'DESTETE';
+      case 'INICIO_RECRIA': return 'RECRIA';
+      case 'DOMA': return 'EN_DOMA';
+      case 'FIN_DOMA': return 'NUEVO';
+      default: return null;
+    }
+  })();
+
+  if (destino === null) return SIN_CAMBIO_CATEGORIA;
+  // Registrar dos destetes seguidos no es un cambio: sin este chequeo la ficha
+  // avisaría "ahora figura como destete" de algo que ya era así, y escribiría
+  // en la base al pedo. Mismo criterio que efectoEnCondicion y efectoEnPotrero.
+  if (destino === ctx.categoriaActual) return SIN_CAMBIO_CATEGORIA;
+  return { cambia: true, categoria: destino };
+};
+
+/**
+ * Qué queda del estado reproductivo cuando se CORRIGE el sexo del animal.
+ *
+ * No es lo mismo que `efectoEnEstadoReproductivo`: aquélla contesta "qué pasó"
+ * a partir de un evento, ésta contesta "qué puede seguir siendo cierto" después
+ * de cambiar el sexo. Un macho no tiene estado reproductivo, así que pasar una
+ * hembra a macho lo borra; al revés no inventa nada —una yegua recién corregida
+ * queda en `null`, que es "todavía no se sabe" y no "vacía".
+ *
+ * Vive acá y no en el formulario porque es lo que impide un error que el
+ * usuario ve como un cuelgue: el CHECK `caballos_estado_reproductivo_check`
+ * exige `sexo = 'HEMBRA'` para cualquier valor no nulo, así que un UPDATE que
+ * cambia el sexo sin tocar esta columna es **rechazado por Postgres** y la
+ * edición falla con un mensaje crudo ("violates check constraint…") delante de
+ * un veterinario. Como el CHECK cruza dos columnas, cualquier camino que toque
+ * el sexo tiene que pasar por acá — mismo criterio que el guard de sexo en
+ * `efectoEnCondicion` y que el trigger de `potrero_desde`.
+ */
+export const estadoReproductivoTrasCambioDeSexo = (
+  sexo: SexoCaballo,
+  actual?: EstadoReproductivo | null,
+): EstadoReproductivo | null => (sexo === 'HEMBRA' ? (actual ?? null) : null);
+
+/**
+ * Qué le hace un evento al ESTADO REPRODUCTIVO de la yegua.
+ *
+ * - SERVICIO → EN_SERVICIO. Es el único que puede empezar el ciclo: sin él,
+ *   ese estado no tenía forma de aparecer.
+ * - TACTO y PREÑEZ → según el resultado que cargó el veterinario. **Sin
+ *   resultado no cambian nada**: un tacto del que nadie anotó el resultado no
+ *   autoriza a afirmar ni que está preñada ni que está vacía.
+ * - PARTO → VACIA. Parió: ya no está preñada, y queda vacía hasta el próximo
+ *   servicio. Esto es más de lo que hacía antes —cuando la preñez vivía en el
+ *   array, el parto sólo la SACABA y la yegua quedaba sin decir nada—, y es lo
+ *   correcto: después de un parto sí se sabe cómo viene.
+ * - Todo el resto no toca nada.
+ *
+ * **Sólo HEMBRA.** El guard va acá y no sólo en el formulario: es el único
+ * lugar que lo garantiza para cualquier camino futuro (una carga masiva, una
+ * RPC), mismo criterio que el trigger de `potrero_desde` y que el CHECK de dos
+ * columnas en la base.
+ */
+export type EfectoEnEstadoReproductivo =
+  | { cambia: false }
+  | { cambia: true; estado: EstadoReproductivo };
+
+const SIN_CAMBIO_REPRODUCTIVO: EfectoEnEstadoReproductivo = { cambia: false };
+
+export const efectoEnEstadoReproductivo = (
+  tipo: TipoEvento,
+  ctx: {
+    sexo: SexoCaballo;
+    estadoActual?: EstadoReproductivo | null;
+    resultado?: string | null;
+  },
+): EfectoEnEstadoReproductivo => {
+  if (ctx.sexo !== 'HEMBRA') return SIN_CAMBIO_REPRODUCTIVO;
+
+  const destino = ((): EstadoReproductivo | null => {
+    switch (tipo) {
+      case 'SERVICIO': return 'EN_SERVICIO';
+      case 'PARTO': return 'VACIA';
+
+      case 'TACTO':
+      case 'PREÑEZ': {
+        if (ctx.resultado === RESULTADO_PRENADA) return 'PREÑADA';
+        if (ctx.resultado === RESULTADO_VACIA) return 'VACIA';
+        return null;
+      }
+
+      default: return null;
+    }
+  })();
+
+  if (destino === null) return SIN_CAMBIO_REPRODUCTIVO;
+  if (destino === ctx.estadoActual) return SIN_CAMBIO_REPRODUCTIVO;
+  return { cambia: true, estado: destino };
 };
 
 /** Dos conjuntos de condiciones son iguales. Asume ambos ya ordenados. */

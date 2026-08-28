@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { notifications } from '@mantine/notifications';
 import { supabase } from '../supabase';
-import type { Caballo } from '../types';
+import type { Caballo, CategoriaCaballo } from '../types';
 
 // Recordar: la lista incluye todos los estados; para vistas de hacienda
 // activa filtrar con esCaballoActivo() de types.ts, nunca a mano.
@@ -61,6 +61,39 @@ export function useCaballos() {
   };
 
   /**
+   * Cambiar la CATEGORÍA de varios animales de una, en UN SOLO UPDATE.
+   *
+   * Mismo criterio que `moverAPotrero`: con un `for` de updates sueltos serían
+   * veinte viajes sobre la señal de un campo, y si el décimo falla queda la
+   * mitad cambiada sin que nadie sepa cuál.
+   *
+   * Existe porque las categorías de ADULTO se cambian a mano y en tanda: cuando
+   * termina la temporada, la tropa entera pasa de trabajo a descanso, y hacerlo
+   * animal por animal desde la ficha son cincuenta idas y vueltas.
+   *
+   * NO valida que la categoría corresponda a la etapa del animal: eso es
+   * justamente lo que se está corrigiendo a mano. Lo que sí garantiza el CHECK
+   * de la base es que sea una de las ocho.
+   */
+  const cambiarCategoria = async (
+    ids: string[],
+    categoria: CategoriaCaballo,
+  ): Promise<boolean> => {
+    if (ids.length === 0) return true;
+
+    const { error } = await supabase
+      .from('caballos')
+      .update({ categoria })
+      .in('id', ids);
+
+    if (error) {
+      notifications.show({ title: 'Error', message: error.message, color: 'red' });
+      return false;
+    }
+    return true;
+  };
+
+  /**
    * Mover un animal a una parcela del potrero donde ya está, o sacarlo de toda
    * parcela (`null` = suelto en el potrero).
    *
@@ -87,5 +120,7 @@ export function useCaballos() {
     return true;
   };
 
-  return { caballos, loading, fetchCaballos, moverAPotrero, asignarParcela };
+  return {
+    caballos, loading, fetchCaballos, moverAPotrero, asignarParcela, cambiarCategoria,
+  };
 }

@@ -25,6 +25,8 @@ import CrearEstablecimientoView from './views/CrearEstablecimientoView';
 import InicioView from './views/InicioView';
 import HaciendaView from './views/HaciendaView';
 import BajasView from './views/BajasView';
+import LotesView from './views/LotesView';
+import MasivosView from './views/MasivosView';
 import AltaCaballoView from './views/AltaCaballoView';
 import FichaCaballoView from './views/FichaCaballoView';
 import PotrerosView from './views/PotrerosView';
@@ -90,6 +92,18 @@ function App() {
   // Atajo "Nueva tarea" de Inicio: la agenda se monta con el modal abierto.
   // Se limpia al navegar por la barra para que no reaparezca solo.
   const [agendaConModal, setAgendaConModal] = useState(false);
+  /*
+    Los animales que Hacienda o Lotes le PASAN a Masivos ya marcados.
+
+    Es la selección INICIAL y no la selección: una vez adentro, Masivos es
+    dueño de lo que está marcado y se puede corregir sin volver. `sesionMasivos`
+    se incrementa en cada envío y va en la `key` de la vista, así que traer un
+    grupo nuevo la remonta y pisa lo que hubiera adentro — que es exactamente lo
+    que uno espera de "llevar estos a Masivos". Sin ese contador, mandar dos
+    veces la misma lista no haría nada la segunda.
+  */
+  const [seleccionMasivos, setSeleccionMasivos] = useState<string[]>([]);
+  const [sesionMasivos, setSesionMasivos] = useState(0);
 
   const navegar = (v: Vista) => {
     setAgendaConModal(false);
@@ -104,6 +118,21 @@ function App() {
   const irAMiCuenta = () => {
     setAgendaConModal(false);
     setVista('miCuenta');
+  };
+
+  /**
+   * Lleva un grupo de animales a Eventos Masivos, ya marcados.
+   *
+   * Es lo que reemplazó al modal que Hacienda tenía adentro: la acción no se
+   * sacó, cambió de destino. Y es lo que hace que el "registro de eventos del
+   * lote" de RodeoControl no haga falta — el grupo se lleva entero y el evento
+   * se escribe de verdad en el historial de cada animal.
+   */
+  const llevarAMasivos = (ids: string[]) => {
+    setSeleccionMasivos(ids);
+    setSesionMasivos((n) => n + 1);
+    setAgendaConModal(false);
+    setVista('masivos');
   };
 
   /** Abre la ficha recordando desde qué listado se entró. */
@@ -480,6 +509,29 @@ function App() {
               nombreCampo={nombreCampo}
               onNuevo={() => setVista('altaCaballo')}
               onVerFicha={(id) => abrirFicha(id)}
+              onLlevarAMasivos={llevarAMasivos}
+            />
+          ) : (
+            <Center py="xl"><Text c="dimmed">Seleccioná un campo.</Text></Center>
+          )
+        ) : vistaEfectiva === 'masivos' ? (
+          campoId ? (
+            <MasivosView
+              key={`${campoId}-${sesionMasivos}`}
+              campoId={campoId}
+              seleccionInicial={seleccionMasivos}
+              onVerFicha={(id) => abrirFicha(id)}
+            />
+          ) : (
+            <Center py="xl"><Text c="dimmed">Seleccioná un campo.</Text></Center>
+          )
+        ) : vistaEfectiva === 'lotes' ? (
+          campoId ? (
+            <LotesView
+              key={campoId}
+              campoId={campoId}
+              onVerFicha={(id) => abrirFicha(id)}
+              onLlevarAMasivos={llevarAMasivos}
             />
           ) : (
             <Center py="xl"><Text c="dimmed">Seleccioná un campo.</Text></Center>

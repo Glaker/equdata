@@ -34,7 +34,7 @@ import {
 } from '@tabler/icons-react';
 import dayjs from 'dayjs';
 import {
-  LABEL_CATEGORIA,
+  textoCategoria,
   badgesDeEstado,
   coincideEnCampos,
   formatoARS,
@@ -518,7 +518,7 @@ function VistaFichaPotrero({
         <Group justify="space-between" wrap="nowrap" align="flex-start">
           <Text fw={700} size="lg" truncate>{c.nombre}</Text>
           <Text size="sm" c="dimmed" style={{ flexShrink: 0 }}>
-            {LABEL_CATEGORIA[c.categoria]}
+            {textoCategoria(c.categoria)}
           </Text>
         </Group>
 
@@ -1085,7 +1085,7 @@ function VistaFichaPotrero({
                                   onClick={() => onVerFicha(c.id)}
                                 >
                                   <Table.Td fw={700}>{c.nombre}</Table.Td>
-                                  <Table.Td>{LABEL_CATEGORIA[c.categoria]}</Table.Td>
+                                  <Table.Td>{textoCategoria(c.categoria)}</Table.Td>
                                   <Table.Td>
                                     {/* Abreviado a los últimos cuatro, con "…"
                                         adelante: sin él, cuatro dígitos sueltos

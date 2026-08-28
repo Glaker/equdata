@@ -29,7 +29,9 @@ import { useDisclosure, useMediaQuery } from '@mantine/hooks';
 import ItemLista, { Lista } from './ItemLista';
 import {
   LABEL_CATEGORIA,
+  textoCategoria,
   LABEL_CONDICION,
+  LABEL_ESTADO_REPRODUCTIVO,
   LABEL_ESTADO,
   badgesDeEstado,
   microchipCorto,
@@ -37,6 +39,7 @@ import {
 import {
   CRITERIOS_VACIOS,
   SIN_NOVEDAD,
+  SIN_REGISTRO,
   LABEL_ORDEN,
   ORDEN_POR_DEFECTO,
   contarFiltros,
@@ -45,10 +48,11 @@ import {
   opcionesDePotrero,
 } from '../busqueda';
 import type { CriteriosBusqueda, Orden } from '../busqueda';
-import { CATEGORIAS, CONDICIONES } from '../validaciones';
-import { ESTADOS_INACTIVOS } from '../types';
+import { CATEGORIAS, CONDICIONES, ESTADOS_REPRODUCTIVOS } from '../validaciones';
+import { CALIFICACIONES, ESTADOS_INACTIVOS } from '../types';
 import type {
-  Caballo, CategoriaCaballo, CondicionCaballo, EstadoCaballo, SexoCaballo,
+  Caballo, Calificacion, CategoriaCaballo, CondicionCaballo, EstadoCaballo,
+  EstadoReproductivo, SexoCaballo,
 } from '../types';
 
 /**
@@ -90,40 +94,52 @@ const ANCHO_CAMPO = {
  * largo ("Yegua receptora") y los más cortos se lo llevaban igual.
  *
  * Los pesos salen del largo real de lo que muestran: `Sexo` sólo dice "Macho" o
- * "Hembra" y `Generación` un código de cuatro caracteres ("P-24"), así que se
- * achican; `Categoría` y `Condición` necesitan más. `Potrero` queda en el medio
- * — el nombre lo pone el usuario y es corto en la práctica, pero no está
- * acotado como los otros dos.
+ * "Hembra", `Generación` un código de cuatro caracteres ("P-24") y
+ * `Calificación` una letra, así que se achican; `Categoría` y `Estado
+ * reproductivo` ("En servicio") necesitan más. `Potrero` queda en el medio — el
+ * nombre lo pone el usuario y es corto en la práctica, pero no está acotado
+ * como los otros.
  *
  * El ORDEN de las claves es el orden en pantalla: categoría · condición ·
- * potrero · sexo · generación. En el historial de bajas, "motivo de baja" ocupa
- * el lugar de "condición": las dos son el filtro de en qué estado está el
- * animal, y ninguna vista muestra las dos.
+ * estado reproductivo · potrero · calificación · sexo · generación. En el
+ * historial de bajas, "motivo de baja" ocupa el lugar de "condición": las dos
+ * son el filtro de en qué estado está el animal, y ninguna vista muestra las
+ * dos.
+ *
+ * ⚠️ Desde la migración 016 son SIETE y ya no entran en una línea a `md`: ahora
+ * se reparten de a tres y los anchos finos arrancan en `lg`. El estado
+ * reproductivo se ofrece también en el historial de bajas, a diferencia de la
+ * condición: es el último estado conocido de la yegua y sigue siendo un dato
+ * real después de la venta — además de que sacarlo ahí correría todos los
+ * filtros de lugar al cambiar de sección, que es lo que esta grilla evita.
  */
 const ANCHO_FILTRO = {
   categoria: 5,
-  condicion: 5,
+  condicion: 4,
+  reproductivo: 5,
   potrero: 4,
+  calificacion: 3,
   sexo: 3,
   generacion: 3,
 } as const;
 
 /** Total de las de arriba. La `Grid` se configura con esto, no con un 12 fijo. */
-const COLUMNAS_FILTROS = 20;
+const COLUMNAS_FILTROS = 27;
 
 /**
  * El `span` responsive de un filtro: uno por fila en el celular, dos desde
  * `xs`, y su ancho fino desde `md`.
  *
- * Los anchos de `ANCHO_FILTRO` sólo tienen sentido cuando los cinco entran en
- * una línea. Más abajo de `md` no entran por angostos que se los haga, y
- * aplicarlos igual dejaría un "Sexo" de 60px al lado de un "Categoría" de 100
- * en dos renglones, que se lee peor que dos columnas parejas.
+ * Los anchos de `ANCHO_FILTRO` sólo tienen sentido cuando los SIETE entran en
+ * una línea, y eso ahora recién pasa en `lg`. Más abajo no entran por angostos
+ * que se los haga, y aplicarlos igual dejaría un "Sexo" de 60px al lado de un
+ * "Categoría" de 100 en varios renglones, que se lee peor que columnas parejas:
+ * de a tres desde `xs`, de a uno en el celular.
  */
 const spanFiltro = (ancho: number) => ({
   base: COLUMNAS_FILTROS,
-  xs: COLUMNAS_FILTROS / 2,
-  md: ancho,
+  xs: COLUMNAS_FILTROS / 3,
+  lg: ancho,
 });
 
 /**
@@ -617,9 +633,9 @@ function ListadoCaballos({
                   llevaban lo mismo sin necesitarlo — por eso no entraban en una
                   línea. Los pesos salen de `ANCHO_FILTRO`.
 
-                  Los anchos finos arrancan en `md`: más abajo no hay ancho para
-                  cinco controles por angosto que se los haga, así que se apilan
-                  de a dos (`xs`) y de a uno en el celular. */}
+                  Los anchos finos arrancan en `lg`: más abajo no hay ancho para
+                  siete controles por angostos que se los haga, así que se apilan
+                  de a tres (`xs`) y de a uno en el celular. */}
               <Grid columns={COLUMNAS_FILTROS} gutter="sm">
                 {/* El nombre del filtro va DENTRO, como placeholder, y no
                     arriba en una etiqueta: la fila baja de dos alturas a una y
@@ -681,6 +697,33 @@ function ListadoCaballos({
                   )}
                 </Grid.Col>
 
+                {/* Estado reproductivo. El "Sin registro" del final es lo que
+                    hace útil al filtro: "las yeguas que faltan revisar" es la
+                    lista con la que se sale a trabajar, y sin esa opción no se
+                    puede pedir de ninguna forma. Es el mismo papel que juega
+                    "Sin novedad" en el filtro de condición, pero significa otra
+                    cosa —allá el vacío es "está sana", acá es "nadie la
+                    revisó"— y por eso se llama distinto. */}
+                <Grid.Col span={spanFiltro(ANCHO_FILTRO.reproductivo)}>
+                  <Select
+                    placeholder="Estado reprod."
+                    aria-label="Filtrar por estado reproductivo"
+                    clearable
+                    data={[
+                      ...ESTADOS_REPRODUCTIVOS.map((e) => ({
+                        value: e,
+                        label: LABEL_ESTADO_REPRODUCTIVO[e],
+                      })),
+                      { value: SIN_REGISTRO, label: 'Sin registro' },
+                    ]}
+                    value={criterios.estadoReproductivo}
+                    onChange={(v) => setCriterio(
+                      'estadoReproductivo',
+                      v as EstadoReproductivo | typeof SIN_REGISTRO | null,
+                    )}
+                  />
+                </Grid.Col>
+
                 <Grid.Col span={spanFiltro(ANCHO_FILTRO.potrero)}>
                   <Select
                     placeholder="Potrero"
@@ -690,6 +733,27 @@ function ListadoCaballos({
                     data={potreros}
                     value={criterios.potreroId}
                     onChange={(v) => setCriterio('potreroId', v)}
+                  />
+                </Grid.Col>
+
+                {/* Sólo la LETRA en las opciones, no "A — Muy buena": el
+                    desplegable es el más angosto de la fila y la descripción
+                    completa lo obligaría a ser el más ancho. La descripción vive
+                    en el alta y en la ficha, que es donde se elige. */}
+                <Grid.Col span={spanFiltro(ANCHO_FILTRO.calificacion)}>
+                  <Select
+                    placeholder="Calif."
+                    aria-label="Filtrar por calificación"
+                    clearable
+                    data={[
+                      ...CALIFICACIONES.map((c) => ({ value: c, label: c })),
+                      { value: SIN_REGISTRO, label: 'Sin calificar' },
+                    ]}
+                    value={criterios.calificacion}
+                    onChange={(v) => setCriterio(
+                      'calificacion',
+                      v as Calificacion | typeof SIN_REGISTRO | null,
+                    )}
                   />
                 </Grid.Col>
 
@@ -823,7 +887,7 @@ function ListadoCaballos({
                   ? <span title={c.microchip}>{microchipCorto(c.microchip)}</span>
                   : null,
               },
-              { peso: ANCHO_CAMPO.tipo, nodo: LABEL_CATEGORIA[c.categoria] },
+              { peso: ANCHO_CAMPO.tipo, nodo: textoCategoria(c.categoria) },
               {
                 peso: ANCHO_CAMPO.estado,
                 // Muestra las CONDICIONES si el animal tiene (enfermo,
@@ -879,7 +943,7 @@ function ListadoCaballos({
                   primario={c.nombre}
                   izquierda={casilla}
                   fin={(
-                    <Text size="sm" c="dimmed">{LABEL_CATEGORIA[c.categoria]}</Text>
+                    <Text size="sm" c="dimmed">{textoCategoria(c.categoria)}</Text>
                   )}
                   derecha={estrella}
                   badges={(

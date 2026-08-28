@@ -1,5 +1,6 @@
 import { Box, Center, Group, Stack, Text } from '@mantine/core';
 import { DonutChart } from '@mantine/charts';
+import { COLOR_CATEGORIA } from '../types';
 import { LABEL_CATEGORIA } from '../formato';
 import type { CategoriaCaballo } from '../types';
 
@@ -11,28 +12,6 @@ export interface PorcionCategoria {
 interface Props {
   porciones: PorcionCategoria[];
 }
-
-/**
- * Un color por categoría, FIJO.
- *
- * Atado a la categoría y no a la posición en el gráfico: si un campo no tiene
- * capados, el violeta de los potrillos tiene que seguir siendo el violeta de
- * los potrillos. Con colores por orden de aparición, la misma categoría cambia
- * de color entre dos campos —o entre dos días— y el gráfico deja de poder
- * leerse de memoria.
- *
- * Los seis pasaron el validador de daltonismo (separación ΔE ≥ 8 en protan,
- * deuteran y tritan). Si algún día se agrega una categoría, hay que volver a
- * correrlo: no alcanza con elegir "otro color que se vea distinto".
- */
-const COLOR_CATEGORIA: Record<CategoriaCaballo, string> = {
-  PADRILLO: '#228be6',
-  CAPADO: '#fd7e14',
-  YEGUA: '#12b886',
-  POTRILLO: '#be4bdb',
-  POTRANCA: '#82c91e',
-  YEGUA_RECEPTORA: '#f06595',
-};
 
 const TAMANIO = 170;
 

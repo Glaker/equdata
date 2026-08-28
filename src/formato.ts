@@ -2,14 +2,19 @@
 // compara uno que el usuario tipeó a mano. Vive acá y no en types.ts porque
 // no es dominio.
 import {
-  colorCondicion, colorEstado, esCaballoActivo, ordenarCondiciones,
+  colorCalificacion, colorCondicion, colorEstado, colorEstadoReproductivo,
+  esCaballoActivo, ordenarCondiciones,
 } from './types';
 import type {
+  Calificacion,
   CategoriaCaballo,
   CondicionCaballo,
   EstadoCaballo,
+  EstadoReproductivo,
+  OrigenCaballo,
   PerfilUsuario,
   RolCampo,
+  TipoCaballo,
   TipoEvento,
 } from './types';
 
@@ -137,12 +142,97 @@ export function coincideEnCampos(
  * de alta/edición y el filtro de Hacienda, y tienen que decir lo mismo.
  */
 export const LABEL_CATEGORIA: Record<CategoriaCaballo, string> = {
+  AL_PIE: 'Al pie',
+  DESTETE: 'Destete',
+  RECRIA: 'Recría',
+  EN_DOMA: 'En doma',
+  NUEVO: 'Nuevo',
+  TRAINING: 'Training',
+  TRABAJO: 'Trabajo',
+  DESCANSO: 'Descanso',
+};
+
+/**
+ * Nombre legible de cada tipo de origen.
+ *
+ * Vivía suelto dentro de `FichaCaballoView` como un `Record<string, string>`
+ * sin tipar; se mudó acá cuando el origen pasó a ser opcional y el PDF necesitó
+ * las mismas etiquetas. Tipado contra `OrigenCaballo`, así agregar un origen
+ * rompe el compilador en vez de dejar una fila en blanco.
+ */
+export const LABEL_ORIGEN: Record<OrigenCaballo, string> = {
+  NATURAL: 'Natural',
+  EMBRION: 'Embrión',
+  CLON: 'Clon',
+};
+
+/**
+ * El origen como se muestra. Guión cuando no se cargó — igual que sus vecinos
+ * en la ficha (raza, potrero), que es con lo que se lee en la misma fila.
+ */
+export const textoOrigen = (origen?: OrigenCaballo | null): string => (
+  origen == null ? '—' : LABEL_ORIGEN[origen]
+);
+
+/**
+ * La categoría como se muestra, incluido el caso en que no hay.
+ *
+ * NULL sólo aparece en animales cargados ANTES de la migración 016, que
+ * quedaron con el enum viejo. Se dice "Sin categoría" y no un guión: el guión
+ * se lee como "este dato no aplica", y acá sí aplica — falta cargarlo. Es la
+ * misma distinción que hace `ficha.ts` entre "Sin registro" y un guión.
+ */
+export const textoCategoria = (categoria?: CategoriaCaballo | null): string => (
+  categoria == null ? 'Sin categoría' : LABEL_CATEGORIA[categoria]
+);
+
+/**
+ * La edad de referencia de cada etapa de cría, para mostrar como ayuda en el
+ * desplegable ("Destete · 6 m a 1,5 años").
+ *
+ * Es una AYUDA y nunca una regla: lo que mueve al animal de etapa es el evento,
+ * no el almanaque (ver `efectoEnCategoria`). El que se desteta tarde es un caso
+ * normal, no un error de carga. Las de adulto no llevan rango porque no
+ * dependen de la edad — un caballo de doce años puede estar en training.
+ */
+export const RANGO_ETARIO_CATEGORIA: Partial<Record<CategoriaCaballo, string>> = {
+  AL_PIE: '0 a 6 meses',
+  DESTETE: '6 meses a 1,5 años',
+  RECRIA: '1,5 a 2,5 años',
+  EN_DOMA: '2,5 a 3,5 años',
+};
+
+/**
+ * Nombre legible de cada tipo. Ver `TipoCaballo`: es qué ES el animal, una
+ * pregunta distinta de en qué etapa está.
+ */
+export const LABEL_TIPO: Record<TipoCaballo, string> = {
   PADRILLO: 'Padrillo',
   CAPADO: 'Capado',
-  YEGUA: 'Yegua',
-  POTRILLO: 'Potrillo',
-  POTRANCA: 'Potranca',
-  YEGUA_RECEPTORA: 'Yegua receptora',
+  MANADA: 'Manada',
+  RECEPTORA: 'Receptora',
+};
+
+/**
+ * Nombre legible de cada estado reproductivo.
+ *
+ * En femenino, sin masculino genérico: el estado sólo se le aplica a una hembra
+ * y no hay ningún caso en que la etiqueta acompañe a un macho. Es la misma
+ * excepción que tenía "Preñada" cuando vivía en las condiciones.
+ */
+export const LABEL_ESTADO_REPRODUCTIVO: Record<EstadoReproductivo, string> = {
+  EN_SERVICIO: 'En servicio',
+  VACIA: 'Vacía',
+  'PREÑADA': 'Preñada',
+};
+
+/** De mejor a peor, con la letra adelante: el color nunca va solo. */
+export const LABEL_CALIFICACION: Record<Calificacion, string> = {
+  A: 'A — Muy buena',
+  B: 'B — Buena',
+  C: 'C — Regular',
+  D: 'D — Baja',
+  E: 'E — Muy baja',
 };
 
 /**
@@ -162,8 +252,11 @@ export const LABEL_EVENTO: Record<TipoEvento, string> = {
   TACTO: 'Tacto',
   PREÑEZ: 'Preñez',
   PARTO: 'Parto',
+  SERVICIO: 'Servicio',
   DESTETE: 'Destete',
+  INICIO_RECRIA: 'Inicio de recría',
   DOMA: 'Doma',
+  FIN_DOMA: 'Fin de doma',
   TRATAMIENTO: 'Tratamiento',
   ENFERMEDAD: 'Enfermedad',
   LESION: 'Lesión',
@@ -178,15 +271,13 @@ export const LABEL_EVENTO: Record<TipoEvento, string> = {
 /**
  * Nombre legible de cada condición.
  *
- * "Preñada" no tiene masculino a propósito: la condición sólo se le aplica a
- * una hembra (ver `efectoEnCondicion`). Enfermo y lesionado, en cambio, los
- * lleva cualquiera, y se escriben en masculino genérico como el resto de los
- * enums de la app — el badge acompaña al nombre del animal, que ya dice cuál es.
+ * Las dos las lleva cualquier animal, así que van en masculino genérico como el
+ * resto de los enums de la app — el badge acompaña al nombre, que ya dice cuál
+ * es. "Preñada" se fue a `LABEL_ESTADO_REPRODUCTIVO` en la migración 016.
  */
 export const LABEL_CONDICION: Record<CondicionCaballo, string> = {
   ENFERMO: 'Enfermo',
   LESIONADO: 'Lesionado',
-  'PREÑADA': 'Preñada',
 };
 
 /** Nombre legible de cada estado, para badges y filtros. */
@@ -213,13 +304,12 @@ export const LABEL_ESTADO_PLURAL: Record<EstadoCaballo, string> = {
  * Qué decir después de que un evento cambió las condiciones de un animal.
  *
  * Enumera el conjunto RESULTANTE y no lo que se sumó o se restó. Es a propósito:
- * lo que hay que poder verificar de un vistazo es que la preñez sigue ahí
+ * lo que hay que poder verificar de un vistazo es que la lesión sigue ahí
  * después de marcar una enfermedad — con "se agregó Enfermo" a secas, quien
  * viene de la versión que pisaba las condiciones no tiene cómo saberlo.
  *
- * Usa las etiquetas tal cual, sin concordar en género: "queda como: Enfermo,
- * Preñada" evita el problema de que la misma frase tenga que servir para un
- * padrillo y para una yegua. Ver `LABEL_CONDICION`.
+ * Usa las etiquetas tal cual, sin concordar en género: la misma frase tiene que
+ * servir para un padrillo y para una yegua. Ver `LABEL_CONDICION`.
  */
 export const textoCambioDeCondicion = (
   nombre: string,
@@ -231,17 +321,63 @@ export const textoCambioDeCondicion = (
 );
 
 /**
+ * Qué decir después de que un evento derivó cambios sobre el animal.
+ *
+ * Un solo evento puede mover hasta tres cosas —un destete cambia la etapa, un
+ * tacto el estado reproductivo, un alta médica las condiciones—, y se dicen
+ * TODAS en una frase: quien registró un evento tiene que poder verificar de un
+ * vistazo qué quedó tocado, sobre todo lo que NO esperaba que se tocara.
+ *
+ * Devuelve `null` cuando no cambió nada, y no una frase tipo "no hubo cambios":
+ * el aviso de "Evento registrado" ya dice lo que pasó, y agregarle que no pasó
+ * nada más es ruido en la notificación de todos los días.
+ *
+ * Enumera el estado RESULTANTE y no lo que se sumó o se restó, por lo mismo que
+ * `textoCambioDeCondicion`: lo que hay que poder verificar es cómo queda el
+ * animal, no el delta.
+ */
+export const textoCambiosDeEvento = (
+  nombre: string,
+  cambios: {
+    condiciones?: CondicionCaballo[];
+    estadoReproductivo?: EstadoReproductivo;
+    categoria?: CategoriaCaballo;
+  },
+): string | null => {
+  const partes: string[] = [];
+
+  if (cambios.categoria !== undefined) {
+    partes.push(`pasa a ${LABEL_CATEGORIA[cambios.categoria]}`);
+  }
+  if (cambios.estadoReproductivo !== undefined) {
+    partes.push(`queda ${LABEL_ESTADO_REPRODUCTIVO[cambios.estadoReproductivo]}`);
+  }
+  if (cambios.condiciones !== undefined) {
+    partes.push(cambios.condiciones.length === 0
+      ? 'queda sin novedad'
+      : `queda como ${cambios.condiciones.map((c) => LABEL_CONDICION[c]).join(' y ')}`);
+  }
+
+  if (partes.length === 0) return null;
+  return `${nombre} ${partes.join('; ')}.`;
+};
+
+/**
  * Los badges de estado de un animal: qué dicen y de qué color van.
  *
- * La regla, en un solo lugar: **si el animal tiene condiciones, se muestran las
- * condiciones; si no, el estado.** "Activo" se ve sólo cuando no hay otra cosa
- * que decir — está ahí para no dejar la fila vacía, no porque agregue algo
- * sobre una yegua de la que ya sabemos que está preñada.
+ * La regla, en un solo lugar: **si el animal tiene algo que decir —condiciones
+ * sanitarias o estado reproductivo—, se muestra eso; si no, el estado.**
+ * "Activo" se ve sólo cuando no hay otra cosa que decir: está ahí para no dejar
+ * la fila vacía, no porque agregue algo sobre una yegua de la que ya sabemos
+ * que está preñada.
  *
- * Devuelve una LISTA porque un animal puede estar preñado y enfermo a la vez.
- * Viene ordenada por urgencia (`ORDEN_CONDICIONES`), así que quien no tenga
- * lugar para todos puede cortar por el final sin esconder lo que hay que
- * atender. Nunca devuelve vacío: sin condiciones, el estado.
+ * Devuelve una LISTA porque un animal puede estar preñado y enfermo a la vez —
+ * desde la migración 016 eso son dos columnas distintas, y esta función es el
+ * lugar donde se vuelven a juntar para mostrarse. **Lo sanitario va primero**:
+ * el orden es por urgencia, así quien no tenga lugar para todos (la fila de la
+ * hacienda muestra dos) puede cortar por el final sin esconder lo que hay que
+ * atender. Una yegua enferma y preñada se lee "Enfermo · Preñada", nunca al
+ * revés. Nunca devuelve vacío: sin nada que decir, el estado.
  *
  * El ciclo de vida le GANA a las condiciones: un animal vendido dice "Vendido"
  * aunque haya quedado con condiciones viejas encima. Lo primero que hay que
@@ -252,17 +388,58 @@ export const textoCambioDeCondicion = (
  * decir todos lo mismo del mismo animal.
  */
 export const badgesDeEstado = (
-  c: { estado: EstadoCaballo; condiciones?: CondicionCaballo[] | null },
+  c: {
+    estado: EstadoCaballo;
+    condiciones?: CondicionCaballo[] | null;
+    estado_reproductivo?: EstadoReproductivo | null;
+  },
 ): { texto: string; color: string }[] => {
-  const condiciones = esCaballoActivo(c) ? ordenarCondiciones(c.condiciones) : [];
-  if (condiciones.length === 0) {
+  // El ciclo de vida le gana a todo: de un animal vendido, lo primero que hay
+  // que saber es que no está más. Ni sus condiciones viejas ni su última
+  // preñez cambian eso.
+  if (!esCaballoActivo(c)) {
     return [{ texto: LABEL_ESTADO[c.estado], color: colorEstado(c.estado) }];
   }
-  return condiciones.map((cond) => ({
+
+  const badges = ordenarCondiciones(c.condiciones).map((cond) => ({
     texto: LABEL_CONDICION[cond],
     color: colorCondicion(cond),
   }));
+
+  // `null` es "todavía no se sabe" y por eso no lleva badge: inventarle un
+  // "Vacía" a una yegua que nadie revisó es afirmar algo que nadie afirmó.
+  if (c.estado_reproductivo != null) {
+    badges.push({
+      texto: LABEL_ESTADO_REPRODUCTIVO[c.estado_reproductivo],
+      color: colorEstadoReproductivo(c.estado_reproductivo),
+    });
+  }
+
+  if (badges.length === 0) {
+    return [{ texto: LABEL_ESTADO[c.estado], color: colorEstado(c.estado) }];
+  }
+  return badges;
 };
+
+/**
+ * El badge de la calificación: la LETRA y su color.
+ *
+ * Va aparte de `badgesDeEstado` a propósito. Aquéllos contestan "cómo está el
+ * animal hoy" y son mutuamente sustituibles —si no hay ninguno, se muestra el
+ * estado—; la calificación es un dato permanente que convive con cualquiera de
+ * ellos. Mezclados, una yegua enferma perdería su calificación de la fila justo
+ * cuando se está por decidir si vale la pena tratarla.
+ *
+ * Devuelve `null` sin calificar: NULL no es una E, y fabricar una es peor que
+ * dejar el lugar vacío.
+ */
+export const badgeDeCalificacion = (
+  calificacion?: Calificacion | null,
+): { texto: string; color: string } | null => (
+  calificacion == null
+    ? null
+    : { texto: calificacion, color: colorCalificacion(calificacion) }
+);
 
 /**
  * Cómo se llama la persona en pantalla.

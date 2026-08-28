@@ -35,6 +35,7 @@ import {
   IconClockHour4,
   IconDownload,
   IconFileDescription,
+  IconArrowsExchange,
   IconHeartbeat,
   IconVaccine,
   IconPencil,
@@ -50,12 +51,20 @@ import { useCaballos } from '../hooks/useCaballos';
 import { useEventos } from '../hooks/useEventos';
 import { useAgenda } from '../hooks/useAgenda';
 import CaballoForm from '../components/CaballoForm';
+import TituloTarjeta from '../components/TituloTarjeta';
+import { vinculoParaMostrar, vinculosVisibles } from '../genealogia';
 import CroquisCaballo from '../components/CroquisCaballo';
 import {
-  LABEL_CATEGORIA,
+  textoCategoria,
   LABEL_CONDICION,
   badgesDeEstado,
+  LABEL_CALIFICACION,
+  LABEL_CATEGORIA,
+  LABEL_ESTADO_REPRODUCTIVO,
+  LABEL_TIPO,
   textoCambioDeCondicion,
+  textoOrigen,
+  textoCambiosDeEvento,
   LABEL_EVENTO,
   coincideEnCampos,
   formatoARS,
@@ -65,14 +74,23 @@ import { LABEL_SANIDAD } from '../sanidad';
 import { edadDe, estadoDePractica, fechaCorta, resumenDeFicha } from '../ficha';
 import type { ResumenFicha } from '../ficha';
 import {
+  CATEGORIAS_ADULTO,
+  CATEGORIAS_CRIA,
   RESULTADO_PRENADA,
   RESULTADO_VACIA,
   ordenarCondiciones,
+  colorCalificacion,
+  colorEstadoReproductivo,
+  efectoEnCategoria,
   efectoEnCondicion,
+  efectoEnEstadoReproductivo,
   esCaballoActivo,
   tipoMovimientoDeEvento,
 } from '../types';
-import type { CaballoPayload, CondicionCaballo, EstadoCaballo, TipoEvento } from '../types';
+import type {
+  CaballoPayload, CategoriaCaballo, CondicionCaballo, EstadoCaballo, EstadoReproductivo,
+  TipoEvento,
+} from '../types';
 
 interface Props {
   caballoId: string;
@@ -93,8 +111,8 @@ const TIPOS_EVENTO: TipoEvento[] = [
 /**
  * Los eventos que preguntan si la yegua quedó preñada o vacía.
  *
- * Es la MISMA lista que mira `efectoEnCondicion()` para los dos casos de
- * preñez: si acá se agrega un tipo y allá no (o al revés), el formulario
+ * Es la MISMA lista que mira `efectoEnEstadoReproductivo()` para los dos casos
+ * de preñez: si acá se agrega un tipo y allá no (o al revés), el formulario
  * pregunta algo que después no tiene ningún efecto.
  */
 const EVENTOS_QUE_PREGUNTAN_PRENEZ: TipoEvento[] = ['TACTO', 'PREÑEZ'];
@@ -104,18 +122,25 @@ const EVENTOS_QUE_PREGUNTAN_PRENEZ: TipoEvento[] = ['TACTO', 'PREÑEZ'];
  *
  * "Sin novedad" (la ausencia de condición) va aparte en el menú porque no es
  * una condición más: es sacarlas todas.
+ *
+ * La PREÑEZ ya no está acá: desde la migración 016 es un estado reproductivo y
+ * se corrige en su propio menú, que además ofrece "En servicio" y "Vacía".
  */
-const CONDICIONES_MANUALES: CondicionCaballo[] = ['ENFERMO', 'LESIONADO', 'PREÑADA'];
+const CONDICIONES_MANUALES: CondicionCaballo[] = ['ENFERMO', 'LESIONADO'];
+
+/**
+ * Los estados reproductivos que se pueden poner a mano.
+ *
+ * "Sin registro" (la ausencia) va aparte en el menú, igual que "Quitar todas"
+ * en las condiciones: no es un estado más, es sacar el que había.
+ */
+const ESTADOS_REPRODUCTIVOS_MANUALES: EstadoReproductivo[] = [
+  'EN_SERVICIO', 'VACIA', 'PREÑADA',
+];
 
 // `LABEL_EVENTO` se mudó a formato.ts cuando el Registro de actividad necesitó
 // las mismas etiquetas: con una copia por vista, el mismo evento terminaba
 // llamándose distinto según dónde se lo mirara.
-
-const LABEL_ORIGEN: Record<string, string> = {
-  NATURAL: 'Natural',
-  EMBRION: 'Embrión',
-  CLON: 'Clon',
-};
 
 function colorEvento(tipo: TipoEvento): string {
   if (['VACUNACION', 'DESPARASITACION', 'TRATAMIENTO', 'ALTA_MEDICA'].includes(tipo)) return 'verde';
@@ -168,17 +193,6 @@ const TILES_RESUMEN = (r: ResumenFicha): TileResumen[] => [
 ];
 
 /** Encabezado de tarjeta: ícono en pastilla + título. El mismo en las cuatro. */
-function TituloTarjeta({ icono, texto }: { icono: ReactNode; texto: string }) {
-  return (
-    <Group gap="xs" wrap="nowrap">
-      <ThemeIcon variant="light" color="marino" size={32} radius="md">
-        {icono}
-      </ThemeIcon>
-      <Text fw={700} size="lg">{texto}</Text>
-    </Group>
-  );
-}
-
 /** Rótulo chico arriba, valor abajo. La unidad de "Datos principales". */
 function Dato({ rotulo, children }: { rotulo: string; children: ReactNode }) {
   return (
@@ -193,7 +207,7 @@ function FichaCaballoView({ caballoId, campoId, nombreCampo, onVolver, onBaja }:
   const { caballos, loading, fetchCaballos } = useCaballos();
   const {
     eventos, loading: loadingEventos, fetchEventos, addEvento,
-    updateEstadoCaballo, updateCondicionesCaballo,
+    updateEstadoCaballo, updateCondicionesCaballo, updateDerivadosCaballo,
   } = useEventos();
   const { tareas, fetchAgenda } = useAgenda();
   const [modalOpened, { open: openModal, close: closeModal }] = useDisclosure();
@@ -351,6 +365,51 @@ function FichaCaballoView({ caballoId, campoId, nombreCampo, onVolver, onBaja }:
   };
 
   /**
+   * Corrección MANUAL del estado reproductivo, sin evento de por medio.
+   *
+   * Mismo escape y misma advertencia que `guardarCondiciones`: el camino normal
+   * es registrar el servicio, el tacto o el parto, que es lo que queda en el
+   * historial. Acá se ofrecen los tres estados y además "Sin registro", porque
+   * volver a "todavía no se sabe" es una corrección legítima —se cargó un tacto
+   * que no era— y no lo mismo que declararla vacía.
+   */
+  const guardarEstadoReproductivo = async (estado: EstadoReproductivo | null) => {
+    if (!caballo) return;
+    const ok = await updateDerivadosCaballo(caballo.id, { estado_reproductivo: estado });
+    if (!ok) return;
+    await fetchCaballos(campoId);
+    notifications.show({
+      title: 'Estado reproductivo corregido',
+      message: estado === null
+        ? `${caballo.nombre} queda sin registro reproductivo.`
+        : `${caballo.nombre} queda ${LABEL_ESTADO_REPRODUCTIVO[estado]}.`,
+      color: 'verde',
+    });
+  };
+
+  /**
+   * Cambio de CATEGORÍA a mano.
+   *
+   * Para las de adulto éste es el camino NORMAL, no un escape: pasar de trabajo
+   * a descanso y volver es una decisión de manejo que se toma varias veces al
+   * año, y atarla a un evento obligaría a inventar cuatro eventos que nadie
+   * querría cargar. Para las de cría sí es una corrección — ahí lo que
+   * corresponde es registrar el destete o la doma— y por eso el menú las separa
+   * y lo aclara.
+   */
+  const guardarCategoria = async (categoria: CategoriaCaballo) => {
+    if (!caballo) return;
+    const ok = await updateDerivadosCaballo(caballo.id, { categoria });
+    if (!ok) return;
+    await fetchCaballos(campoId);
+    notifications.show({
+      title: 'Categoría actualizada',
+      message: `${caballo.nombre} pasa a ${LABEL_CATEGORIA[categoria]}.`,
+      color: 'verde',
+    });
+  };
+
+  /**
    * Cambiar el tipo BORRA el resultado.
    *
    * El campo cambia de forma según el tipo (un desplegable preñada/vacía en un
@@ -414,21 +473,43 @@ function FichaCaballoView({ caballoId, campoId, nombreCampo, onVolver, onBaja }:
       return;
     }
 
-    // El evento puede sumarle o sacarle condiciones al animal. QUÉ queda lo
-    // decide `efectoEnCondicion()` en types.ts, nunca un `if` acá adentro: es
-    // la misma regla que va a necesitar cualquier otro camino que registre
+    // Un evento puede derivar hasta TRES cosas sobre el animal: sus
+    // condiciones sanitarias, su estado reproductivo y su etapa. Las tres las
+    // deciden funciones puras de types.ts, nunca un `if` acá adentro — es la
+    // misma regla que va a necesitar cualquier otro camino que registre
     // eventos (una carga masiva, el día que exista).
-    let avisoCondicion: string | null = null;
+    //
+    // Se juntan en UN parche y se escriben de una sola vez: con un update por
+    // columna serían tres viajes sobre la señal de un campo, y el animal
+    // podría quedar a medio actualizar si el segundo falla.
+    let avisoCambios: string | null = null;
     if (ok) {
-      const efecto = efectoEnCondicion(datos.tipo, {
-        sexo: caballo.sexo,
+      const enCondicion = efectoEnCondicion(datos.tipo, {
         condicionesActuales: caballo.condiciones,
+      });
+      const enRepro = efectoEnEstadoReproductivo(datos.tipo, {
+        sexo: caballo.sexo,
+        estadoActual: caballo.estado_reproductivo,
         resultado: datos.resultado,
       });
-      if (efecto.cambia) {
-        await updateCondicionesCaballo(caballo.id, efecto.condiciones);
+      const enCategoria = efectoEnCategoria(datos.tipo, {
+        categoriaActual: caballo.categoria,
+      });
+
+      const cambios = {
+        ...(enCondicion.cambia ? { condiciones: enCondicion.condiciones } : {}),
+        ...(enRepro.cambia ? { estado_reproductivo: enRepro.estado } : {}),
+        ...(enCategoria.cambia ? { categoria: enCategoria.categoria } : {}),
+      };
+
+      if (Object.keys(cambios).length > 0) {
+        await updateDerivadosCaballo(caballo.id, cambios);
         await fetchCaballos(campoId);
-        avisoCondicion = textoCambioDeCondicion(caballo.nombre, efecto.condiciones);
+        avisoCambios = textoCambiosDeEvento(caballo.nombre, {
+          condiciones: cambios.condiciones,
+          estadoReproductivo: cambios.estado_reproductivo,
+          categoria: cambios.categoria,
+        });
       }
     }
 
@@ -436,7 +517,7 @@ function FichaCaballoView({ caballoId, campoId, nombreCampo, onVolver, onBaja }:
     if (ok) {
       notifications.show({
         title: 'Evento registrado',
-        message: avisoCondicion ?? '',
+        message: avisoCambios ?? '',
         color: 'verde',
       });
       closeModal();
@@ -573,7 +654,6 @@ function FichaCaballoView({ caballoId, campoId, nombreCampo, onVolver, onBaja }:
                       badges. `closeOnItemClick={false}` para poder tildar dos
                       seguidas sin reabrirlo. */}
                   {CONDICIONES_MANUALES
-                    .filter((c) => c !== 'PREÑADA' || caballo.sexo === 'HEMBRA')
                     .map((c) => {
                       const puesta = condicionesActuales.includes(c);
                       return (
@@ -596,6 +676,100 @@ function FichaCaballoView({ caballoId, campoId, nombreCampo, onVolver, onBaja }:
                   >
                     Quitar todas
                   </Menu.Item>
+                </Menu.Dropdown>
+              </Menu>
+            )}
+
+            {/* Estado reproductivo: sólo hembras y sólo si sigue en el campo.
+                En un macho el menú no existe, no aparece deshabilitado — un
+                control apagado invita a preguntarse qué falta para encenderlo,
+                y acá no falta nada: no aplica. */}
+            {activo && caballo.sexo === 'HEMBRA' && (
+              <Menu shadow="md" width={260} position="bottom-start">
+                <Menu.Target>
+                  <Button
+                    variant="subtle"
+                    size="compact-sm"
+                    color="gray"
+                    leftSection={<IconHeartbeat size={16} />}
+                  >
+                    Estado reproductivo
+                  </Button>
+                </Menu.Target>
+                <Menu.Dropdown>
+                  <Menu.Label>Corrección manual (no queda en el historial)</Menu.Label>
+                  {/* EXCLUYENTES, a diferencia de las condiciones: una yegua no
+                      puede estar vacía y preñada a la vez. Por eso son opciones
+                      y no casillas, y por eso el menú se cierra al elegir. */}
+                  {ESTADOS_REPRODUCTIVOS_MANUALES.map((e) => (
+                    <Menu.Item
+                      key={e}
+                      leftSection={caballo.estado_reproductivo === e
+                        ? <IconCheck size={16} />
+                        : <Box w={16} h={16} />}
+                      onClick={() => void guardarEstadoReproductivo(e)}
+                    >
+                      {LABEL_ESTADO_REPRODUCTIVO[e]}
+                    </Menu.Item>
+                  ))}
+                  <Menu.Divider />
+                  {/* Volver a "no se sabe" es una corrección legítima —se cargó
+                      un tacto que no era— y NO es lo mismo que declararla
+                      vacía. Sin esta opción, un error de carga no tenía vuelta
+                      atrás salvo afirmando algo falso. */}
+                  <Menu.Item
+                    disabled={caballo.estado_reproductivo == null}
+                    onClick={() => void guardarEstadoReproductivo(null)}
+                  >
+                    Sin registro
+                  </Menu.Item>
+                </Menu.Dropdown>
+              </Menu>
+            )}
+
+            {/* Categoría. Para las de adulto éste es el camino NORMAL; para las
+                de cría, una corrección. El menú los separa y lo dice. */}
+            {activo && (
+              <Menu shadow="md" width={280} position="bottom-start">
+                <Menu.Target>
+                  <Button
+                    variant="subtle"
+                    size="compact-sm"
+                    color="gray"
+                    leftSection={<IconArrowsExchange size={16} />}
+                  >
+                    Categoría
+                  </Button>
+                </Menu.Target>
+                <Menu.Dropdown>
+                  <Menu.Label>Adultos</Menu.Label>
+                  {CATEGORIAS_ADULTO.map((c) => (
+                    <Menu.Item
+                      key={c}
+                      leftSection={caballo.categoria === c
+                        ? <IconCheck size={16} />
+                        : <Box w={16} h={16} />}
+                      onClick={() => void guardarCategoria(c)}
+                    >
+                      {LABEL_CATEGORIA[c]}
+                    </Menu.Item>
+                  ))}
+                  <Menu.Divider />
+                  {/* Lo normal para una cría es registrar el evento —el destete,
+                      la doma—, que además queda en el historial. Esto es el
+                      escape para cuando nadie lo cargó. */}
+                  <Menu.Label>Cría · lo normal es registrar el evento</Menu.Label>
+                  {CATEGORIAS_CRIA.map((c) => (
+                    <Menu.Item
+                      key={c}
+                      leftSection={caballo.categoria === c
+                        ? <IconCheck size={16} />
+                        : <Box w={16} h={16} />}
+                      onClick={() => void guardarCategoria(c)}
+                    >
+                      {LABEL_CATEGORIA[c]}
+                    </Menu.Item>
+                  ))}
                 </Menu.Dropdown>
               </Menu>
             )}
@@ -626,14 +800,50 @@ function FichaCaballoView({ caballoId, campoId, nombreCampo, onVolver, onBaja }:
                 <Stack gap={0} mt="sm">
                   <SimpleGrid cols={{ base: 2, sm: 3 }} spacing="sm">
                     <Dato rotulo="Categoría">
-                      <Text>{LABEL_CATEGORIA[caballo.categoria]}</Text>
+                      <Text>{textoCategoria(caballo.categoria)}</Text>
                     </Dato>
                     <Dato rotulo="Sexo">
                       <Text>{caballo.sexo === 'MACHO' ? 'Macho' : 'Hembra'}</Text>
                     </Dato>
+                    {/* Qué ES el animal, que es una pregunta distinta de en qué
+                        etapa está. Va acá arriba, al lado de la categoría y el
+                        sexo: los tres se leen juntos. */}
+                    <Dato rotulo="Tipo">
+                      <Text>{caballo.tipo ? LABEL_TIPO[caballo.tipo] : '—'}</Text>
+                    </Dato>
+                  </SimpleGrid>
+                  <Divider my="sm" />
+                  <SimpleGrid cols={{ base: 2, sm: 3 }} spacing="sm">
                     <Dato rotulo="Generación">
                       <Text>{caballo.generacion ?? '—'}</Text>
                     </Dato>
+                    {/* El color NUNCA va solo: la letra se lee igual con
+                        cualquier visión del color. */}
+                    <Dato rotulo="Calificación">
+                      {caballo.calificacion
+                        ? (
+                          <Badge color={colorCalificacion(caballo.calificacion)} variant="light">
+                            {LABEL_CALIFICACION[caballo.calificacion]}
+                          </Badge>
+                        )
+                        : <Text c="dimmed">Sin calificar</Text>}
+                    </Dato>
+                    {/* Sólo hembras: en un macho la fila no existe, y no va un
+                        guión — un guión se lee como "falta cargar esto". */}
+                    {caballo.sexo === 'HEMBRA' && (
+                      <Dato rotulo="Estado reproductivo">
+                        {caballo.estado_reproductivo
+                          ? (
+                            <Badge
+                              color={colorEstadoReproductivo(caballo.estado_reproductivo)}
+                              variant="light"
+                            >
+                              {LABEL_ESTADO_REPRODUCTIVO[caballo.estado_reproductivo]}
+                            </Badge>
+                          )
+                          : <Text c="dimmed">Sin registro</Text>}
+                      </Dato>
+                    )}
                   </SimpleGrid>
                   <Divider my="sm" />
                   <SimpleGrid cols={{ base: 2, sm: 3 }} spacing="sm">
@@ -651,7 +861,7 @@ function FichaCaballoView({ caballoId, campoId, nombreCampo, onVolver, onBaja }:
                   <SimpleGrid cols={{ base: 2, sm: 3 }} spacing="sm">
                     <Dato rotulo="Raza"><Text>{caballo.raza ?? '—'}</Text></Dato>
                     <Dato rotulo="Tipo de origen">
-                      <Text>{LABEL_ORIGEN[caballo.tipo_origen] ?? caballo.tipo_origen}</Text>
+                      <Text>{textoOrigen(caballo.tipo_origen)}</Text>
                     </Dato>
                     <Dato rotulo="Potrero">
                       <Text>{caballo.potrero?.nombre ?? '—'}</Text>
@@ -677,20 +887,38 @@ function FichaCaballoView({ caballoId, campoId, nombreCampo, onVolver, onBaja }:
 
               <Paper withBorder p="md" radius="md">
                 <TituloTarjeta icono={<IconSitemap size={18} />} texto="Genealogía" />
+                {/* Los mismos vínculos que muestra el formulario, y salen de
+                    la misma función: con dos listas, la ficha podría no mostrar
+                    un dador que sí se puede cargar. */}
                 <SimpleGrid cols={{ base: 2, sm: 4 }} spacing="sm" mt="sm">
-                  <Dato rotulo="Padre"><Text>{caballo.padre?.nombre ?? '—'}</Text></Dato>
-                  <Dato rotulo="Madre"><Text>{caballo.madre?.nombre ?? '—'}</Text></Dato>
-                  {caballo.tipo_origen === 'EMBRION' && (
-                    <>
-                      <Dato rotulo="Receptora">
-                        <Text>{caballo.receptora?.nombre ?? '—'}</Text>
+                  {vinculosVisibles(caballo.tipo_origen).map(({ clave, rotulo }) => {
+                    const v = vinculoParaMostrar(
+                      {
+                        id: caballo[`${clave}_id`] ?? null,
+                        nombre: caballo[`${clave}_nombre`] ?? null,
+                      },
+                      caballos,
+                    );
+                    return (
+                      <Dato key={clave} rotulo={rotulo}>
+                        {v === null
+                          ? <Text>—</Text>
+                          : (
+                            <Group gap={6} wrap="nowrap" align="center">
+                              <Text truncate title={v.texto}>{v.texto}</Text>
+                              {/* Un animal de OTRO campo se marca: si no, se
+                                  lee igual que uno de acá y alguien lo va a
+                                  buscar a la hacienda sin encontrarlo nunca. */}
+                              {v.deAfuera && (
+                                <Badge size="sm" variant="light" color="gray">
+                                  Otro campo
+                                </Badge>
+                              )}
+                            </Group>
+                          )}
                       </Dato>
-                      <Dato rotulo="Dador"><Text>{caballo.dador?.nombre ?? '—'}</Text></Dato>
-                    </>
-                  )}
-                  {caballo.tipo_origen === 'CLON' && (
-                    <Dato rotulo="Dador"><Text>{caballo.dador?.nombre ?? '—'}</Text></Dato>
-                  )}
+                    );
+                  })}
                 </SimpleGrid>
               </Paper>
 

@@ -6,7 +6,8 @@
 // que ganar mandándolo a la base y sí algo que perder (una query por tecla).
 import { empiezaAlgunaPalabra, normalizarTexto, soloDigitos } from './formato';
 import type {
-  Caballo, CategoriaCaballo, CondicionCaballo, EstadoCaballo, SexoCaballo,
+  Caballo, Calificacion, CategoriaCaballo, CondicionCaballo, EstadoCaballo,
+  EstadoReproductivo, SexoCaballo,
 } from './types';
 
 /** Valor centinela del filtro de potrero para "los que no tienen ninguno". */
@@ -21,6 +22,17 @@ export const SIN_POTRERO = 'SIN_POTRERO';
  * complemento útil de "mostrame los enfermos".
  */
 export const SIN_NOVEDAD = 'SIN_NOVEDAD';
+
+/**
+ * Valor centinela de los filtros de estado reproductivo y calificación para
+ * "los que todavía no tienen ninguno cargado".
+ *
+ * Es el mismo truco que `SIN_NOVEDAD` y `SIN_POTRERO`, pero significa otra
+ * cosa: allá el vacío es un estado real ("está sano"), acá es la ausencia del
+ * dato ("nadie lo revisó todavía"). Por eso se llama "Sin registro" en pantalla
+ * y no "Sin novedad" — misma distinción que hace `ficha.ts`.
+ */
+export const SIN_REGISTRO = 'SIN_REGISTRO';
 
 export interface CriteriosBusqueda {
   /** Se compara contra nombre y microchip a la vez. */
@@ -46,6 +58,14 @@ export interface CriteriosBusqueda {
    */
   condicion: CondicionCaballo | typeof SIN_NOVEDAD | null;
   /**
+   * Cómo viene la yegua. `SIN_REGISTRO` trae las que nadie revisó todavía, que
+   * es justamente la lista con la que se sale a trabajar: sin esa opción, "las
+   * que faltan revisar" no se puede pedir de ninguna forma.
+   */
+  estadoReproductivo: EstadoReproductivo | typeof SIN_REGISTRO | null;
+  /** De A a E. `SIN_REGISTRO` trae las que faltan calificar. */
+  calificacion: Calificacion | typeof SIN_REGISTRO | null;
+  /**
    * Deja SÓLO los animales marcados con estrella.
    *
    * Es un criterio y no un prop suelto para que entre en las mismas reglas que
@@ -68,13 +88,17 @@ export const CRITERIOS_VACIOS: CriteriosBusqueda = {
   generacion: null,
   estado: null,
   condicion: null,
+  estadoReproductivo: null,
+  calificacion: null,
   soloFavoritos: false,
 };
 
 /** Cuántos filtros hay puestos. El buscador NO cuenta: se ve solo. */
 export function contarFiltros(c: CriteriosBusqueda): number {
-  const selects = [c.categoria, c.sexo, c.potreroId, c.generacion, c.estado, c.condicion]
-    .filter((v) => v !== null).length;
+  const selects = [
+    c.categoria, c.sexo, c.potreroId, c.generacion, c.estado, c.condicion,
+    c.estadoReproductivo, c.calificacion,
+  ].filter((v) => v !== null).length;
   return selects + (c.soloFavoritos ? 1 : 0);
 }
 
@@ -145,6 +169,27 @@ export function filtrarCaballos(
     if (criterios.condicion === SIN_NOVEDAD) {
       if (condiciones.length > 0) return false;
     } else if (criterios.condicion && !condiciones.includes(criterios.condicion)) {
+      return false;
+    }
+
+    // Los dos filtros nuevos de la migración 016. A diferencia del de
+    // condición, éstos comparan por IGUALDAD y no por pertenencia: un animal
+    // tiene UN estado reproductivo y UNA calificación, no un conjunto.
+    //
+    // `SIN_REGISTRO` es el complemento que los hace útiles: pedir "las que
+    // faltan revisar" o "los que faltan calificar" es la consulta con la que se
+    // sale a trabajar, y sin la opción no se puede expresar. Mismo motivo por
+    // el que el filtro de condición tiene "Sin novedad".
+    if (criterios.estadoReproductivo === SIN_REGISTRO) {
+      if (c.estado_reproductivo != null) return false;
+    } else if (criterios.estadoReproductivo
+        && c.estado_reproductivo !== criterios.estadoReproductivo) {
+      return false;
+    }
+
+    if (criterios.calificacion === SIN_REGISTRO) {
+      if (c.calificacion != null) return false;
+    } else if (criterios.calificacion && c.calificacion !== criterios.calificacion) {
       return false;
     }
 

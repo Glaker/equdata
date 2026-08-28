@@ -7,6 +7,7 @@
 import {
   CRITERIOS_VACIOS,
   SIN_NOVEDAD,
+  SIN_REGISTRO,
   SIN_POTRERO,
   conFavoritosArriba,
   ordenarCaballos,
@@ -33,7 +34,7 @@ function chequear(nombre: string, condicion: boolean, extra: unknown = '') {
 
 const caballo = (p: Partial<Caballo> & { id: string; nombre: string }): Caballo => ({
   sexo: 'MACHO',
-  categoria: 'PADRILLO',
+  categoria: 'TRABAJO',
   tipo_origen: 'NATURAL',
   estado: 'ACTIVO',
   establecimiento_id: 'campo1',
@@ -43,28 +44,28 @@ const caballo = (p: Partial<Caballo> & { id: string; nombre: string }): Caballo 
 const hacienda: Caballo[] = [
   caballo({
     id: '1', nombre: 'Relámpago', microchip: '111222333444555',
-    sexo: 'MACHO', categoria: 'PADRILLO', generacion: 'P-24',
+    sexo: 'MACHO', categoria: 'TRABAJO', generacion: 'P-24',
     potrero_id: 'pA', potrero: { id: 'pA', nombre: 'Norte' },
   }),
   caballo({
     id: '2', nombre: 'Luna', microchip: '999888777666555',
-    sexo: 'HEMBRA', categoria: 'YEGUA', generacion: 'P-25',
+    sexo: 'HEMBRA', categoria: 'DESCANSO', generacion: 'P-25',
     potrero_id: 'pB', potrero: { id: 'pB', nombre: 'Aguada' },
   }),
   caballo({
     id: '3', nombre: 'Tormenta', microchip: null,
-    sexo: 'HEMBRA', categoria: 'POTRANCA', generacion: 'P-24',
+    sexo: 'HEMBRA', categoria: 'RECRIA', generacion: 'P-24',
     potrero_id: null, potrero: null,
   }),
   caballo({
     id: '4', nombre: 'Rayo', microchip: '555444333222111',
-    sexo: 'MACHO', categoria: 'CAPADO', generacion: null,
+    sexo: 'MACHO', categoria: 'TRAINING', generacion: null,
     potrero_id: 'pA', potrero: { id: 'pA', nombre: 'Norte' },
   }),
   // Nombre de dos palabras: tiene que encontrarse por cualquiera de las dos.
   caballo({
     id: '5', nombre: 'Don Trueno', microchip: null,
-    sexo: 'MACHO', categoria: 'PADRILLO', generacion: 'P-25',
+    sexo: 'MACHO', categoria: 'TRABAJO', generacion: 'P-25',
     potrero_id: null, potrero: null,
   }),
 ];
@@ -118,13 +119,13 @@ console.log('\nFiltros');
   const f = (c: Partial<typeof CRITERIOS_VACIOS>) =>
     ids(filtrarCaballos(hacienda, { ...CRITERIOS_VACIOS, ...c }));
   chequear('por sexo', f({ sexo: 'HEMBRA' }) === '2,3');
-  chequear('por categoría', f({ categoria: 'PADRILLO' }) === '1,5');
+  chequear('por categoría', f({ categoria: 'TRABAJO' }) === '1,5');
   chequear('por potrero', f({ potreroId: 'pA' }) === '1,4');
   chequear('por "sin potrero"', f({ potreroId: SIN_POTRERO }) === '3,5');
   chequear('por generación', f({ generacion: 'P-24' }) === '1,3');
   chequear('dos filtros se acumulan', f({ sexo: 'HEMBRA', generacion: 'P-24' }) === '3');
   chequear('filtro + texto se acumulan', f({ sexo: 'MACHO', texto: 'rayo' }) === '4');
-  chequear('combinación sin resultados', f({ sexo: 'MACHO', categoria: 'YEGUA' }) === '');
+  chequear('combinación sin resultados', f({ sexo: 'MACHO', categoria: 'DESCANSO' }) === '');
   chequear('contarFiltros no cuenta el texto',
     contarFiltros({ ...CRITERIOS_VACIOS, texto: 'luna' }) === 0);
   chequear('contarFiltros suma los selects',
@@ -274,7 +275,7 @@ console.log('\nFiltro de condición');
 {
   const conCondicion: Caballo[] = [
     caballo({ id: 'a', nombre: 'Sana', sexo: 'HEMBRA', condiciones: [] }),
-    caballo({ id: 'b', nombre: 'Preñada', sexo: 'HEMBRA', condiciones: ['PREÑADA'] }),
+    caballo({ id: 'b', nombre: 'Sana también', sexo: 'HEMBRA', condiciones: [] }),
     caballo({ id: 'c', nombre: 'Enferma', sexo: 'HEMBRA', condiciones: ['ENFERMO'] }),
     caballo({ id: 'd', nombre: 'Lisiado', sexo: 'MACHO', condiciones: ['LESIONADO'] }),
     // Los animales cargados ANTES de la migración no traen la columna: llegan
@@ -282,31 +283,95 @@ console.log('\nFiltro de condición');
     caballo({ id: 'e', nombre: 'Viejo', sexo: 'MACHO' }),
     // El caso que importa: tiene DOS. Tiene que salir por las dos búsquedas.
     caballo({
-      id: 'f', nombre: 'Preñada y enferma', sexo: 'HEMBRA',
-      condiciones: ['ENFERMO', 'PREÑADA'],
+      id: 'f', nombre: 'Enferma y lesionada', sexo: 'HEMBRA',
+      condiciones: ['ENFERMO', 'LESIONADO'],
     }),
   ];
   const f = (c: Partial<typeof CRITERIOS_VACIOS>) =>
     ids(filtrarCaballos(conCondicion, { ...CRITERIOS_VACIOS, ...c }));
 
   chequear('sin filtro entran todos', f({}) === 'a,b,c,d,e,f');
-  // Filtra por PERTENENCIA, no por igualdad: la que está preñada Y enferma
-  // tiene que aparecer en las dos listas. Con una comparación por igual, el
-  // animal que más importa vigilar era justo el que no salía en ninguna.
-  chequear('por preñada trae también a la que además está enferma',
-    f({ condicion: 'PREÑADA' }) === 'b,f', f({ condicion: 'PREÑADA' }));
-  chequear('por enfermo trae también a la que además está preñada',
-    f({ condicion: 'ENFERMO' }) === 'c,f');
-  chequear('por lesionado', f({ condicion: 'LESIONADO' }) === 'd');
+  // Filtra por PERTENENCIA, no por igualdad: la que tiene las dos tiene que
+  // aparecer en las dos listas. Con una comparación por igual, el animal que
+  // más importa vigilar era justo el que no salía en ninguna.
+  chequear('por enfermo trae también a la que además está lesionada',
+    f({ condicion: 'ENFERMO' }) === 'c,f', f({ condicion: 'ENFERMO' }));
+  chequear('por lesionado trae también a la que además está enferma',
+    f({ condicion: 'LESIONADO' }) === 'd,f');
   // El borde: `undefined` de una fila vieja entra igual que un array vacío.
   chequear('"sin novedad" agarra el vacío Y el undefined',
-    f({ condicion: SIN_NOVEDAD }) === 'a,e');
+    f({ condicion: SIN_NOVEDAD }) === 'a,b,e');
   chequear('la condición cuenta como un filtro puesto',
-    contarFiltros({ ...CRITERIOS_VACIOS, condicion: 'PREÑADA' }) === 1);
+    contarFiltros({ ...CRITERIOS_VACIOS, condicion: 'ENFERMO' }) === 1);
   chequear('"sin novedad" también cuenta como filtro puesto',
     contarFiltros({ ...CRITERIOS_VACIOS, condicion: SIN_NOVEDAD }) === 1);
   chequear('con la condición puesta, hayAlgoAplicado es true',
     hayAlgoAplicado({ ...CRITERIOS_VACIOS, condicion: 'ENFERMO' }));
+}
+
+console.log('\nFiltro de estado reproductivo');
+{
+  // La preñez salió de `condiciones` en la migración 016. Estos casos son los
+  // que garantizan que "traeme las preñadas" siga siendo posible: era una
+  // consulta real que el rediseño podía haber hecho desaparecer sin que nada
+  // avisara.
+  const yeguas: Caballo[] = [
+    caballo({ id: 'a', nombre: 'Sin revisar', sexo: 'HEMBRA' }),
+    caballo({ id: 'b', nombre: 'Preñada', sexo: 'HEMBRA', estado_reproductivo: 'PREÑADA' }),
+    caballo({ id: 'c', nombre: 'Vacía', sexo: 'HEMBRA', estado_reproductivo: 'VACIA' }),
+    caballo({
+      id: 'd', nombre: 'En servicio', sexo: 'HEMBRA', estado_reproductivo: 'EN_SERVICIO',
+    }),
+    // El caso que se rompió al mudar la preñez de columna: preñada Y enferma.
+    // Tiene que salir por las dos búsquedas, cada una desde su columna.
+    caballo({
+      id: 'e', nombre: 'Preñada y enferma', sexo: 'HEMBRA',
+      estado_reproductivo: 'PREÑADA', condiciones: ['ENFERMO'],
+    }),
+  ];
+  const f = (c: Partial<typeof CRITERIOS_VACIOS>) =>
+    ids(filtrarCaballos(yeguas, { ...CRITERIOS_VACIOS, ...c }));
+
+  chequear('por preñada trae también a la que además está enferma',
+    f({ estadoReproductivo: 'PREÑADA' }) === 'b,e', f({ estadoReproductivo: 'PREÑADA' }));
+  chequear('y por enferma sigue saliendo la preñada',
+    f({ condicion: 'ENFERMO' }) === 'e');
+  chequear('los dos filtros a la vez se cruzan',
+    f({ estadoReproductivo: 'PREÑADA', condicion: 'ENFERMO' }) === 'e');
+  chequear('por vacía', f({ estadoReproductivo: 'VACIA' }) === 'c');
+  chequear('por en servicio', f({ estadoReproductivo: 'EN_SERVICIO' }) === 'd');
+  // "Sin registro" NO es lo mismo que "vacía": una yegua que nadie revisó no
+  // fue declarada vacía por nadie. Sin esta opción, "las que faltan revisar"
+  // no se podía pedir de ninguna forma.
+  chequear('"sin registro" trae sólo a la que nadie revisó',
+    f({ estadoReproductivo: SIN_REGISTRO }) === 'a');
+  chequear('y no se confunde con "vacía"',
+    f({ estadoReproductivo: SIN_REGISTRO }) !== f({ estadoReproductivo: 'VACIA' }));
+  chequear('cuenta como un filtro puesto',
+    contarFiltros({ ...CRITERIOS_VACIOS, estadoReproductivo: 'PREÑADA' }) === 1
+    && contarFiltros({ ...CRITERIOS_VACIOS, estadoReproductivo: SIN_REGISTRO }) === 1);
+}
+
+console.log('\nFiltro de calificación');
+{
+  const calificados: Caballo[] = [
+    caballo({ id: 'a', nombre: 'Sin calificar' }),
+    caballo({ id: 'b', nombre: 'Buena', calificacion: 'A' }),
+    caballo({ id: 'c', nombre: 'Regular', calificacion: 'C' }),
+    caballo({ id: 'd', nombre: 'Otra A', calificacion: 'A' }),
+  ];
+  const f = (c: Partial<typeof CRITERIOS_VACIOS>) =>
+    ids(filtrarCaballos(calificados, { ...CRITERIOS_VACIOS, ...c }));
+
+  chequear('por A trae las dos', f({ calificacion: 'A' }) === 'b,d');
+  chequear('por C trae una', f({ calificacion: 'C' }) === 'c');
+  // NULL no es una E: el que falta calificar no puede aparecer como el peor.
+  chequear('"sin calificar" trae sólo al que no tiene',
+    f({ calificacion: SIN_REGISTRO }) === 'a');
+  chequear('y no sale como si fuera una E',
+    f({ calificacion: 'E' }) === '');
+  chequear('cuenta como un filtro puesto',
+    contarFiltros({ ...CRITERIOS_VACIOS, calificacion: 'A' }) === 1);
 }
 
 console.log(fallos === 0 ? '\nTodo OK\n' : `\n${fallos} fallas\n`);

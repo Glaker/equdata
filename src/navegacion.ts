@@ -6,17 +6,21 @@ import {
   IconBuildingWarehouse,
   IconCalendarEvent,
   IconCash,
+  IconClipboardPlus,
   IconCreditCard,
   IconHome,
   IconHorse,
   IconMap,
   IconReportAnalytics,
+  IconUsersGroup,
 } from '@tabler/icons-react';
 
 export type Vista =
   | 'inicio'
   | 'hacienda'
   | 'bajas'
+  | 'lotes'
+  | 'masivos'
   | 'agenda'
   | 'potreros'
   | 'caja'
@@ -65,6 +69,23 @@ export const VISTAS: Record<Vista, DestinoNav> = {
   bajas: {
     label: 'Historial de Bajas', labelCorto: 'Bajas',
     seccion: 'EQUINOS', icono: IconArchive, primario: false,
+  },
+  // Grupos de MANEJO, no de ubicación: por eso está en EQUINOS y no en
+  // ESTABLECIMIENTO al lado de Potreros. El potrero es dónde está el animal —y
+  // es del campo—; el lote es para qué se lo agrupa, y es del animal.
+  // Secundario: un lote se arma cada tanto y después se usa desde Masivos.
+  lotes: {
+    label: 'Lotes / Grupos', labelCorto: 'Lotes',
+    seccion: 'EQUINOS', icono: IconUsersGroup, primario: false,
+  },
+  // Destino propio y no un modal adentro de Hacienda. Nació como una acción de
+  // la barra de selección y se mudó acá porque la pantalla necesita las dos
+  // cosas a la vista al mismo tiempo —el grupo que se está armando y la
+  // actividad que se le va a cargar—, y eso adentro de un modal termina
+  // apretado. La acción de Hacienda no se sacó: ahora COPIA los marcados acá.
+  masivos: {
+    label: 'Eventos Masivos', labelCorto: 'Masivos',
+    seccion: 'EQUINOS', icono: IconClipboardPlus, primario: false,
   },
   agenda: {
     label: 'Agenda / Tareas', labelCorto: 'Agenda',

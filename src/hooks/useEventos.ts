@@ -2,7 +2,10 @@ import { useState } from 'react';
 import { notifications } from '@mantine/notifications';
 import { supabase } from '../supabase';
 import { tipoMovimientoDeEvento } from '../types';
-import type { CondicionCaballo, EstadoCaballo, Evento, TipoEvento } from '../types';
+import type { PlanMasivo } from '../masivos';
+import type {
+  CategoriaCaballo, CondicionCaballo, EstadoCaballo, EstadoReproductivo, Evento, TipoEvento,
+} from '../types';
 
 interface AddEventoPayload {
   caballo_id: string;
@@ -115,13 +118,35 @@ export function useEventos() {
    * QUÉ condición corresponde no se decide acá: sale de `efectoEnCondicion()`
    * en types.ts, que es la única fuente de la regla.
    */
-  const updateCondicionesCaballo = async (
+  /**
+   * Escribe lo que un evento derivó sobre el animal, en UN SOLO UPDATE.
+   *
+   * Un mismo evento puede tocar hasta tres columnas —un destete cambia la
+   * etapa, un tacto el estado reproductivo, un alta médica las condiciones— y
+   * con un update por columna serían tres viajes sobre la señal de un campo,
+   * con la posibilidad de que el segundo falle y el animal quede a medio
+   * actualizar. Es el mismo criterio que `moverAPotrero` en lote.
+   *
+   * Un parche vacío no escribe nada y devuelve `true`: "no había nada que
+   * cambiar" no es un error, y es el caso más frecuente (un herrado no deriva
+   * nada). Sin esto, cada evento común mandaría un UPDATE al pedo.
+   */
+  const updateDerivadosCaballo = async (
     caballoId: string,
-    condiciones: CondicionCaballo[],
+    parche: {
+      condiciones?: CondicionCaballo[];
+      // `null` es un valor y no "no lo toques": es volver a "todavía no se
+      // sabe", que la corrección manual necesita poder escribir. La ausencia
+      // de la clave es lo que significa "no lo toques".
+      estado_reproductivo?: EstadoReproductivo | null;
+      categoria?: CategoriaCaballo;
+    },
   ): Promise<boolean> => {
+    if (Object.keys(parche).length === 0) return true;
+
     const { error } = await supabase
       .from('caballos')
-      .update({ condiciones })
+      .update(parche)
       .eq('id', caballoId);
 
     if (error) {
@@ -131,8 +156,70 @@ export function useEventos() {
     return true;
   };
 
+  /** Atajo del anterior para la corrección manual de la ficha, que toca una sola. */
+  const updateCondicionesCaballo = (
+    caballoId: string,
+    condiciones: CondicionCaballo[],
+  ): Promise<boolean> => updateDerivadosCaballo(caballoId, { condiciones });
+
+  /**
+   * Registra un evento sobre MUCHOS animales de una sola vez.
+   *
+   * No decide nada: recibe el plan ya armado por `planearEventoMasivo()` de
+   * `masivos.ts` y lo manda. Todo lo que se puede equivocar —qué animales
+   * entran, cómo se reparte el costo, qué le queda cambiado a cada uno— vive
+   * en funciones puras que se verifican con un script, y acá queda sólo el
+   * viaje a la base.
+   *
+   * El ORDEN importa y es al revés que en la ficha: **primero los eventos**.
+   * El evento es el hecho que se está registrando y lo que queda en el
+   * historial; los derivados son su consecuencia. Si fallan los eventos no se
+   * toca a ningún animal y no queda nada a medio hacer; si fallan los
+   * derivados, los eventos ya están escritos con su `previo` adentro y se
+   * puede reintentar o revertir, que es más de lo que queda si se pierde el
+   * historial.
+   *
+   * Los derivados van AGRUPADOS: treinta yeguas que quedan preñadas del mismo
+   * tacto son un solo UPDATE, no treinta. Mismo criterio que `moverAPotrero`.
+   *
+   * La caja es best-effort, igual que en `addEvento`: el evento ya está
+   * escrito y no se vuelve atrás por un movimiento que se puede cargar a mano.
+   */
+  const registrarEventoMasivo = async (plan: PlanMasivo): Promise<boolean> => {
+    if (plan.eventos.length === 0) return true;
+
+    const { error } = await supabase.from('eventos').insert(plan.eventos);
+    if (error) {
+      notifications.show({ color: 'red', message: error.message });
+      return false;
+    }
+
+    if (plan.caja.length > 0) {
+      const { error: cajaError } = await supabase.from('caja').insert(plan.caja);
+      if (cajaError) console.warn(cajaError);
+    }
+
+    for (const grupo of plan.grupos) {
+      const { error: derivadoError } = await supabase
+        .from('caballos')
+        .update(grupo.parche)
+        .in('id', grupo.ids);
+
+      if (derivadoError) {
+        notifications.show({
+          color: 'red',
+          title: 'El evento quedó registrado, pero no se actualizó a todos',
+          message: derivadoError.message,
+        });
+        return false;
+      }
+    }
+
+    return true;
+  };
+
   return {
-    eventos, loading, fetchEventos, addEvento,
-    updateEstadoCaballo, updateCondicionesCaballo,
+    eventos, loading, fetchEventos, addEvento, registrarEventoMasivo,
+    updateEstadoCaballo, updateCondicionesCaballo, updateDerivadosCaballo,
   };
 }

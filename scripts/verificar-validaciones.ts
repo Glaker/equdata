@@ -5,9 +5,9 @@
 //   npx esbuild scripts/verificar-validaciones.ts --bundle --platform=node \
 //     --format=esm --outfile=tmp.mjs && node tmp.mjs
 import {
-  CATEGORIAS_POR_SEXO,
+  CATEGORIAS,
+  TIPOS_POR_SEXO,
   erroresDuplicados,
-  erroresGenealogia,
   esquemaCaballo,
   esquemaCredenciales,
   esquemaEmailNuevo,
@@ -32,8 +32,9 @@ function chequear(nombre: string, condicion: boolean, extra: unknown = '') {
   }
 }
 
-const UUID_A = '11111111-1111-4111-8111-111111111111';
-const UUID_B = '22222222-2222-4222-8222-222222222222';
+// Los de la genealogía se fueron con `erroresGenealogia`: los vínculos ya no
+// pasan por el esquema, se resuelven contra la lista de caballos y tienen su
+// propio script (verificar-genealogia.ts).
 const UUID_C = '33333333-3333-4333-8333-333333333333';
 
 /**
@@ -44,7 +45,9 @@ const UUID_C = '33333333-3333-4333-8333-333333333333';
 const caballoBase = {
   nombre: '  Trueno  ',
   sexo: 'MACHO',
-  categoria: 'PADRILLO',
+  categoria: 'TRABAJO',
+  tipo: 'PADRILLO',
+  calificacion: 'A',
   tipo_origen: 'NATURAL',
   fecha_nacimiento: `${new Date().getFullYear() - 2}-03-15`,
   pelaje: 'Alazán',
@@ -52,10 +55,6 @@ const caballoBase = {
   generacion: 'P-24',
   microchip: '111222333444555',
   notas: '',
-  padre_id: UUID_A,
-  madre_id: UUID_B,
-  receptora_id: null,
-  dador_id: null,
   potrero_id: UUID_C,
 };
 
@@ -99,43 +98,68 @@ console.log('\nCaballo — microchip');
   }
 }
 {
-  const r = validar(esquemaCaballo, { ...caballoBase, raza: 'Árabe', microchip: '' });
-  chequear('raza de sangre sin microchip se rechaza', !r.ok);
-  if (!r.ok) {
-    chequear('el error se cuelga del campo microchip', 'microchip' in r.errores, r.errores);
+  // La raza NO cambia si el microchip hace falta, y ya no lo hace para
+  // ninguna. Hubo dos reglas antes: primero Criollo y Mestizo estaban
+  // exceptuados, después el chip pasó a ser obligatorio para todos. Desde el
+  // 27/08/2026 es opcional para todos — lo que importa es que la raza no vuelva
+  // a entrar en la decisión, que es de donde salía la confusión.
+  for (const raza of ['Árabe', 'Criollo', '  MESTIZO ']) {
+    chequear(`${raza.trim()} sin microchip pasa`,
+      validar(esquemaCaballo, { ...caballoBase, raza, microchip: '' }).ok);
   }
 }
-{
-  // La vieja excepción de Criollo y Mestizo YA NO EXISTE: se decidió que
-  // todos los campos son obligatorios, y el microchip no es la excepción.
-  const r = validar(esquemaCaballo, { ...caballoBase, raza: 'Criollo', microchip: '' });
-  chequear('Criollo sin microchip AHORA se rechaza', !r.ok, r.ok ? '' : r.errores);
-}
-{
-  const r = validar(esquemaCaballo, { ...caballoBase, raza: '  MESTIZO ', microchip: '' });
-  chequear('Mestizo sin microchip también', !r.ok);
-}
 
-console.log('\nCaballo — categoría según sexo');
+console.log('\nCaballo — el TIPO depende del sexo (la categoría ya no)');
 {
-  // Las seis categorías del dominio tienen que estar repartidas entre los dos
-  // sexos, sin faltantes ni superposición.
-  const todas = [...CATEGORIAS_POR_SEXO.MACHO, ...CATEGORIAS_POR_SEXO.HEMBRA];
-  chequear('la tabla cubre las 6 categorías sin repetir',
-    todas.length === 6 && new Set(todas).size === 6, todas);
+  // Los cuatro tipos del dominio repartidos entre los dos sexos, sin faltantes
+  // ni superposición.
+  const todos = [...TIPOS_POR_SEXO.MACHO, ...TIPOS_POR_SEXO.HEMBRA];
+  chequear('la tabla cubre los 4 tipos sin repetir',
+    todos.length === 4 && new Set(todos).size === 4, todos);
 
-  for (const cat of CATEGORIAS_POR_SEXO.MACHO) {
-    chequear(`MACHO + ${cat} pasa`,
-      validar(esquemaCaballo, { ...caballoBase, sexo: 'MACHO', categoria: cat }).ok);
-    const r = validar(esquemaCaballo, { ...caballoBase, sexo: 'HEMBRA', categoria: cat });
-    chequear(`HEMBRA + ${cat} se rechaza`, !r.ok);
-    if (!r.ok) chequear(`  y el error va al campo categoria`, 'categoria' in r.errores);
+  for (const t of TIPOS_POR_SEXO.MACHO) {
+    chequear(`MACHO + ${t} pasa`,
+      validar(esquemaCaballo, { ...caballoBase, sexo: 'MACHO', tipo: t }).ok);
+    const r = validar(esquemaCaballo, { ...caballoBase, sexo: 'HEMBRA', tipo: t });
+    chequear(`HEMBRA + ${t} se rechaza`, !r.ok);
+    if (!r.ok) chequear(`  y el error va al campo tipo`, 'tipo' in r.errores);
   }
-  for (const cat of CATEGORIAS_POR_SEXO.HEMBRA) {
-    chequear(`HEMBRA + ${cat} pasa`,
-      validar(esquemaCaballo, { ...caballoBase, sexo: 'HEMBRA', categoria: cat }).ok);
-    chequear(`MACHO + ${cat} se rechaza`,
-      !validar(esquemaCaballo, { ...caballoBase, sexo: 'MACHO', categoria: cat }).ok);
+  for (const t of TIPOS_POR_SEXO.HEMBRA) {
+    chequear(`HEMBRA + ${t} pasa`,
+      validar(esquemaCaballo, { ...caballoBase, sexo: 'HEMBRA', tipo: t }).ok);
+    chequear(`MACHO + ${t} se rechaza`,
+      !validar(esquemaCaballo, { ...caballoBase, sexo: 'MACHO', tipo: t }).ok);
+  }
+
+  // La categoría dejó de depender del sexo en la migración 016: una yegua
+  // también entra en training y también descansa. Sin este chequeo, alguien
+  // podría volver a atarlas sin que nada avise.
+  for (const cat of CATEGORIAS) {
+    chequear(`${cat} vale para MACHO y para HEMBRA`,
+      validar(esquemaCaballo, {
+        ...caballoBase, sexo: 'MACHO', tipo: 'PADRILLO', categoria: cat,
+      }).ok
+      && validar(esquemaCaballo, {
+        ...caballoBase, sexo: 'HEMBRA', tipo: 'MANADA', categoria: cat,
+      }).ok);
+  }
+}
+
+console.log('\nCaballo — la calificación es OPCIONAL');
+{
+  // La segunda excepción a "todos los campos del alta son obligatorios",
+  // después de las observaciones: a un potrillo al pie nadie le puede poner
+  // todavía una A.
+  const r = validar(esquemaCaballo, { ...caballoBase, calificacion: '' });
+  chequear('sin calificación pasa', r.ok, r.ok ? '' : r.errores);
+  // Vacío tiene que llegar a la base como NULL y no como "": la diferencia
+  // entre "sin calificar" y una cadena vacía tiene que sobrevivir al guardado.
+  if (r.ok) chequear('  y el vacío se guarda como NULL', r.datos.calificacion === null);
+
+  chequear('una calificación inventada se rechaza',
+    !validar(esquemaCaballo, { ...caballoBase, calificacion: 'Z' }).ok);
+  for (const c of ['A', 'B', 'C', 'D', 'E']) {
+    chequear(`${c} pasa`, validar(esquemaCaballo, { ...caballoBase, calificacion: c }).ok);
   }
 }
 
@@ -158,14 +182,16 @@ console.log('\nCaballo — fechas');
     !validar(esquemaCaballo, { ...caballoBase, fecha_nacimiento: '15/03/2020' }).ok);
 }
 
-console.log('\nCaballo — TODOS los campos obligatorios');
+console.log('\nCaballo — qué es obligatorio y qué no');
 {
-  // Cada campo, roto de a uno, partiendo del caballo completo.
   const sinEl = (campo: string) =>
     validar(esquemaCaballo, { ...caballoBase, [campo]: '' });
 
-  for (const campo of ['nombre', 'sexo', 'categoria', 'tipo_origen',
-                       'fecha_nacimiento', 'pelaje', 'raza', 'generacion', 'microchip']) {
+  // Lo obligatorio quedó en lo que IDENTIFICA y CLASIFICA al animal. Todo lo
+  // demás se completa después: un animal que entra al campo un sábado a la
+  // tarde tiene que poder quedar cargado aunque falte el pelaje o nadie tenga
+  // el lector de chips a mano.
+  for (const campo of ['nombre', 'sexo', 'categoria', 'tipo', 'generacion']) {
     const r = sinEl(campo);
     chequear(`${campo} vacío se rechaza`, !r.ok, r.ok ? 'PASÓ' : '');
     if (!r.ok) {
@@ -173,54 +199,103 @@ console.log('\nCaballo — TODOS los campos obligatorios');
     }
   }
 
-  // La única excepción declarada: las observaciones son notas libres.
-  chequear('las observaciones NO son obligatorias',
-    validar(esquemaCaballo, { ...caballoBase, notas: '' }).ok);
+  // Los que dejaron de ser obligatorios el 27/08/2026.
+  for (const campo of ['microchip', 'pelaje', 'raza', 'tipo_origen',
+                       'fecha_nacimiento', 'notas']) {
+    const r = sinEl(campo);
+    chequear(`${campo} vacío PASA`, r.ok, r.ok ? '' : r.errores);
+    // El vacío tiene que llegar a la base como NULL y no como "": "no se
+    // cargó el pelaje" y "el pelaje es la cadena vacía" son cosas distintas, y
+    // en el microchip además hace que dos animales sin chip no se lean como el
+    // mismo al buscar duplicados.
+    if (r.ok) {
+      chequear(`  y se guarda como NULL`,
+        (r.datos as Record<string, unknown>)[campo] === null,
+        (r.datos as Record<string, unknown>)[campo]);
+    }
+  }
+
+  // Se puede cargar un animal con SÓLO lo obligatorio. Es el caso del alta
+  // apurada, y el que justifica todo el cambio.
+  const minimo = validar(esquemaCaballo, {
+    ...caballoBase,
+    microchip: '', pelaje: '', raza: '', tipo_origen: '', notas: '',
+    fecha_nacimiento: '', potrero_id: null,
+  });
+  chequear('un animal con SÓLO lo obligatorio pasa', minimo.ok,
+    minimo.ok ? '' : minimo.errores);
 }
 
-console.log('\nCaballo — genealogía y potrero SIEMPRE obligatorios');
+console.log('\nCaballo — opcional NO es "sin reglas"');
 {
-  const sinEl = (campo: string) => validar(esquemaCaballo, { ...caballoBase, [campo]: null });
+  // Lo que se carga se sigue validando igual. Aflojar la obligatoriedad no
+  // puede aflojar el formato: un microchip de 8 dígitos no sirve para
+  // identificar a nadie, y un número adentro del pelaje sigue siendo un dedazo.
+  const r = validar(esquemaCaballo, { ...caballoBase, microchip: '12345' });
+  chequear('un microchip corto se rechaza', !r.ok);
+  if (!r.ok) chequear('  y el error se cuelga de microchip', 'microchip' in r.errores);
 
-  for (const campo of ['padre_id', 'madre_id', 'potrero_id']) {
-    const r = sinEl(campo);
-    chequear(`${campo} vacío se rechaza`, !r.ok, r.ok ? 'PASÓ' : '');
-    if (!r.ok) chequear(`  y el error se cuelga de ${campo}`, campo in r.errores, r.errores);
-  }
+  chequear('un microchip de 15 dígitos pasa',
+    validar(esquemaCaballo, { ...caballoBase, microchip: '111222333444555' }).ok);
+  // Se guarda normalizado: el mismo chip con y sin puntuación es el mismo chip,
+  // y de eso depende que el control de duplicados sirva para algo.
+  const conPuntos = validar(esquemaCaballo, { ...caballoBase, microchip: '111.222.333.444-555' });
+  chequear('se guarda sin puntos ni guiones',
+    conPuntos.ok && conPuntos.datos.microchip === '111222333444555',
+    conPuntos.ok ? conPuntos.datos.microchip : conPuntos.errores);
 
-  // No hay excepción por campo vacío: si el establecimiento todavía no tiene
-  // machos ni hembras cargados, el primer animal NO se puede dar de alta.
-  // Es la consecuencia aceptada de que la genealogía sea obligatoria siempre.
-  const sinNada = validar(esquemaCaballo, {
-    ...caballoBase, padre_id: null, madre_id: null, potrero_id: null,
-  });
-  chequear('un campo recién creado NO puede cargar el primer animal', !sinNada.ok);
-  if (!sinNada.ok) {
-    chequear('  y dice los tres que faltan',
-      ['padre_id', 'madre_id', 'potrero_id'].every((c) => c in sinNada.errores), sinNada.errores);
-  }
+  chequear('un pelaje con números se rechaza aunque sea opcional',
+    !validar(esquemaCaballo, { ...caballoBase, pelaje: 'Alazán 3' }).ok);
+  chequear('una raza con números también',
+    !validar(esquemaCaballo, { ...caballoBase, raza: 'Criollo 2' }).ok);
+  chequear('un origen inventado se rechaza',
+    !validar(esquemaCaballo, { ...caballoBase, tipo_origen: 'MARCIANO' }).ok);
 
-  // Un CLON no muestra padre ni madre en el formulario: pedírselos sería
-  // exigir un dato que ni siquiera está en pantalla.
-  const clon = validar(esquemaCaballo, {
-    ...caballoBase, tipo_origen: 'CLON', padre_id: null, madre_id: null, dador_id: UUID_A,
-  });
-  chequear('un CLON no necesita padre ni madre', clon.ok, clon.ok ? '' : clon.errores);
-  chequear('un CLON sí necesita dador',
+  // La ventana de 20 años sigue firme para lo que SÍ se carga: un año fuera de
+  // rango es un dedazo, no un animal.
+  chequear('una fecha con formato roto se rechaza',
+    !validar(esquemaCaballo, { ...caballoBase, fecha_nacimiento: '15/03/2024' }).ok);
+  chequear('un año absurdo se rechaza aunque la fecha sea opcional',
+    !validar(esquemaCaballo, { ...caballoBase, fecha_nacimiento: '1804-03-15' }).ok);
+  // Y el caso que la obligatoriedad dejaba SIN salida: un animal comprado de
+  // más de 20 años. Antes no se podía cargar de ninguna manera —la fecha era
+  // obligatoria y su año real caía fuera de la ventana—, así que la única
+  // opción era inventar una. Ahora se carga sin fecha, que es la verdad.
+  const anioViejo = new Date().getFullYear() - 25;
+  chequear(`un animal de 25 años NO se puede cargar con su fecha real`,
     !validar(esquemaCaballo, {
-      ...caballoBase, tipo_origen: 'CLON', padre_id: null, madre_id: null,
+      ...caballoBase, fecha_nacimiento: `${anioViejo}-03-15`,
     }).ok);
+  chequear('  pero SÍ se puede cargar sin fecha',
+    validar(esquemaCaballo, { ...caballoBase, fecha_nacimiento: '' }).ok);
+}
 
-  const embrion = validar(esquemaCaballo, { ...caballoBase, tipo_origen: 'EMBRION' });
-  chequear('un EMBRIÓN pide además receptora y dador', !embrion.ok);
-  if (!embrion.ok) {
-    chequear('  pide la receptora', 'receptora_id' in embrion.errores);
-    chequear('  pide el dador', 'dador_id' in embrion.errores);
+console.log('\nCaballo — la genealogía es OPCIONAL, el potrero no');
+{
+  // La regla se dio vuelta el 27/08/2026. Antes padre y madre eran siempre
+  // obligatorios, con la consecuencia —anotada como aceptada— de que en un
+  // campo sin animales no se podía dar de alta el primero. El caso apareció de
+  // verdad y ahí quedó claro que la regla no protegía la genealogía: impedía
+  // que existiera.
+  // EL chequeo de esta sección: es el caso que estaba bloqueado y por el que
+  // se cambió la regla. Si alguien vuelve a exigir la genealogía, rompe acá.
+  const primero = validar(esquemaCaballo, { ...caballoBase, potrero_id: null });
+  chequear('un campo recién creado SÍ puede cargar el primer animal',
+    primero.ok, primero.ok ? '' : primero.errores);
+
+  // El potrero también dejó de ser obligatorio (27/08/2026): si el campo
+  // todavía no tiene ninguno cargado, el alta no puede quedar trabada por eso.
+  chequear('el potrero tampoco es obligatorio',
+    validar(esquemaCaballo, { ...caballoBase, potrero_id: null }).ok);
+
+  // Cada tipo de origen pasa sin ninguna genealogía cargada: ninguno de los
+  // tres puede quedar bloqueado por un vínculo vacío. Los vínculos NO están en
+  // el esquema —se resuelven contra la lista de caballos, en genealogia.ts—,
+  // así que acá lo que se verifica es que su ausencia no rompa nada.
+  for (const origen of ['NATURAL', 'EMBRION', 'CLON']) {
+    chequear(`un ${origen} sin genealogía pasa`,
+      validar(esquemaCaballo, { ...caballoBase, tipo_origen: origen }).ok);
   }
-  chequear('un EMBRIÓN con todo pasa',
-    validar(esquemaCaballo, {
-      ...caballoBase, tipo_origen: 'EMBRION', receptora_id: UUID_A, dador_id: UUID_B,
-    }).ok);
 }
 
 console.log('\nCaballo — pelaje y raza son SÓLO texto');
@@ -283,22 +358,6 @@ console.log('\nDuplicados en el mismo campo');
       [{ id: 'z', nombre: 'Y', microchip: '111.222.333-444 555', estado: 'ACTIVO' }]).microchip !== undefined);
   chequear('sin microchip no inventa choque',
     erroresDuplicados({ nombre: 'X', microchip: null }, existentes).microchip === undefined);
-}
-
-console.log('\nGenealogía (fuera de Zod: necesita la lista de caballos)');
-{
-  const caballos = [
-    { id: 'm1', sexo: 'MACHO' as const },
-    { id: 'h1', sexo: 'HEMBRA' as const },
-  ];
-  chequear('padre macho + madre hembra pasa',
-    Object.keys(erroresGenealogia({ padre_id: 'm1', madre_id: 'h1' }, caballos)).length === 0);
-  chequear('padre hembra se rechaza',
-    erroresGenealogia({ padre_id: 'h1', madre_id: null }, caballos).padre_id !== undefined);
-  chequear('madre macho se rechaza',
-    erroresGenealogia({ padre_id: null, madre_id: 'm1' }, caballos).madre_id !== undefined);
-  chequear('sin genealogía no inventa errores',
-    Object.keys(erroresGenealogia({ padre_id: null, madre_id: null }, caballos)).length === 0);
 }
 
 console.log('\nEvento');
