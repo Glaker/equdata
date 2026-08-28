@@ -44,6 +44,17 @@ import type { CategoriaCaballo } from '../types';
 import { LABEL_CATEGORIA } from '../formato';
 import { ALTO_HEADER } from '../navegacion';
 
+/*
+  El filo dorado de la marca (`dorado.4`, el mismo #D4AF37 de la separadora del
+  header y del pie de las planillas) alrededor de los botones del encabezado.
+  Va como borde y NUNCA como relleno, igual que en el resto de la app: el
+  dorado sobre blanco no llega al piso de contraste de un fondo de botón.
+
+  Se declara una vez porque son cuatro botones —tres en escritorio, el menú y
+  el alta en celular— que tienen que verse como un mismo juego.
+*/
+const BORDE_DORADO = '1px solid var(--mantine-color-dorado-4)';
+
 interface Props {
   campoId: string;
   /** Va impreso en el encabezado del informe descargable. */
@@ -280,6 +291,7 @@ function HaciendaView({
       leftSection={<IconChecklist size={18} />}
       onClick={() => setSeleccionando(true)}
       disabled={activos.length === 0}
+      style={{ border: BORDE_DORADO }}
     >
       Seleccionar
     </Button>
@@ -292,6 +304,7 @@ function HaciendaView({
       loading={generando}
       disabled={visibles.length === 0}
       onClick={handleDescargar}
+      style={{ border: BORDE_DORADO }}
     >
       Generar Excel
     </Button>
@@ -320,7 +333,11 @@ function HaciendaView({
 
               <Menu shadow="md" position="bottom-end" withArrow>
                 <Menu.Target>
-                  <ActionIcon variant="default" aria-label="Más acciones">
+                  <ActionIcon
+                    variant="default"
+                    aria-label="Más acciones"
+                    style={{ border: BORDE_DORADO }}
+                  >
                     <IconDotsVertical size={20} />
                   </ActionIcon>
                 </Menu.Target>
@@ -348,6 +365,7 @@ function HaciendaView({
               size="lg"
               leftSection={<IconPlus size={20} />}
               onClick={onNuevo}
+              style={{ border: BORDE_DORADO }}
             >
               Nuevo animal
             </Button>
@@ -358,17 +376,25 @@ function HaciendaView({
                 de lo que el título dice —cuántos animales tiene ESTA hacienda—,
                 así que se lee de corrido en vez de obligar a cruzar la
                 pantalla. */}
+            {/* El alta va con el título y no con las otras dos: es LA acción
+                de la pantalla —la que se usa todos los días— y a la derecha
+                quedaba con el mismo peso que "Generar Excel", que se abre cada
+                tanto desde la oficina. */}
             <Group gap="sm" align="center" wrap="nowrap">
               <Title order={3}>Hacienda Activa</Title>
               {pastillaConteo}
+              <Button
+                leftSection={<IconPlus size={18} />}
+                onClick={onNuevo}
+                style={{ border: BORDE_DORADO }}
+              >
+                Nuevo animal
+              </Button>
             </Group>
 
             <Group gap="sm" wrap="nowrap">
               {botonSeleccionar}
               {botonExcel}
-              <Button leftSection={<IconPlus size={18} />} onClick={onNuevo}>
-                Nuevo animal
-              </Button>
             </Group>
           </Group>
         )}

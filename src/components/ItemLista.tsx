@@ -11,10 +11,20 @@ import classes from './lista.module.css';
  * que agrupa, y repetir un borde por fila dibuja cajas dentro de cajas.
  */
 export function Lista({
-  children, plana, reparteAlto,
+  children, plana, compacta, reparteAlto,
 }: {
   children: ReactNode;
   plana?: boolean;
+  /**
+   * Filas casi pegadas (4px) para las listas que se leen como una PLANILLA:
+   * renglones todos iguales que se recorren de arriba abajo buscando un dato,
+   * no bloques que haya que separar de a uno. Con los 10px de siempre, en la
+   * hacienda entraban seis animales antes de tener que scrollear.
+   *
+   * No es `plana`: cada fila conserva su borde y su tarjeta —lo que la hace
+   * clickeable de punta a punta—, sólo se achica el aire entre una y otra.
+   */
+  compacta?: boolean;
   /**
    * Reparte el alto sobrante entre las filas, en partes iguales. Sólo sirve
    * dentro de un contenedor con alto definido — una tarjeta que se estira para
@@ -29,7 +39,7 @@ export function Lista({
   ].filter(Boolean).join(' ');
 
   return (
-    <Stack gap={plana ? 0 : 10} className={clases || undefined}>
+    <Stack gap={plana ? 0 : compacta ? 4 : 10} className={clases || undefined}>
       {children}
     </Stack>
   );

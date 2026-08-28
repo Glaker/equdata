@@ -314,6 +314,12 @@ export interface Caballo {
   receptora?: Pick<Caballo, 'id' | 'nombre'> | null;
   dador?: Pick<Caballo, 'id' | 'nombre'> | null;
   potrero?: Pick<Potrero, 'id' | 'nombre'> | null;
+  /*
+    El grupo de manejo, resuelto contra la tabla y no copiado: si al lote le
+    cambian el nombre, la fila de la hacienda lo dice bien sola. Mismo criterio
+    que el potrero y que los vínculos de genealogía.
+  */
+  lote?: Pick<Lote, 'id' | 'nombre'> | null;
 }
 
 // Campos de un caballo que se pueden cargar o corregir desde un formulario.

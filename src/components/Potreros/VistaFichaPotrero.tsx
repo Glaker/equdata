@@ -76,6 +76,7 @@ import {
   type ErroresCampo,
 } from '../../validaciones';
 import tabsCss from '../TabsSeccion.module.css';
+import Planilla from '../Planilla';
 
 interface Props {
   potrero: Potrero;
@@ -765,91 +766,97 @@ function VistaFichaPotrero({
 
                 <Box visibleFrom="sm">
                   {/* Scrollea de costado ADENTRO de su tarjeta: la página nunca
-                      se mueve, misma regla que el Registro de actividad. */}
-                  <Table.ScrollContainer minWidth={720}>
-                    <Table striped>
-                      <Table.Thead bg="gray.1">
-                        <Table.Tr>
-                          <Table.Th w={110}>Fecha</Table.Th>
-                          <Table.Th w={230}>Labor</Table.Th>
-                          <Table.Th>Detalle</Table.Th>
-                          {/* El importe alineado a la derecha, que es la única
-                              forma de poder recorrer los montos de arriba
-                              abajo. */}
-                          <Table.Th w={130} ta="right">Costo</Table.Th>
-                          <Table.Th w={190}>Acciones</Table.Th>
-                        </Table.Tr>
-                      </Table.Thead>
-                      <Table.Tbody>
-                        {laboresFiltradas.map((labor) => (
-                          <Table.Tr key={labor.id}>
-                            <Table.Td>
-                              <Text size="sm" c="dimmed">{formatoFecha(labor.fecha)}</Text>
-                            </Table.Td>
-                            <Table.Td>
-                              <Group gap={6} wrap="wrap">
-                                <Badge color="verde" variant="filled">
-                                  {LABEL_ACTIVIDAD[labor.actividad]}
-                                </Badge>
-                                {labor.cultivo && (
-                                  <Badge color="dorado" variant="light">{labor.cultivo}</Badge>
-                                )}
-                              </Group>
-                            </Table.Td>
-                            <Table.Td>
-                              <Text size="sm" c="gray.7">{labor.detalle || '—'}</Text>
-                              {labor.creado_por_nombre_en_momento && (
-                                <Text size="sm" c="dimmed">
-                                  Cargó: {labor.creado_por_nombre_en_momento}
-                                </Text>
+                      se mueve, misma regla que el Registro de actividad. El
+                      título va DENTRO del cuadro, en la banda marino: afuera
+                      quedaba un rótulo suelto sobre el lienzo gris y la
+                      planilla arrancaba en blanco sobre blanco. */}
+                  <Planilla
+                    titulo="Historial de labores"
+                    icono={<IconLeaf size={20} />}
+                    subtitulo={conFiltro
+                      ? `${laboresFiltradas.length} de ${laboresDelPotrero.length} labores · filtrado`
+                      : `${laboresDelPotrero.length} ${laboresDelPotrero.length === 1 ? 'labor registrada' : 'labores registradas'}`}
+                    minWidth={720}
+                  >
+                    <Table.Thead>
+                      <Table.Tr>
+                        <Table.Th w={110}>Fecha</Table.Th>
+                        <Table.Th w={230}>Labor</Table.Th>
+                        <Table.Th>Detalle</Table.Th>
+                        {/* El importe alineado a la derecha, que es la única
+                            forma de poder recorrer los montos de arriba
+                            abajo. */}
+                        <Table.Th w={130} ta="right">Costo</Table.Th>
+                        <Table.Th w={190}>Acciones</Table.Th>
+                      </Table.Tr>
+                    </Table.Thead>
+                    <Table.Tbody>
+                      {laboresFiltradas.map((labor) => (
+                        <Table.Tr key={labor.id}>
+                          <Table.Td>
+                            <Text size="sm" c="dimmed">{formatoFecha(labor.fecha)}</Text>
+                          </Table.Td>
+                          <Table.Td>
+                            <Group gap={6} wrap="wrap">
+                              <Badge color="verde" variant="filled">
+                                {LABEL_ACTIVIDAD[labor.actividad]}
+                              </Badge>
+                              {labor.cultivo && (
+                                <Badge color="dorado" variant="light">{labor.cultivo}</Badge>
                               )}
-                            </Table.Td>
-                            <Table.Td ta="right">
-                              <Text size="sm" fw={700}>
-                                {labor.costo && labor.costo > 0
-                                  ? formatoARS(labor.costo)
-                                  : '—'}
+                            </Group>
+                          </Table.Td>
+                          <Table.Td>
+                            <Text size="sm" c="gray.7">{labor.detalle || '—'}</Text>
+                            {labor.creado_por_nombre_en_momento && (
+                              <Text size="sm" c="dimmed">
+                                Cargó: {labor.creado_por_nombre_en_momento}
                               </Text>
-                            </Table.Td>
-                            <Table.Td>
-                              <Group gap="xs" wrap="nowrap">
-                                <Button
-                                  size="compact-sm"
-                                  variant="light"
-                                  leftSection={<IconEdit size={16} />}
-                                  onClick={() => abrirEditarLabor(labor)}
-                                >
-                                  Editar
-                                </Button>
-                                <Button
-                                  size="compact-sm"
-                                  variant="light"
-                                  color="red"
-                                  leftSection={<IconTrash size={16} />}
-                                  onClick={() => onBorrarLabor(labor)}
-                                >
-                                  Borrar
-                                </Button>
-                              </Group>
-                            </Table.Td>
-                          </Table.Tr>
-                        ))}
-                      </Table.Tbody>
-                      <Table.Tfoot>
-                        <Table.Tr bg="gray.0">
-                          <Table.Td colSpan={3}>
-                            <Text fw={700}>
-                              {conFiltro ? 'Gastado en lo filtrado' : 'Gastado en este potrero'}
-                            </Text>
+                            )}
                           </Table.Td>
                           <Table.Td ta="right">
-                            <Text fw={800} size="lg">{formatoARS(gastoMostrado)}</Text>
+                            <Text size="sm" fw={700}>
+                              {labor.costo && labor.costo > 0
+                                ? formatoARS(labor.costo)
+                                : '—'}
+                            </Text>
                           </Table.Td>
-                          <Table.Td />
+                          <Table.Td>
+                            <Group gap="xs" wrap="nowrap">
+                              <Button
+                                size="compact-sm"
+                                variant="light"
+                                leftSection={<IconEdit size={16} />}
+                                onClick={() => abrirEditarLabor(labor)}
+                              >
+                                Editar
+                              </Button>
+                              <Button
+                                size="compact-sm"
+                                variant="light"
+                                color="red"
+                                leftSection={<IconTrash size={16} />}
+                                onClick={() => onBorrarLabor(labor)}
+                              >
+                                Borrar
+                              </Button>
+                            </Group>
+                          </Table.Td>
                         </Table.Tr>
-                      </Table.Tfoot>
-                    </Table>
-                  </Table.ScrollContainer>
+                      ))}
+                    </Table.Tbody>
+                    <Table.Tfoot>
+                      <Table.Tr>
+                        <Table.Td colSpan={3}>
+                          {conFiltro ? 'Gastado en lo filtrado' : 'Gastado en este potrero'}
+                        </Table.Td>
+                        <Table.Td ta="right">
+                          <Text fw={800} size="lg" c="marino.8">{formatoARS(gastoMostrado)}</Text>
+                        </Table.Td>
+                        <Table.Td />
+                      </Table.Tr>
+                    </Table.Tfoot>
+                  </Planilla>
                 </Box>
               </>
             )}
@@ -960,62 +967,65 @@ function VistaFichaPotrero({
                 </Stack>
 
                 <Box visibleFrom="sm">
-                  <Table.ScrollContainer minWidth={600}>
-                    <Table striped highlightOnHover>
-                      <Table.Thead bg="gray.1">
-                        <Table.Tr>
-                          <Table.Th>Nombre</Table.Th>
-                          <Table.Th w={140}>Hectáreas</Table.Th>
-                          <Table.Th w={180}>Animales adentro</Table.Th>
-                          <Table.Th w={190}>Acciones</Table.Th>
-                        </Table.Tr>
-                      </Table.Thead>
-                      <Table.Tbody>
-                        {parcelasFiltradas.map((parcela) => {
-                          const adentro = tropa.filter((c) => c.parcela_id === parcela.id).length;
-                          return (
-                            <Table.Tr key={parcela.id}>
-                              <Table.Td fw={700}>{parcela.nombre}</Table.Td>
-                              <Table.Td>
-                                {/* Sin medir va con todas las letras y no un
-                                    "0 ha", que se leería como una parcela de
-                                    superficie nula. */}
-                                {parcela.hectareas != null ? (
-                                  `${parcela.hectareas} ha`
-                                ) : (
-                                  <Text size="sm" c="dimmed">Sin medir</Text>
-                                )}
-                              </Table.Td>
-                              <Table.Td>
-                                <Badge color="marino" variant="light">{adentro}</Badge>
-                              </Table.Td>
-                              <Table.Td>
-                                <Group gap="xs" wrap="nowrap">
-                                  <Button
-                                    size="compact-sm"
-                                    variant="light"
-                                    leftSection={<IconEdit size={16} />}
-                                    onClick={() => abrirEditarParcela(parcela)}
-                                  >
-                                    Editar
-                                  </Button>
-                                  <Button
-                                    size="compact-sm"
-                                    variant="light"
-                                    color="red"
-                                    leftSection={<IconTrash size={16} />}
-                                    onClick={() => onBorrarParcela(parcela)}
-                                  >
-                                    Borrar
-                                  </Button>
-                                </Group>
-                              </Table.Td>
-                            </Table.Tr>
-                          );
-                        })}
-                      </Table.Tbody>
-                    </Table>
-                  </Table.ScrollContainer>
+                  <Planilla
+                    titulo="Parcelas del potrero"
+                    icono={<IconMapPin size={20} />}
+                    subtitulo={`${parcelasDelPotrero.length} ${parcelasDelPotrero.length === 1 ? 'parcela' : 'parcelas'} · no se dibujan en el mapa`}
+                    minWidth={600}
+                  >
+                    <Table.Thead>
+                      <Table.Tr>
+                        <Table.Th>Nombre</Table.Th>
+                        <Table.Th w={140}>Hectáreas</Table.Th>
+                        <Table.Th w={180}>Animales adentro</Table.Th>
+                        <Table.Th w={190}>Acciones</Table.Th>
+                      </Table.Tr>
+                    </Table.Thead>
+                    <Table.Tbody>
+                      {parcelasFiltradas.map((parcela) => {
+                        const adentro = tropa.filter((c) => c.parcela_id === parcela.id).length;
+                        return (
+                          <Table.Tr key={parcela.id}>
+                            <Table.Td fw={700}>{parcela.nombre}</Table.Td>
+                            <Table.Td>
+                              {/* Sin medir va con todas las letras y no un
+                                  "0 ha", que se leería como una parcela de
+                                  superficie nula. */}
+                              {parcela.hectareas != null ? (
+                                `${parcela.hectareas} ha`
+                              ) : (
+                                <Text size="sm" c="dimmed">Sin medir</Text>
+                              )}
+                            </Table.Td>
+                            <Table.Td>
+                              <Badge color="marino" variant="light">{adentro}</Badge>
+                            </Table.Td>
+                            <Table.Td>
+                              <Group gap="xs" wrap="nowrap">
+                                <Button
+                                  size="compact-sm"
+                                  variant="light"
+                                  leftSection={<IconEdit size={16} />}
+                                  onClick={() => abrirEditarParcela(parcela)}
+                                >
+                                  Editar
+                                </Button>
+                                <Button
+                                  size="compact-sm"
+                                  variant="light"
+                                  color="red"
+                                  leftSection={<IconTrash size={16} />}
+                                  onClick={() => onBorrarParcela(parcela)}
+                                >
+                                  Borrar
+                                </Button>
+                              </Group>
+                            </Table.Td>
+                          </Table.Tr>
+                        );
+                      })}
+                    </Table.Tbody>
+                  </Planilla>
                 </Box>
               </>
             )}
@@ -1058,77 +1068,82 @@ function VistaFichaPotrero({
                     </Stack>
 
                     <Box visibleFrom="sm">
-                      <Table.ScrollContainer minWidth={780}>
-                        <Table striped highlightOnHover>
-                          {/* Anchos en PORCENTAJE y no en px: con columnas
-                              fijas, el sobrante de la pantalla se lo queda
-                              entero la primera y las otras quedan apretadas
-                              contra el borde derecho. Suman 100. */}
-                          <Table.Thead bg="gray.1">
-                            <Table.Tr>
-                              <Table.Th w="22%">Animal</Table.Th>
-                              <Table.Th w="16%">Categoría</Table.Th>
-                              <Table.Th w="16%">Microchip</Table.Th>
-                              <Table.Th w="18%">Estado</Table.Th>
-                              <Table.Th w="16%">Parcela</Table.Th>
-                              <Table.Th w="12%">Tiempo acá</Table.Th>
-                            </Table.Tr>
-                          </Table.Thead>
-                          <Table.Tbody>
-                            {tropaFiltrada.map((c) => {
-                              const dias = diasEnPotrero(c);
-                              const parcela = nombreParcela(c.parcela_id);
-                              return (
-                                <Table.Tr
-                                  key={c.id}
-                                  style={{ cursor: 'pointer' }}
-                                  onClick={() => onVerFicha(c.id)}
-                                >
-                                  <Table.Td fw={700}>{c.nombre}</Table.Td>
-                                  <Table.Td>{textoCategoria(c.categoria)}</Table.Td>
-                                  <Table.Td>
-                                    {/* Abreviado a los últimos cuatro, con "…"
-                                        adelante: sin él, cuatro dígitos sueltos
-                                        se leen como el chip entero. El completo
-                                        queda en el `title`. */}
-                                    <Text size="sm" title={c.microchip ?? undefined}>
-                                      {microchipCorto(c.microchip) ?? '—'}
-                                    </Text>
-                                  </Table.Td>
-                                  <Table.Td>
-                                    <Group gap={4} wrap="nowrap">
-                                      {badgesDeEstado(c).map((b) => (
-                                        <Badge key={b.texto} color={b.color} variant="light">
-                                          {b.texto}
-                                        </Badge>
-                                      ))}
-                                    </Group>
-                                  </Table.Td>
-                                  <Table.Td>
-                                    {parcelasDelPotrero.length > 0 ? (
-                                      selectorParcela(c)
-                                    ) : parcela ? (
-                                      <Badge variant="outline" color="verde">{parcela}</Badge>
-                                    ) : (
-                                      <Text size="sm" c="dimmed">Suelto en el potrero</Text>
-                                    )}
-                                  </Table.Td>
-                                  <Table.Td>
-                                    {dias != null ? (
-                                      <Text size="sm">{textoEntrada(dias)}</Text>
-                                    ) : (
-                                      // "Sin registro" y no un guión: el guión se
-                                      // lee como "falta cargar este dato", y lo
-                                      // cierto es que nunca se anotó cuándo entró.
-                                      <Text size="sm" c="dimmed">Sin registro</Text>
-                                    )}
-                                  </Table.Td>
-                                </Table.Tr>
-                              );
-                            })}
-                          </Table.Tbody>
-                        </Table>
-                      </Table.ScrollContainer>
+                      <Planilla
+                        titulo="Tropa en el potrero"
+                        icono={<IconUsersGroup size={20} />}
+                        subtitulo={buscarAnimal.trim() !== ''
+                          ? `${tropaFiltrada.length} de ${tropa.length} animales · filtrado`
+                          : `${tropa.length} ${tropa.length === 1 ? 'animal adentro' : 'animales adentro'}`}
+                        minWidth={780}
+                      >
+                        {/* Anchos en PORCENTAJE y no en px: con columnas
+                            fijas, el sobrante de la pantalla se lo queda
+                            entero la primera y las otras quedan apretadas
+                            contra el borde derecho. Suman 100. */}
+                        <Table.Thead>
+                          <Table.Tr>
+                            <Table.Th w="22%">Animal</Table.Th>
+                            <Table.Th w="16%">Categoría</Table.Th>
+                            <Table.Th w="16%">Microchip</Table.Th>
+                            <Table.Th w="18%">Estado</Table.Th>
+                            <Table.Th w="16%">Parcela</Table.Th>
+                            <Table.Th w="12%">Tiempo acá</Table.Th>
+                          </Table.Tr>
+                        </Table.Thead>
+                        <Table.Tbody>
+                          {tropaFiltrada.map((c) => {
+                            const dias = diasEnPotrero(c);
+                            const parcela = nombreParcela(c.parcela_id);
+                            return (
+                              <Table.Tr
+                                key={c.id}
+                                data-clickeable
+                                onClick={() => onVerFicha(c.id)}
+                              >
+                                <Table.Td fw={700}>{c.nombre}</Table.Td>
+                                <Table.Td>{textoCategoria(c.categoria)}</Table.Td>
+                                <Table.Td>
+                                  {/* Abreviado a los últimos cuatro, con "…"
+                                      adelante: sin él, cuatro dígitos sueltos
+                                      se leen como el chip entero. El completo
+                                      queda en el `title`. */}
+                                  <Text size="sm" title={c.microchip ?? undefined}>
+                                    {microchipCorto(c.microchip) ?? '—'}
+                                  </Text>
+                                </Table.Td>
+                                <Table.Td>
+                                  <Group gap={4} wrap="nowrap">
+                                    {badgesDeEstado(c).map((b) => (
+                                      <Badge key={b.texto} color={b.color} variant="light">
+                                        {b.texto}
+                                      </Badge>
+                                    ))}
+                                  </Group>
+                                </Table.Td>
+                                <Table.Td>
+                                  {parcelasDelPotrero.length > 0 ? (
+                                    selectorParcela(c)
+                                  ) : parcela ? (
+                                    <Badge variant="outline" color="verde">{parcela}</Badge>
+                                  ) : (
+                                    <Text size="sm" c="dimmed">Suelto en el potrero</Text>
+                                  )}
+                                </Table.Td>
+                                <Table.Td>
+                                  {dias != null ? (
+                                    <Text size="sm">{textoEntrada(dias)}</Text>
+                                  ) : (
+                                    // "Sin registro" y no un guión: el guión se
+                                    // lee como "falta cargar este dato", y lo
+                                    // cierto es que nunca se anotó cuándo entró.
+                                    <Text size="sm" c="dimmed">Sin registro</Text>
+                                  )}
+                                </Table.Td>
+                              </Table.Tr>
+                            );
+                          })}
+                        </Table.Tbody>
+                      </Planilla>
                     </Box>
                   </>
                 )}

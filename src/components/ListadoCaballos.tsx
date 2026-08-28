@@ -83,6 +83,13 @@ const ANCHO_CAMPO = {
   // Puede llevar DOS badges ("Preñada" + "Enferma"), no uno: es la columna que
   // más creció cuando las condiciones pasaron a ser varias por animal.
   estado: 1.8,
+  // Un código corto y acotado ("P-24"): se lleva menos que las de texto libre,
+  // igual que en la grilla de filtros.
+  generacion: 0.8,
+  // El nombre del grupo lo pone el usuario y no está acotado, pero en la
+  // práctica es corto ("Potrancas 24"). Mismo peso que el potrero, que es el
+  // otro dato de agrupación de la fila.
+  lote: 1,
   potrero: 1,
 } as const;
 
@@ -158,7 +165,8 @@ const MAX_BADGES_EN_FILA = 2;
 
 /** Lo que se lleva el detalle: todo menos el nombre. */
 const ANCHO_DETALLE = ANCHO_CAMPO.microchip + ANCHO_CAMPO.tipo
-  + ANCHO_CAMPO.estado + ANCHO_CAMPO.potrero;
+  + ANCHO_CAMPO.estado + ANCHO_CAMPO.generacion + ANCHO_CAMPO.lote
+  + ANCHO_CAMPO.potrero;
 
 /**
  * Rótulos de las columnas del renglón de escritorio.
@@ -175,8 +183,16 @@ const ROTULOS_COLUMNA = [
   { peso: ANCHO_CAMPO.microchip, texto: 'Microchip' },
   { peso: ANCHO_CAMPO.tipo, texto: 'Categoría' },
   { peso: ANCHO_CAMPO.estado, texto: 'Estado' },
+  { peso: ANCHO_CAMPO.generacion, texto: 'Generación' },
+  // El LOTE es el grupo de manejo y va justo antes del potrero a propósito:
+  // son las dos formas de agrupar al animal —para qué se lo trabaja y dónde
+  // está—, y juntas se leen como lo que son, dos respuestas distintas.
+  { peso: ANCHO_CAMPO.lote, texto: 'Lote' },
   { peso: ANCHO_CAMPO.potrero, texto: 'Potrero' },
 ] as const;
+
+/** Versalitas espaciadas: es lo que distingue un rótulo de columna de un dato. */
+const ROTULO = { letterSpacing: '0.04em' } as const;
 
 /**
  * Anchos de los dos slots que van FUERA del reparto de columnas.
@@ -322,26 +338,39 @@ function EncabezadoColumnas({
   conEstrella: boolean;
 }) {
   return (
+    // La banda es la MISMA que encabeza las planillas
+    // (`components/Planilla.tsx`): marino, versalitas blancas y filo dorado
+    // abajo. Con los rótulos en gris sobre el lienzo, la lista arrancaba en
+    // blanco sobre blanco y no se leía dónde empezaba la tabla.
     <Group
       gap="sm"
       wrap="nowrap"
       align="center"
-      pb={6}
-      // El +1px es el borde del `Paper` de la fila: sin él los títulos quedan
-      // corridos un pixel respecto de los datos que rotulan.
-      style={{ paddingInline: 'calc(var(--mantine-spacing-md) + 1px)' }}
+      bg="marino.6"
+      py={8}
+      mb={6}
+      style={{
+        // El +1px es el borde del `Paper` de la fila: sin él los títulos quedan
+        // corridos un pixel respecto de los datos que rotulan.
+        paddingInline: 'calc(var(--mantine-spacing-md) + 1px)',
+        borderRadius: 'var(--mantine-radius-md)',
+        // El mismo filo dorado que cierra el encabezado de las planillas.
+        borderBottom: '2px solid var(--mantine-color-dorado-4)',
+      }}
     >
       {conSeleccion && <Box w={ANCHO_CHECKBOX} style={{ flexShrink: 0 }} />}
 
       <Group gap="sm" wrap="nowrap" align="center" style={{ flex: 1, minWidth: 0 }}>
         <Box style={{ flex: ANCHO_CAMPO.nombre, minWidth: 0 }}>
-          <Text size="sm" fw={600} c="gray.7">Nombre</Text>
+          <Text size="xs" fw={700} c="white" tt="uppercase" style={ROTULO}>Nombre</Text>
         </Box>
         <Box style={{ flex: ANCHO_DETALLE, minWidth: 0 }}>
           <Group gap="sm" wrap="nowrap" align="center" w="100%">
             {ROTULOS_COLUMNA.map(({ peso, texto }) => (
               <Box key={texto} style={{ flex: peso, minWidth: 0 }}>
-                <Text size="sm" fw={600} c="gray.7" truncate>{texto}</Text>
+                <Text size="xs" fw={700} c="white" tt="uppercase" truncate style={ROTULO}>
+                  {texto}
+                </Text>
               </Box>
             ))}
           </Group>
@@ -838,10 +867,15 @@ function ListadoCaballos({
         {!enCelular && (
           <EncabezadoColumnas conSeleccion={enSeleccion} conEstrella={conFavoritos} />
         )}
-        <Lista>
+        {/* Compacta SÓLO en escritorio, donde la fila es un renglón de una
+            planilla y el aire entre filas es lo único que sobra. En el celular
+            cada animal es una tarjeta de varias líneas: pegadas se leen como un
+            bloque solo y el dedo toca la equivocada. */}
+        <Lista compacta={!enCelular}>
           {/* Lo esencial de un vistazo: el nombre en negrita arriba y, debajo,
-              microchip / tipo / estado / potrero repartidos a lo ancho como
-              columnas. Genealogía y generación viven en la ficha.
+              microchip / categoría / estado / generación / lote / potrero
+              repartidos a lo ancho como columnas. La genealogía vive en la
+              ficha.
 
               Sin punto medio entre campos: con el ancho repartido, lo que
               separa una columna de la siguiente es el espacio, y un separador
@@ -894,6 +928,14 @@ function ListadoCaballos({
                 // lesionado, preñada) y el estado si no. Ver `badgesDeEstado`.
                 nodo: <BadgesEstado caballo={c} tope={MAX_BADGES_EN_FILA} />,
               },
+              // Un código corto que el usuario tipea a mano ("P-24"): va tal
+              // cual, sin etiqueta que traducir.
+              { peso: ANCHO_CAMPO.generacion, nodo: c.generacion ?? null },
+              // El nombre se resuelve contra la tabla (join), no se guarda
+              // copiado: si al lote le corrigen el nombre, la fila lo dice bien
+              // sola. Sin lote la columna queda VACÍA como cualquier otra —no
+              // va "Sin lote", que sería ruido en la columna más repetida.
+              { peso: ANCHO_CAMPO.lote, nodo: c.lote?.nombre ?? null },
               { peso: ANCHO_CAMPO.potrero, nodo: c.potrero?.nombre ?? null },
             ];
 

@@ -25,6 +25,7 @@ import {
   IconChevronRight,
   IconFileTypePdf,
   IconHorse,
+  IconListDetails,
   IconSearch,
   IconStethoscope,
   IconX,
@@ -33,6 +34,8 @@ import { useActividad } from '../hooks/useActividad';
 import type { ActividadItem } from '../hooks/useActividad';
 import { useCaballos } from '../hooks/useCaballos';
 import ItemLista, { Lista } from '../components/ItemLista';
+import Planilla from '../components/Planilla';
+import planillaCss from '../components/Planilla.module.css';
 import SelectorPeriodo from '../components/SelectorPeriodo';
 import { agruparPorDia, coincideActividad, textoDeCarga } from '../actividad';
 import { formatoARS } from '../formato';
@@ -427,93 +430,93 @@ function ActividadView({ campoId, nombreCampo, onVerFicha }: Props) {
 
                Es la excepción a "ItemLista es la única forma de listar": acá
                no se listan entidades, se lee una planilla. */
-            <Paper withBorder radius="md" style={{ overflow: 'hidden' }}>
-              {/* Por debajo de este ancho las columnas se aplastan y el detalle
-                  deja de entrar: antes de eso, la tabla se scrollea de costado
-                  DENTRO de su tarjeta y la página nunca se mueve. */}
-              <Table.ScrollContainer minWidth={720} type="native">
-                <Table
-                  withColumnBorders
-                  highlightOnHover
-                  layout="fixed"
-                  horizontalSpacing="sm"
-                  verticalSpacing="sm"
-                >
-                  <Table.Thead bg="gray.1">
-                    <Table.Tr>
-                      <Table.Th w="28%">Actividad</Table.Th>
-                      <Table.Th>Detalle</Table.Th>
-                      <Table.Th w="17%">Cargado</Table.Th>
-                      <Table.Th w="16%" ta="right">Importe</Table.Th>
-                      <Table.Th w={44} aria-label="Ir a la ficha" />
-                    </Table.Tr>
-                  </Table.Thead>
+            <Planilla
+              titulo={etiquetaPeriodo}
+              subtitulo={`${filtrados.length} ${filtrados.length === 1 ? 'actividad' : 'actividades'} · agrupadas por día`}
+              icono={<IconListDetails size={20} />}
+              /* Por debajo de este ancho las columnas se aplastan y el detalle
+                 deja de entrar: antes de eso, la planilla se scrollea de costado
+                 DENTRO de su tarjeta y la página nunca se mueve. */
+              minWidth={720}
+              layout="fixed"
+              /* La paridad la marca la vista fila por fila: la banda del día
+                 es una fila más para el CSS y contándola el alternado se
+                 descoloca justo después de cada encabezado de día. */
+              alternadoManual
+            >
+              <Table.Thead>
+                <Table.Tr>
+                  <Table.Th w="28%">Actividad</Table.Th>
+                  <Table.Th>Detalle</Table.Th>
+                  <Table.Th w="17%">Cargado</Table.Th>
+                  <Table.Th w="16%" ta="right">Importe</Table.Th>
+                  <Table.Th w={44} aria-label="Ir a la ficha" />
+                </Table.Tr>
+              </Table.Thead>
 
-                  <Table.Tbody>
-                    {porDia.map((grupo) => (
-                      <Fragment key={grupo.fecha}>
-                        {/* La banda del día cruza las cinco columnas: separa
-                            sin agregar una caja ni repetir la fecha en cada
-                            fila. */}
-                        <Table.Tr bg="gray.0">
-                          <Table.Td colSpan={5}>
-                            <Text fw={700} size="sm" c="dimmed">{grupo.etiqueta}</Text>
+              <Table.Tbody>
+                {porDia.map((grupo) => (
+                  <Fragment key={grupo.fecha}>
+                    {/* La banda del día cruza las cinco columnas: separa sin
+                        agregar una caja ni repetir la fecha en cada fila. */}
+                    <Table.Tr className={planillaCss.banda}>
+                      <Table.Td colSpan={5}>
+                        <Text fw={700} size="sm" c="marino.8">{grupo.etiqueta}</Text>
+                      </Table.Td>
+                    </Table.Tr>
+
+                    {grupo.items.map((i, idx) => {
+                      const monto = montoDe(i);
+                      const vaALaFicha = llevaALaFicha(i);
+                      return (
+                        <Table.Tr
+                          key={i.id}
+                          data-par={idx % 2 === 1}
+                          data-clickeable={vaALaFicha || undefined}
+                          onClick={vaALaFicha ? () => onVerFicha(i.caballoId!) : undefined}
+                        >
+                          <Table.Td>
+                            <Group gap="xs" wrap="nowrap">
+                              <Medallon item={i} chico />
+                              <Text fw={600} size="sm" truncate>{i.titulo}</Text>
+                            </Group>
+                          </Table.Td>
+                          {/* El detalle es CONTENIDO y va en gris 7; la hora de
+                              carga es un metadato y va en `dimmed`. Los dos en
+                              el mismo gris se leían como una sola cosa partida
+                              al medio. */}
+                          <Table.Td>
+                            <Text size="sm" c="gray.7" truncate>{i.detalle ?? ''}</Text>
+                          </Table.Td>
+                          <Table.Td>
+                            <Text size="sm" c="dimmed" truncate>
+                              {textoDeCarga(i.fecha, i.registradoEn)}
+                            </Text>
+                          </Table.Td>
+                          <Table.Td ta="right">
+                            <Text fw={700} size="sm" c={monto ? colorMontoDe(i) : undefined}>
+                              {monto ?? ''}
+                            </Text>
+                          </Table.Td>
+                          <Table.Td>
+                            {/* La flecha marca cuáles filas llevan a algún lado:
+                                sin ella, un movimiento de caja cargado a mano
+                                —que no tiene animal— parece roto cuando no
+                                responde al click. */}
+                            {vaALaFicha && (
+                              <IconChevronRight
+                                size={18}
+                                style={{ color: 'var(--mantine-color-dimmed)', display: 'block' }}
+                              />
+                            )}
                           </Table.Td>
                         </Table.Tr>
-
-                        {grupo.items.map((i) => {
-                          const monto = montoDe(i);
-                          const vaALaFicha = llevaALaFicha(i);
-                          return (
-                            <Table.Tr
-                              key={i.id}
-                              onClick={vaALaFicha ? () => onVerFicha(i.caballoId!) : undefined}
-                              style={{ cursor: vaALaFicha ? 'pointer' : undefined }}
-                            >
-                              <Table.Td>
-                                <Group gap="xs" wrap="nowrap">
-                                  <Medallon item={i} chico />
-                                  <Text fw={600} size="sm" truncate>{i.titulo}</Text>
-                                </Group>
-                              </Table.Td>
-                              {/* El detalle es CONTENIDO y va en gris 7; la
-                                  hora de carga es un metadato y va en `dimmed`.
-                                  Los dos en el mismo gris se leían como una
-                                  sola cosa partida al medio. */}
-                              <Table.Td>
-                                <Text size="sm" c="gray.7" truncate>{i.detalle ?? ''}</Text>
-                              </Table.Td>
-                              <Table.Td>
-                                <Text size="sm" c="dimmed" truncate>
-                                  {textoDeCarga(i.fecha, i.registradoEn)}
-                                </Text>
-                              </Table.Td>
-                              <Table.Td ta="right">
-                                <Text fw={700} size="sm" c={monto ? colorMontoDe(i) : undefined}>
-                                  {monto ?? ''}
-                                </Text>
-                              </Table.Td>
-                              <Table.Td>
-                                {/* La flecha marca cuáles filas llevan a algún
-                                    lado: sin ella, un movimiento de caja
-                                    cargado a mano —que no tiene animal— parece
-                                    roto cuando no responde al click. */}
-                                {vaALaFicha && (
-                                  <IconChevronRight
-                                    size={18}
-                                    style={{ color: 'var(--mantine-color-dimmed)', display: 'block' }}
-                                  />
-                                )}
-                              </Table.Td>
-                            </Table.Tr>
-                          );
-                        })}
-                      </Fragment>
-                    ))}
-                  </Table.Tbody>
-                </Table>
-              </Table.ScrollContainer>
-            </Paper>
+                      );
+                    })}
+                  </Fragment>
+                ))}
+              </Table.Tbody>
+            </Planilla>
           )}
 
           {/* Cuánto se está viendo, SIEMPRE que haya más de una tanda: sin ese
