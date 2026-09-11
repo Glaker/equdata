@@ -7,6 +7,7 @@
 //     --format=esm --outfile=tmp.mjs && node tmp.mjs
 import {
   VINCULOS,
+  camposDeOrigenVisibles,
   candidatosPara,
   resolverVinculo,
   textoInicialDeVinculo,
@@ -129,12 +130,47 @@ console.log('\nQué vínculos se piden según el origen');
   chequear('sin origen elegido igual se piden padre y madre',
     claves('') === 'padre,madre' && claves(null) === 'padre,madre');
   chequear('NATURAL pide padre y madre', claves('NATURAL') === 'padre,madre');
-  chequear('EMBRION pide los cuatro',
-    claves('EMBRION') === 'padre,madre,receptora,dador');
-  // Un clon no tiene padres: tiene un dador.
-  chequear('CLON pide sólo el dador', claves('CLON') === 'dador');
+  // EMBRIÓN pide SÓLO la receptora (migración 020). Padre, madre y dador
+  // salieron: de un embrión lo que se registra es de qué receptora y de qué
+  // centro salió, que es lo que está en el papel del centro embrionario.
+  chequear('EMBRION pide sólo la receptora', claves('EMBRION') === 'receptora');
+  // Un clon no pide ningún vínculo: lo suyo es el centro de clonación.
+  chequear('CLON no pide ningún vínculo', claves('CLON') === '');
 
-  chequear('la lista completa son cuatro', VINCULOS.length === 4);
+  chequear('la lista completa son tres', VINCULOS.length === 3);
+  // El DADOR ya no se pide en ningún origen. Si alguien lo vuelve a agregar
+  // "para completar", rompe acá y tiene que leer por qué salió: no se cargaba
+  // nunca, y lo que hacía falta registrar era la receptora y el centro.
+  chequear('el dador no se pide en ningún origen',
+    (['', null, 'NATURAL', 'EMBRION', 'CLON'] as const)
+      .every((o) => !claves(o).includes('dador')));
+}
+
+console.log('\nQué campos propios del origen se piden');
+{
+  const claves = (origen: Parameters<typeof camposDeOrigenVisibles>[0]) =>
+    camposDeOrigenVisibles(origen).map((c) => c.clave).join(',');
+
+  // Un animal natural no tiene centro ni receptora: la sección entera no
+  // existe, y por eso la lista viene vacía en vez de traer campos deshabilitados.
+  chequear('sin origen elegido no se pide ninguno',
+    claves('') === '' && claves(null) === '');
+  chequear('NATURAL tampoco', claves('NATURAL') === '');
+  chequear('EMBRION pide centro, pelaje de la receptora y observaciones',
+    claves('EMBRION') === 'centro_transferencia,receptora_pelaje,origen_notas');
+  // El clon no tiene receptora, así que tampoco su pelaje.
+  chequear('CLON pide centro y observaciones',
+    claves('CLON') === 'centro_transferencia,origen_notas');
+
+  // El rótulo del centro cambia según el origen: es la MISMA columna diciendo
+  // dos cosas distintas, y el tipo de origen ya dice cuál de las dos.
+  const rotulo = (origen: Parameters<typeof camposDeOrigenVisibles>[0]) =>
+    camposDeOrigenVisibles(origen)
+      .find((c) => c.clave === 'centro_transferencia')?.rotulo;
+  chequear('en un embrión el centro es embrionario',
+    rotulo('EMBRION') === 'Centro embrionario');
+  chequear('y en un clon es de clonación',
+    rotulo('CLON') === 'Centro de clonación');
 }
 
 console.log('\nCómo se muestra lo ya guardado');

@@ -26,11 +26,17 @@ export interface Vinculo {
 
 export const VINCULO_VACIO: Vinculo = { id: null, nombre: null };
 
-/** Las cuatro claves de vínculo, que en la base son pares `_id` / `_nombre`. */
-export type ClaveVinculo = 'padre' | 'madre' | 'receptora' | 'dador';
+/**
+ * Las claves de vínculo, que en la base son pares `_id` / `_nombre`.
+ *
+ * Eran cuatro hasta la migración 020. El DADOR salió: no se cargaba nunca y lo
+ * que hace falta registrar de un embrión o de un clon es la receptora y el
+ * centro. Las columnas siguen en la base pero ninguna pantalla las escribe.
+ */
+export type ClaveVinculo = 'padre' | 'madre' | 'receptora';
 
 /**
- * Los cuatro vínculos con su rótulo y qué sexo tiene que tener el animal.
+ * Los vínculos con su rótulo y qué sexo tiene que tener el animal.
  *
  * En UNA lista y no repartidos por el formulario: el sexo esperado lo usan el
  * desplegable de sugerencias y la validación, y con dos listas separadas se
@@ -44,8 +50,11 @@ export const VINCULOS: {
 }[] = [
   { clave: 'padre', etiqueta: 'el padre', rotulo: 'Padre', sexo: 'MACHO' },
   { clave: 'madre', etiqueta: 'la madre', rotulo: 'Madre', sexo: 'HEMBRA' },
-  { clave: 'receptora', etiqueta: 'la receptora', rotulo: 'Receptora', sexo: 'HEMBRA' },
-  { clave: 'dador', etiqueta: 'el dador', rotulo: 'Dador', sexo: 'MACHO' },
+  // La receptora se carga como NÚMERO y no como nombre, que es como se la
+  // identifica en el papel del centro. Se resuelve igual que los otros: si ese
+  // número coincide con una yegua del campo queda el vínculo navegable, y si no
+  // —que es lo normal— queda el texto.
+  { clave: 'receptora', etiqueta: 'la receptora', rotulo: 'Nº de receptora', sexo: 'HEMBRA' },
 ];
 
 export type ResultadoVinculo =
@@ -70,18 +79,69 @@ export const candidatosPara = (
  * igual el dador —invisible en pantalla y presente en la base—, que es la peor
  * clase de dato: el que nadie puede ver para corregirlo.
  *
- * Padre y madre van para CUALQUIER origen, incluso sin origen elegido: todo
+ * Padre y madre van para el origen NATURAL y también sin origen elegido: todo
  * animal tiene padre y madre, y esconderlos hasta contestar una pregunta que es
- * opcional volvería obligatorio al tipo de origen por la puerta de atrás. Un
- * clon es la excepción: no tiene padres, tiene un dador.
+ * opcional volvería obligatorio al tipo de origen por la puerta de atrás.
+ *
+ * EMBRIÓN y CLON no los piden (decisión de Gero, migración 020): de un embrión
+ * lo que se registra es la receptora y el centro, y un clon no tiene padres. Lo
+ * que cada uno SÍ pide además del vínculo sale de `camposDeOrigenVisibles()`.
  */
 export const vinculosVisibles = (
   tipoOrigen: OrigenCaballo | '' | null | undefined,
 ): typeof VINCULOS => VINCULOS.filter(({ clave }) => {
-  if (clave === 'padre' || clave === 'madre') return tipoOrigen !== 'CLON';
   if (clave === 'receptora') return tipoOrigen === 'EMBRION';
-  return tipoOrigen === 'EMBRION' || tipoOrigen === 'CLON';
+  return tipoOrigen !== 'CLON' && tipoOrigen !== 'EMBRION';
 });
+
+/**
+ * Los campos propios del origen que NO son vínculos genealógicos.
+ *
+ * Son columnas de `caballos` como cualquier otra, pero sólo se piden para un
+ * origen: el centro del que salió, el pelaje de la receptora y las
+ * observaciones del origen.
+ *
+ * Van en la MISMA clase de función que `vinculosVisibles()` y por el mismo
+ * motivo: el formulario dibuja sólo estos y el guardado limpia todo lo demás.
+ * Con dos listas separadas, escribir un centro y después pasar el origen a
+ * Natural lo dejaba guardado —invisible en pantalla y presente en la base—, que
+ * es la peor clase de dato porque nadie puede verlo para corregirlo.
+ *
+ * El rótulo del centro DEPENDE del origen —embrionario o de clonación— y por
+ * eso sale de acá y no de una constante suelta: es la misma columna
+ * (`centro_transferencia`) diciendo dos cosas distintas, y el tipo de origen ya
+ * dice cuál de las dos.
+ */
+export type ClaveCampoOrigen =
+  | 'centro_transferencia'
+  | 'receptora_pelaje'
+  | 'origen_notas';
+
+export interface CampoDeOrigen {
+  clave: ClaveCampoOrigen;
+  rotulo: string;
+  /** `pelaje` va como desplegable nomenclado; el resto, como texto. */
+  forma: 'texto' | 'pelaje' | 'notas';
+}
+
+const CAMPOS_EMBRION: CampoDeOrigen[] = [
+  { clave: 'centro_transferencia', rotulo: 'Centro embrionario', forma: 'texto' },
+  { clave: 'receptora_pelaje', rotulo: 'Pelaje de la receptora', forma: 'pelaje' },
+  { clave: 'origen_notas', rotulo: 'Observaciones', forma: 'notas' },
+];
+
+const CAMPOS_CLON: CampoDeOrigen[] = [
+  { clave: 'centro_transferencia', rotulo: 'Centro de clonación', forma: 'texto' },
+  { clave: 'origen_notas', rotulo: 'Observaciones', forma: 'notas' },
+];
+
+export const camposDeOrigenVisibles = (
+  tipoOrigen: OrigenCaballo | '' | null | undefined,
+): CampoDeOrigen[] => {
+  if (tipoOrigen === 'EMBRION') return CAMPOS_EMBRION;
+  if (tipoOrigen === 'CLON') return CAMPOS_CLON;
+  return [];
+};
 
 /**
  * Qué guardar a partir del texto que quedó en el campo.

@@ -1,4 +1,5 @@
 import { TextInput } from '@mantine/core';
+import { DIGITOS_RENSPA, formatearRenspa } from '../formato';
 import { sinError } from '../validaciones';
 import type { ErroresCampo } from '../validaciones';
 
@@ -40,13 +41,27 @@ function CamposEstablecimiento({ valores, setValores, errores, setErrores }: Pro
         required
         error={errores.nombre}
       />
+      {/* Los puntos y la barra los pone `formatearRenspa()` a medida que se
+          tipea: son trece dígitos con cuatro separadores en posiciones fijas y
+          ponerlos a mano es donde se cuela el error que después nadie encuentra
+          —un punto de más, la barra donde va un punto— en el número con el que
+          el campo está inscripto en SENASA.
+
+          El formato vive en `formato.ts` y no acá porque es del DATO y no de
+          esta pantalla: el día que el RENSPA se muestre en otro lado tiene que
+          verse igual. `inputMode="numeric"` levanta el teclado numérico del
+          celular, que es donde más se equivoca. */}
       <TextInput
         label="RENSPA"
-        placeholder="11.222.3.33333/44"
-        description="Opcional — podés completarlo después."
+        placeholder="01.118.0.01327/00"
+        description="Opcional — podés completarlo después. Los puntos y la barra se ponen solos."
+        inputMode="numeric"
+        // Trece dígitos más los cuatro separadores. El formateo ya corta, pero
+        // el tope también frena un pegado largo antes de que entre.
+        maxLength={DIGITOS_RENSPA + 4}
         value={valores.renspa}
         onChange={(e) => {
-          const renspa = e.currentTarget.value;
+          const renspa = formatearRenspa(e.currentTarget.value);
           setValores((prev) => ({ ...prev, renspa }));
           setErrores((prev) => sinError(prev, 'renspa'));
         }}

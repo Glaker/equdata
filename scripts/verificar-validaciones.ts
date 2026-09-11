@@ -20,7 +20,11 @@ import {
   esquemaTarea,
   validar,
 } from '../src/validaciones';
-import { inicialesDe, microchipCorto, nombreParaMostrar, tituloPestana } from '../src/formato';
+import {
+  DIGITOS_RENSPA, formatearRenspa, inicialesDe, microchipCorto, nombreParaMostrar,
+  tituloPestana,
+} from '../src/formato';
+import { PELAJES } from '../src/types';
 
 let fallos = 0;
 function chequear(nombre: string, condicion: boolean, extra: unknown = '') {
@@ -50,12 +54,17 @@ const caballoBase = {
   calificacion: 'A',
   tipo_origen: 'NATURAL',
   fecha_nacimiento: `${new Date().getFullYear() - 2}-03-15`,
-  pelaje: 'Alazán',
+  pelaje: 'ALAZAN',
   raza: 'Criollo',
   generacion: 'P-24',
   microchip: '111222333444555',
   notas: '',
   potrero_id: UUID_C,
+  // Los tres campos propios del origen (migración 020). Van en el base con
+  // algo cargado para que cada chequeo pueda vaciarlos de a uno.
+  centro_transferencia: 'Centro Los Álamos',
+  receptora_pelaje: 'TORDILLO',
+  origen_notas: 'Transferencia sin novedad.',
 };
 
 console.log('\nCaballo — camino feliz');
@@ -64,7 +73,7 @@ console.log('\nCaballo — camino feliz');
   chequear('un caballo mínimo válido pasa', r.ok, r.ok ? '' : r.errores);
   if (r.ok) {
     chequear('recorta el nombre', r.datos.nombre === 'Trueno', r.datos.nombre);
-    chequear('el pelaje llega completo', r.datos.pelaje === 'Alazán', r.datos.pelaje);
+    chequear('el pelaje llega completo', r.datos.pelaje === 'ALAZAN', r.datos.pelaje);
     chequear('la fecha llega completa', r.datos.fecha_nacimiento !== null);
     chequear('las observaciones SIGUEN siendo opcionales', r.datos.notas === null);
   }
@@ -201,7 +210,8 @@ console.log('\nCaballo — qué es obligatorio y qué no');
 
   // Los que dejaron de ser obligatorios el 27/08/2026.
   for (const campo of ['microchip', 'pelaje', 'raza', 'tipo_origen',
-                       'fecha_nacimiento', 'notas']) {
+                       'fecha_nacimiento', 'notas',
+                       'centro_transferencia', 'receptora_pelaje', 'origen_notas']) {
     const r = sinEl(campo);
     chequear(`${campo} vacío PASA`, r.ok, r.ok ? '' : r.errores);
     // El vacío tiene que llegar a la base como NULL y no como "": "no se
@@ -221,6 +231,7 @@ console.log('\nCaballo — qué es obligatorio y qué no');
     ...caballoBase,
     microchip: '', pelaje: '', raza: '', tipo_origen: '', notas: '',
     fecha_nacimiento: '', potrero_id: null,
+    centro_transferencia: '', receptora_pelaje: '', origen_notas: '',
   });
   chequear('un animal con SÓLO lo obligatorio pasa', minimo.ok,
     minimo.ok ? '' : minimo.errores);
@@ -244,8 +255,27 @@ console.log('\nCaballo — opcional NO es "sin reglas"');
     conPuntos.ok && conPuntos.datos.microchip === '111222333444555',
     conPuntos.ok ? conPuntos.datos.microchip : conPuntos.errores);
 
-  chequear('un pelaje con números se rechaza aunque sea opcional',
-    !validar(esquemaCaballo, { ...caballoBase, pelaje: 'Alazán 3' }).ok);
+  // El pelaje es una lista CERRADA desde la migración 020: opcional es "podés
+  // no elegir", no "podés mandar cualquier cosa". Escrito a mano, "Alazan",
+  // "alazán" y "Al." eran tres pelajes distintos para la base y ninguno se
+  // podía contar ni filtrar.
+  chequear('un pelaje que no está en la nomenclatura se rechaza',
+    !validar(esquemaCaballo, { ...caballoBase, pelaje: 'Alazán' }).ok);
+  chequear('  y uno inventado también',
+    !validar(esquemaCaballo, { ...caballoBase, pelaje: 'MARCIANO' }).ok);
+  for (const pelaje of PELAJES) {
+    chequear(`  ${pelaje} pasa`,
+      validar(esquemaCaballo, { ...caballoBase, pelaje }).ok);
+  }
+  // El de la RECEPTORA usa la MISMA nomenclatura: son la misma clase de dato y
+  // tienen que poder compararse.
+  chequear('el pelaje de la receptora sale de la misma lista',
+    validar(esquemaCaballo, { ...caballoBase, receptora_pelaje: 'TORDILLO' }).ok
+    && !validar(esquemaCaballo, { ...caballoBase, receptora_pelaje: 'Tordillo' }).ok);
+  // El CENTRO sí admite números: "Haras El 25" es un nombre de establecimiento
+  // legítimo, a diferencia de un pelaje con un dígito adentro.
+  chequear('el centro puede tener números',
+    validar(esquemaCaballo, { ...caballoBase, centro_transferencia: 'Haras El 25' }).ok);
   chequear('una raza con números también',
     !validar(esquemaCaballo, { ...caballoBase, raza: 'Criollo 2' }).ok);
   chequear('un origen inventado se rechaza',
@@ -298,10 +328,12 @@ console.log('\nCaballo — la genealogía es OPCIONAL, el potrero no');
   }
 }
 
-console.log('\nCaballo — pelaje y raza son SÓLO texto');
+console.log('\nCaballo — la raza es SÓLO texto (y el pelaje, una lista)');
 {
-  // "Alazán 3" o "Criollo 2" son siempre un dedazo: describen con palabras.
-  for (const [campo, valor] of [['pelaje', 'Alazán 3'], ['raza', 'Criollo 2'], ['pelaje', '123']]) {
+  // "Criollo 2" es siempre un dedazo: la raza se describe con palabras. El
+  // pelaje ya no es texto libre desde la 020, así que un número ahí adentro
+  // no se rechaza por tener números sino por no ser uno de los once.
+  for (const [campo, valor] of [['raza', 'Criollo 2'], ['pelaje', 'Alazán 3'], ['pelaje', '123']]) {
     const r = validar(esquemaCaballo, { ...caballoBase, [campo]: valor });
     chequear(`${campo} = "${valor}" se rechaza`, !r.ok, r.ok ? 'PASÓ' : '');
     if (!r.ok) chequear(`  y el error se cuelga de ${campo}`, campo in r.errores, r.errores);
@@ -450,6 +482,59 @@ console.log('\nEstablecimiento');
   chequear('RENSPA vacío pasa y va como null', r.ok && r.datos.renspa === null);
   chequear('RENSPA con cualquier formato pasa (decisión pendiente)',
     validar(esquemaEstablecimiento, { nombre: 'X', renspa: '11.222.3.33333/44' }).ok);
+}
+
+console.log('\nRENSPA — los puntos y la barra se ponen solos');
+{
+  // Se arma SIEMPRE desde los dígitos: escrito a mano, pegado con formato o
+  // pegado con espacios tiene que dar exactamente el mismo texto.
+  chequear('el completo queda con sus cuatro separadores',
+    formatearRenspa('0111800132700') === '01.118.0.01327/00',
+    formatearRenspa('0111800132700'));
+  chequear('  y pegarlo ya formateado no lo duplica',
+    formatearRenspa('01.118.0.01327/00') === '01.118.0.01327/00',
+    formatearRenspa('01.118.0.01327/00'));
+  chequear('  ni con basura en el medio',
+    formatearRenspa(' 01-118 0 01327 / 00 ') === '01.118.0.01327/00',
+    formatearRenspa(' 01-118 0 01327 / 00 '));
+
+  // A medida que se tipea: el separador aparece con el PRIMER dígito del grupo
+  // siguiente, no apenas se completa el anterior. Dejando "01." pegado, el
+  // backspace borraría el punto y el campo se lo volvería a poner en el acto.
+  const parciales: [string, string][] = [
+    ['', ''],
+    ['0', '0'],
+    ['01', '01'],
+    ['011', '01.1'],
+    ['011180', '01.118.0'],
+    ['0111800', '01.118.0.0'],
+    ['011180013', '01.118.0.013'],
+    ['01118001327', '01.118.0.01327'],
+    ['011180013270', '01.118.0.01327/0'],
+  ];
+  for (const [digitos, esperado] of parciales) {
+    chequear(`"${digitos}" → "${esperado}"`,
+      formatearRenspa(digitos) === esperado, formatearRenspa(digitos));
+  }
+
+  // Borrar es simétrico: sacándole el último carácter a lo que se ve y
+  // volviendo a formatear NUNCA se vuelve al mismo texto, o el backspace
+  // quedaría trabado contra un separador que el campo repone solo.
+  let texto = formatearRenspa('0111800132700');
+  let trabado = false;
+  while (texto !== '') {
+    const siguiente = formatearRenspa(texto.slice(0, -1));
+    if (siguiente === texto) { trabado = true; break; }
+    texto = siguiente;
+  }
+  chequear('el backspace nunca queda trabado en un separador', !trabado);
+
+  // Trece dígitos y no más: dejar escribir de más sólo posterga el error hasta
+  // que alguien compare contra el papel de SENASA.
+  chequear('corta en los trece dígitos',
+    formatearRenspa('0111800132700999') === '01.118.0.01327/00',
+    formatearRenspa('0111800132700999'));
+  chequear('DIGITOS_RENSPA son trece', DIGITOS_RENSPA === 13);
 }
 
 console.log('\nCredenciales');

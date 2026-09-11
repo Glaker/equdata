@@ -7,8 +7,9 @@
 import { cargaCompacta } from './actividad';
 import {
   LABEL_CATEGORIA, LABEL_CONDICION, LABEL_ESTADO_REPRODUCTIVO, LABEL_TIPO,
-  formatoARS, LABEL_ESTADO, textoCategoria, textoOrigen,
+  formatoARS, LABEL_ESTADO, textoCategoria, textoOrigen, textoPelaje,
 } from './formato';
+import { camposDeOrigenVisibles, vinculosVisibles } from './genealogia';
 import { ordenarCondiciones, tipoMovimientoDeEvento } from './types';
 import type { ActividadItem } from './hooks/useActividad';
 import { SIN_NOVEDAD, SIN_REGISTRO } from './busqueda';
@@ -306,7 +307,7 @@ export function datosDeFicha(
     ['Generación', g(caballo.generacion)],
     ['Fecha de nacimiento', caballo.fecha_nacimiento ? fechaCorta(caballo.fecha_nacimiento) : '—'],
     ['Edad', g(extra.edad)],
-    ['Pelaje', g(caballo.pelaje)],
+    ['Pelaje', textoPelaje(caballo.pelaje)],
     ['Raza', g(caballo.raza)],
     ['Tipo de origen', textoOrigen(caballo.tipo_origen)],
     ['Potrero', g(caballo.potrero?.nombre)],
@@ -334,18 +335,35 @@ export function datosDeFicha(
   return filas;
 }
 
-/** Padre, madre y —según el origen— receptora y dador. */
+/**
+ * De dónde viene el animal: los vínculos que corresponden a su origen más los
+ * datos propios del origen (centro, pelaje de la receptora, observaciones).
+ *
+ * Qué se muestra sale de `vinculosVisibles()` y `camposDeOrigenVisibles()`, las
+ * MISMAS funciones que usan el formulario y la ficha: con una lista propia acá,
+ * el PDF terminaría prometiendo un padre que en un embrión ya no se carga.
+ *
+ * El nombre del vínculo sale del join embebido cuando es un animal del campo y
+ * del `_nombre` cuando es de afuera. Sin el segundo, un padrillo de otro haras
+ * —que es el caso normal— salía en el informe como un guión.
+ */
 export function genealogiaDeFicha(caballo: Caballo): [string, string][] {
   const g = (v: string | null | undefined) => (v && v !== '' ? v : '—');
-  const filas: [string, string][] = [
-    ['Padre', g(caballo.padre?.nombre)],
-    ['Madre', g(caballo.madre?.nombre)],
-  ];
-  if (caballo.tipo_origen === 'EMBRION') {
-    filas.push(['Receptora', g(caballo.receptora?.nombre)]);
-    filas.push(['Dador', g(caballo.dador?.nombre)]);
+
+  const filas: [string, string][] = vinculosVisibles(caballo.tipo_origen).map(
+    ({ clave, rotulo }) => [
+      rotulo,
+      g(caballo[clave]?.nombre ?? caballo[`${clave}_nombre`]),
+    ],
+  );
+
+  for (const { clave, rotulo, forma } of camposDeOrigenVisibles(caballo.tipo_origen)) {
+    if (forma === 'pelaje') filas.push([rotulo, textoPelaje(caballo.receptora_pelaje)]);
+    else if (clave === 'centro_transferencia') {
+      filas.push([rotulo, g(caballo.centro_transferencia)]);
+    } else filas.push([rotulo, g(caballo.origen_notas)]);
   }
-  if (caballo.tipo_origen === 'CLON') filas.push(['Dador', g(caballo.dador?.nombre)]);
+
   return filas;
 }
 

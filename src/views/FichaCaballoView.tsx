@@ -52,7 +52,9 @@ import { useEventos } from '../hooks/useEventos';
 import { useAgenda } from '../hooks/useAgenda';
 import CaballoForm from '../components/CaballoForm';
 import TituloTarjeta from '../components/TituloTarjeta';
-import { vinculoParaMostrar, vinculosVisibles } from '../genealogia';
+import {
+  camposDeOrigenVisibles, vinculoParaMostrar, vinculosVisibles,
+} from '../genealogia';
 import CroquisCaballo from '../components/CroquisCaballo';
 import {
   textoCategoria,
@@ -64,6 +66,7 @@ import {
   LABEL_TIPO,
   textoCambioDeCondicion,
   textoOrigen,
+  textoPelaje,
   textoCambiosDeEvento,
   LABEL_EVENTO,
   coincideEnCampos,
@@ -854,7 +857,7 @@ function FichaCaballoView({ caballoId, campoId, nombreCampo, onVolver, onBaja }:
                       <Text>{edadDe(caballo.fecha_nacimiento) ?? '—'}</Text>
                     </Dato>
                     <Dato rotulo="Pelaje">
-                      <Text>{caballo.pelaje ?? '—'}</Text>
+                      <Text>{textoPelaje(caballo.pelaje)}</Text>
                     </Dato>
                   </SimpleGrid>
                   <Divider my="sm" />
@@ -886,10 +889,18 @@ function FichaCaballoView({ caballoId, campoId, nombreCampo, onVolver, onBaja }:
               </Paper>
 
               <Paper withBorder p="md" radius="md">
-                <TituloTarjeta icono={<IconSitemap size={18} />} texto="Genealogía" />
+                {/* "Origen y genealogía" y no "Genealogía" a secas: en un
+                    embrión o en un clon esta tarjeta no muestra padres sino la
+                    receptora y el centro, y un título que prometa genealogía
+                    arriba de un centro embrionario se lee como un error. Es el
+                    mismo título que la tarjeta del formulario. */}
+                <TituloTarjeta
+                  icono={<IconSitemap size={18} />}
+                  texto="Origen y genealogía"
+                />
                 {/* Los mismos vínculos que muestra el formulario, y salen de
                     la misma función: con dos listas, la ficha podría no mostrar
-                    un dador que sí se puede cargar. */}
+                    un vínculo que sí se puede cargar. */}
                 <SimpleGrid cols={{ base: 2, sm: 4 }} spacing="sm" mt="sm">
                   {vinculosVisibles(caballo.tipo_origen).map(({ clave, rotulo }) => {
                     const v = vinculoParaMostrar(
@@ -920,6 +931,46 @@ function FichaCaballoView({ caballoId, campoId, nombreCampo, onVolver, onBaja }:
                     );
                   })}
                 </SimpleGrid>
+
+                {/* Lo propio del ORIGEN —de qué centro salió, el pelaje de la
+                    receptora, las observaciones—. Va en esta tarjeta y no en la
+                    de datos porque contesta la misma pregunta que los vínculos:
+                    de dónde viene el animal. Sólo aparece cuando el origen lo
+                    pide: en un animal natural la sección no existe, y no van
+                    guiones — un guión se lee como "falta cargar esto". */}
+                {camposDeOrigenVisibles(caballo.tipo_origen).length > 0 && (
+                  <>
+                    <Divider my="sm" />
+                    <SimpleGrid cols={{ base: 2, sm: 4 }} spacing="sm">
+                      {camposDeOrigenVisibles(caballo.tipo_origen)
+                        .filter(({ forma }) => forma !== 'notas')
+                        .map(({ clave, rotulo, forma }) => {
+                          const valor = forma === 'pelaje'
+                            ? textoPelaje(caballo.receptora_pelaje)
+                            : (caballo.centro_transferencia ?? '—');
+                          return (
+                            <Dato key={clave} rotulo={rotulo}>
+                              {/* El nombre de un centro no entra en una
+                                  columna de un cuarto de pantalla: se corta y
+                                  el completo queda en el title, igual que el
+                                  microchip en la lista de la hacienda. */}
+                              <Text truncate title={valor}>{valor}</Text>
+                            </Dato>
+                          );
+                        })}
+                    </SimpleGrid>
+                    {/* Las observaciones del origen sólo si hay algo escrito:
+                        un rótulo con un guión debajo ocupa el mismo lugar que
+                        un dato y no dice nada. */}
+                    {caballo.origen_notas && (
+                      <Box mt="sm">
+                        <Dato rotulo="Observaciones del origen">
+                          <Text>{caballo.origen_notas}</Text>
+                        </Dato>
+                      </Box>
+                    )}
+                  </>
+                )}
               </Paper>
 
               {/* Salud y manejo: TODO derivado del historial de eventos, igual

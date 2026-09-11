@@ -33,17 +33,18 @@ import { useCaballos } from '../hooks/useCaballos';
 import { usePotreros } from '../hooks/usePotreros';
 import TituloTarjeta from './TituloTarjeta';
 import {
-  candidatosPara, resolverVinculo, textoInicialDeVinculo, vinculosVisibles,
+  camposDeOrigenVisibles, candidatosPara, resolverVinculo, textoInicialDeVinculo,
+  vinculosVisibles,
 } from '../genealogia';
 import type { ClaveVinculo } from '../genealogia';
 import { extensionDe } from '../croquis';
 import {
-  CALIFICACIONES, CATEGORIAS_ADULTO, CATEGORIAS_CRIA,
+  CALIFICACIONES, CATEGORIAS_ADULTO, CATEGORIAS_CRIA, PELAJES,
   estadoReproductivoTrasCambioDeSexo,
 } from '../types';
 import {
   LABEL_CALIFICACION, LABEL_CATEGORIA, LABEL_ESTADO_REPRODUCTIVO, LABEL_ORIGEN,
-  LABEL_TIPO, RANGO_ETARIO_CATEGORIA,
+  LABEL_PELAJE, LABEL_TIPO, RANGO_ETARIO_CATEGORIA,
 } from '../formato';
 import {
   ORIGENES,
@@ -60,6 +61,7 @@ import type {
   Calificacion,
   CategoriaCaballo,
   OrigenCaballo,
+  Pelaje,
   SexoCaballo,
   TipoCaballo,
 } from '../types';
@@ -139,14 +141,22 @@ const ANCHO_MAXIMO = 1400;
  */
 const MAX_FOTO = 5 * 1024 * 1024;
 
-/** Los ocho campos que salen de resolver los cuatro vínculos. */
+/** Los seis campos que salen de resolver los tres vínculos. */
 type VinculosResueltos = Pick<
   CaballoPayload,
   | 'padre_id' | 'padre_nombre'
   | 'madre_id' | 'madre_nombre'
   | 'receptora_id' | 'receptora_nombre'
-  | 'dador_id' | 'dador_nombre'
 >;
+
+/**
+ * Las opciones del pelaje, compartidas por el del animal y el de la receptora:
+ * son la misma nomenclatura y con dos listas podrían dejar de serlo.
+ *
+ * `searchable` en los dos Select: son once y escribir "tor" para llegar a
+ * Tordillo es más rápido que recorrerlos con el dedo en un celular.
+ */
+const OPCIONES_PELAJE = PELAJES.map((p) => ({ value: p, label: LABEL_PELAJE[p] }));
 
 const ORDEN_CAMPO: ('label' | 'input' | 'description' | 'error')[] = [
   'label', 'input', 'description', 'error',
@@ -197,8 +207,13 @@ function CaballoForm({ campoId, caballo, titulo, textoBoton, onVolver, onGuardar
     // dato: un origen inventado no se distingue después de uno real.
     tipo_origen: (caballo?.tipo_origen ?? '') as OrigenCaballo | '',
     fecha_nacimiento: caballo?.fecha_nacimiento ?? '',
-    pelaje: caballo?.pelaje ?? '',
+    pelaje: (caballo?.pelaje ?? '') as Pelaje | '',
     raza: caballo?.raza ?? '',
+    // Los tres campos propios del origen. Viven en el mismo estado que el
+    // resto: el esquema los valida y los limpia igual que a los demás.
+    centro_transferencia: caballo?.centro_transferencia ?? '',
+    receptora_pelaje: (caballo?.receptora_pelaje ?? '') as Pelaje | '',
+    origen_notas: caballo?.origen_notas ?? '',
     generacion: caballo?.generacion ?? '',
     microchip: caballo?.microchip ?? '',
     notas: caballo?.notas ?? '',
@@ -218,7 +233,7 @@ function CaballoForm({ campoId, caballo, titulo, textoBoton, onVolver, onGuardar
    * resuelve las dos cosas sin efectos.
    */
   const [vinculos, setVinculos] = useState<Record<ClaveVinculo, string | null>>({
-    padre: null, madre: null, receptora: null, dador: null,
+    padre: null, madre: null, receptora: null,
   });
   const [submitting, setSubmitting] = useState(false);
   const [errores, setErrores] = useState<ErroresCampo>({});
@@ -313,13 +328,24 @@ function CaballoForm({ campoId, caballo, titulo, textoBoton, onVolver, onGuardar
    */
   const handleTipoOrigen = (val: string) => {
     if (form.tipo_origen === val) return;
-    const siguen = new Set(vinculosVisibles(val as OrigenCaballo | '').map((v) => v.clave));
-    setForm((prev) => ({ ...prev, tipo_origen: val as OrigenCaballo | '' }));
+    const origen = val as OrigenCaballo | '';
+    const siguen = new Set(vinculosVisibles(origen).map((v) => v.clave));
+    // Los campos propios del origen se limpian con el mismo criterio y por el
+    // mismo motivo que los vínculos: un centro embrionario escrito y después
+    // escondido al pasar a Natural se guardaría igual.
+    const siguenCampos = new Set(camposDeOrigenVisibles(origen).map((c) => c.clave));
+    setForm((prev) => ({
+      ...prev,
+      tipo_origen: origen,
+      centro_transferencia: siguenCampos.has('centro_transferencia')
+        ? prev.centro_transferencia : '',
+      receptora_pelaje: siguenCampos.has('receptora_pelaje') ? prev.receptora_pelaje : '',
+      origen_notas: siguenCampos.has('origen_notas') ? prev.origen_notas : '',
+    }));
     setVinculos((prev) => ({
       padre: siguen.has('padre') ? prev.padre : null,
       madre: siguen.has('madre') ? prev.madre : null,
       receptora: siguen.has('receptora') ? prev.receptora : null,
-      dador: siguen.has('dador') ? prev.dador : null,
     }));
   };
 
@@ -368,7 +394,6 @@ function CaballoForm({ campoId, caballo, titulo, textoBoton, onVolver, onGuardar
       padre_id: null, padre_nombre: null,
       madre_id: null, madre_nombre: null,
       receptora_id: null, receptora_nombre: null,
-      dador_id: null, dador_nombre: null,
     };
     for (const { clave, sexo, etiqueta } of vinculosVisibles(form.tipo_origen)) {
       const r = resolverVinculo(
@@ -607,11 +632,20 @@ function CaballoForm({ campoId, caballo, titulo, textoBoton, onVolver, onGuardar
           ayuda="Cómo se ve y dónde está."
         />
         <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }} spacing="sm" mt="md">
-          <TextInput
+          {/* Lista cerrada desde la migración 020: con texto libre, "Alazan",
+              "alazán" y "Al." eran tres pelajes distintos para la base y
+              ninguno se podía contar ni filtrar. `searchable` porque son once
+              y escribir "tor" llega a Tordillo más rápido que recorrerlos. */}
+          <Select
             label="Pelaje"
-            placeholder="Alazán"
-            value={form.pelaje}
-            onChange={(e) => set('pelaje')(e.currentTarget.value)}
+            placeholder="Sin cargar"
+            description="Opcional. Escribí para buscar."
+            inputWrapperOrder={ORDEN_CAMPO}
+            searchable
+            clearable
+            data={OPCIONES_PELAJE}
+            value={form.pelaje || null}
+            onChange={(v) => set('pelaje')((v ?? '') as Pelaje | '')}
             error={errores.pelaje}
           />
           <TextInput
@@ -690,6 +724,31 @@ function CaballoForm({ campoId, caballo, titulo, textoBoton, onVolver, onGuardar
               // falta aclarar nada.
               const esDeAfuera = texto.trim() !== ''
                 && !candidatos.some((c) => c.nombre === texto);
+
+              // La RECEPTORA se carga como NÚMERO y va en un campo de texto
+              // libre, no en un desplegable: la mayoría de las veces la
+              // receptora es del centro y no está cargada en este campo, así
+              // que una lista de yeguas propias no tiene nada para ofrecer.
+              // El vínculo se mantiene igual cuando ese número SÍ coincide con
+              // una yegua del establecimiento — de eso se encarga
+              // `resolverVinculo()`, que es el mismo camino para los tres.
+              if (clave === 'receptora') {
+                return (
+                  <TextInput
+                    key={clave}
+                    label={rotulo}
+                    placeholder="Ej: 428"
+                    description={esDeAfuera
+                      ? 'No es una yegua de este campo: se guarda sólo el número.'
+                      : 'Si coincide con una yegua del campo, queda vinculada.'}
+                    inputWrapperOrder={ORDEN_CAMPO}
+                    value={texto}
+                    onChange={(e) => setVinculo(clave)(e.currentTarget.value)}
+                    error={errores[`${clave}_id`]}
+                  />
+                );
+              }
+
               return (
                 <Autocomplete
                   key={clave}
@@ -706,7 +765,70 @@ function CaballoForm({ campoId, caballo, titulo, textoBoton, onVolver, onGuardar
                 />
               );
             })}
+
+          {/* Los campos propios del origen —el centro y el pelaje de la
+              receptora— van en la MISMA grilla que los vínculos: es una sola
+              pregunta ("de dónde viene este animal") y partirla en dos bloques
+              la hace parecer dos. Cuáles se dibujan lo decide
+              `camposDeOrigenVisibles()`, la misma función que usa el guardado
+              para limpiar los que no están en pantalla. */}
+          {camposDeOrigenVisibles(form.tipo_origen)
+            .filter(({ forma }) => forma !== 'notas')
+            .map(({ clave, rotulo, forma }) => (
+              forma === 'pelaje'
+                ? (
+                  <Select
+                    key={clave}
+                    label={rotulo}
+                    placeholder="Sin cargar"
+                    description="Opcional. Escribí para buscar."
+                    inputWrapperOrder={ORDEN_CAMPO}
+                    searchable
+                    clearable
+                    data={OPCIONES_PELAJE}
+                    value={form.receptora_pelaje || null}
+                    onChange={(v) => set('receptora_pelaje')((v ?? '') as Pelaje | '')}
+                    error={errores[clave]}
+                  />
+                )
+                : (
+                  <TextInput
+                    key={clave}
+                    label={rotulo}
+                    placeholder="Ej: Haras Los Álamos"
+                    description="Opcional. De dónde salió el animal."
+                    inputWrapperOrder={ORDEN_CAMPO}
+                    value={form.centro_transferencia}
+                    onChange={(e) => set('centro_transferencia')(e.currentTarget.value)}
+                    error={errores[clave]}
+                  />
+                )
+            ))}
         </SimpleGrid>
+
+        {/* Las observaciones del origen van APARTE y a lo ancho, no como una
+            celda más de la grilla: es texto corrido y adentro de una columna de
+            un cuarto de pantalla no se puede leer lo que se escribió. Son
+            distintas de las Observaciones del animal, que están en su propia
+            tarjeta: aquéllas son del animal, éstas de cómo se originó. */}
+        {camposDeOrigenVisibles(form.tipo_origen)
+          .filter(({ forma }) => forma === 'notas')
+          .map(({ clave, rotulo }) => (
+            <Textarea
+              key={clave}
+              mt="sm"
+              label={rotulo}
+              placeholder="Lo que haya que anotar del origen de este animal."
+              description="Opcional."
+              inputWrapperOrder={ORDEN_CAMPO}
+              autosize
+              minRows={2}
+              maxRows={6}
+              value={form.origen_notas}
+              onChange={(e) => set('origen_notas')(e.currentTarget.value)}
+              error={errores[clave]}
+            />
+          ))}
       </Paper>
 
       {/* Sólo en el ALTA. En la edición no va: la ficha ya tiene su tarjeta de

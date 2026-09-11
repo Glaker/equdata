@@ -12,6 +12,7 @@ import type {
   EstadoCaballo,
   EstadoReproductivo,
   OrigenCaballo,
+  Pelaje,
   PerfilUsuario,
   RolCampo,
   TipoCaballo,
@@ -40,6 +41,54 @@ export const normalizarTexto = (texto: string): string =>
 
 /** Sólo los dígitos: el microchip se tipea con puntos, guiones o nada. */
 export const soloDigitos = (texto: string): string => texto.replace(/\D/g, '');
+
+/**
+ * Los cinco grupos del RENSPA argentino: `01.118.0.01327/00`.
+ *
+ * Son trece dígitos con puntos entre los cuatro primeros grupos y una barra
+ * antes del último. Van acá y no sueltos en el formulario porque el formato es
+ * del DATO, no de una pantalla: el día que el RENSPA se muestre en otro lado
+ * —una lista, un PDF— tiene que verse igual.
+ */
+const GRUPOS_RENSPA: { largo: number; separador: string }[] = [
+  { largo: 2, separador: '' },
+  { largo: 3, separador: '.' },
+  { largo: 1, separador: '.' },
+  { largo: 5, separador: '.' },
+  { largo: 2, separador: '/' },
+];
+
+/** Cuántos dígitos tiene un RENSPA completo. */
+export const DIGITOS_RENSPA = GRUPOS_RENSPA.reduce((n, g) => n + g.largo, 0);
+
+/**
+ * El RENSPA con sus puntos y su barra puestos solos, a medida que se tipea.
+ *
+ * Se arma SIEMPRE desde los dígitos y no agregando separadores al final de lo
+ * que ya hay: así da lo mismo que el usuario los escriba, los pegue del portal
+ * de SENASA con formato, o borre desde el medio — de todas esas entradas sale
+ * el mismo texto. Agregar el separador "cuando toca" deja pegado un punto que
+ * el backspace no puede sacar, que es el clásico de los campos con máscara.
+ *
+ * El separador va DESPUÉS del primer dígito del grupo siguiente y no antes:
+ * quedando "01." después de dos dígitos, un backspace borraría el punto y el
+ * campo se lo volvería a poner en el acto, con el cursor trabado.
+ *
+ * Se corta en los trece dígitos: más no es un RENSPA y dejar escribir de más
+ * sólo posterga el error hasta que alguien compare contra el papel.
+ */
+export const formatearRenspa = (texto: string): string => {
+  const digitos = soloDigitos(texto).slice(0, DIGITOS_RENSPA);
+
+  let resto = digitos;
+  let salida = '';
+  for (const { largo, separador } of GRUPOS_RENSPA) {
+    if (resto === '') break;
+    salida += separador + resto.slice(0, largo);
+    resto = resto.slice(largo);
+  }
+  return salida;
+};
 
 /** Cuántos dígitos del microchip se muestran en las listas. */
 export const DIGITOS_CHIP_VISIBLES = 4;
@@ -151,6 +200,37 @@ export const LABEL_CATEGORIA: Record<CategoriaCaballo, string> = {
   TRABAJO: 'Trabajo',
   DESCANSO: 'Descanso',
 };
+
+/**
+ * Nombre legible de cada pelaje.
+ *
+ * La clave se guarda sin tildes y sin espacios (`ZAINO_COLORADO`) y la etiqueta
+ * es la que se lee: si la tilde viajara en el valor, el mismo pelaje llegaría
+ * distinto a la base según cómo lo tipeó quien escribió el código. Tipado
+ * contra `Pelaje`, así sumar uno rompe el compilador en vez de dejar una celda
+ * en blanco.
+ */
+export const LABEL_PELAJE: Record<Pelaje, string> = {
+  ZAINO: 'Zaino',
+  ZAINO_COLORADO: 'Zaino colorado',
+  ALAZAN: 'Alazán',
+  TOSTADO: 'Tostado',
+  TORDILLO: 'Tordillo',
+  TOBIANO: 'Tobiano',
+  OVERO: 'Overo',
+  GATEADO: 'Gateado',
+  LOBUNO: 'Lobuno',
+  MORO: 'Moro',
+  ROSILLO: 'Rosillo',
+};
+
+/**
+ * El pelaje como se muestra. Guión cuando no se cargó, igual que sus vecinos de
+ * la misma fila de la ficha.
+ */
+export const textoPelaje = (pelaje?: Pelaje | null): string => (
+  pelaje == null ? '—' : LABEL_PELAJE[pelaje]
+);
 
 /**
  * Nombre legible de cada tipo de origen.

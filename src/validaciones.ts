@@ -11,7 +11,7 @@
 // Las decisiones que quedaron abiertas están marcadas con "DECISIÓN PENDIENTE".
 import { z } from 'zod';
 import { normalizarTexto, soloDigitos } from './formato';
-import { CALIFICACIONES, esCaballoActivo } from './types';
+import { CALIFICACIONES, PELAJES, esCaballoActivo } from './types';
 import type {
   ActividadLabor,
   CategoriaCaballo,
@@ -242,9 +242,9 @@ const microchipOpcional = z.string()
  * no se pasa nunca.
  *
  * **Opcional NO es "sin reglas".** Lo que se carga se sigue validando igual: el
- * microchip tiene que tener sus 15 dígitos, el pelaje y la raza no pueden
- * llevar números, y los duplicados se chequean cuando hay algo con qué
- * comparar.
+ * microchip tiene que tener sus 15 dígitos, el pelaje tiene que ser uno de los
+ * once de la nomenclatura, la raza no puede llevar números, y los duplicados se
+ * chequean cuando hay algo con qué comparar.
  *
  * La GENEALOGÍA es la excepción, desde el 27/08/2026: padre, madre, receptora
  * y dador son OPCIONALES. La regla anterior los exigía siempre, con la
@@ -272,8 +272,23 @@ export const esquemaCaballo = z.object({
   calificacion: opcionEntreOpcional(CALIFICACIONES),
   tipo_origen: opcionEntreOpcional(ORIGENES),
   fecha_nacimiento: fechaNacimientoOpcional(),
-  pelaje: textoSinNumerosOpcional(60, 'El pelaje'),
+  // El pelaje dejó de ser texto libre (migración 020): es una lista cerrada de
+  // once. Sigue siendo OPCIONAL —vacío = todavía no se cargó—, pero lo que se
+  // carga tiene que ser uno de los once: "Al." no es un pelaje.
+  pelaje: opcionEntreOpcional(PELAJES),
   raza: textoSinNumerosOpcional(60, 'La raza'),
+  // Los tres campos propios del ORIGEN. Cuáles se piden lo decide
+  // `camposDeOrigenVisibles()` de genealogia.ts, y el guardado limpia los que
+  // no están en pantalla: un centro escrito y después escondido al cambiar el
+  // origen es un dato que nadie puede ver para corregir.
+  //
+  // El centro NO usa `textoSinNumerosOpcional`: es el nombre de un
+  // establecimiento y "Haras El 25" es un nombre legítimo, a diferencia de un
+  // pelaje con un número adentro, que siempre es un dedazo.
+  centro_transferencia: textoOpcional(120),
+  receptora_pelaje: opcionEntreOpcional(PELAJES),
+  // Observaciones DEL ORIGEN, aparte de `notas`, que son del animal.
+  origen_notas: textoOpcional(2000),
   generacion: textoObligatorio('La generación es obligatoria.', 20),
   microchip: microchipOpcional,
   // Las observaciones NO entran: son notas libres, no un dato del animal.

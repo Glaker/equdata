@@ -109,6 +109,43 @@ export type Calificacion = 'A' | 'B' | 'C' | 'D' | 'E';
 /** De mejor a peor. El orden es el del dominio, no alfabético por casualidad. */
 export const CALIFICACIONES: Calificacion[] = ['A', 'B', 'C', 'D', 'E'];
 
+/**
+ * El pelaje del animal, NOMENCLADO.
+ *
+ * Era texto libre hasta la migración 020, y con eso "Alazan", "alazán" y "Al."
+ * eran tres pelajes distintos para la base: ninguno se podía contar, filtrar ni
+ * comparar. Son los once con los que trabaja el veterinario y no admiten otro.
+ *
+ * Se guarda la CLAVE y en pantalla va siempre `LABEL_PELAJE` de formato.ts, que
+ * es el que le pone la tilde y el espacio: acá adentro no puede haberlas o el
+ * valor viaja distinto a la base según cómo se haya tipeado.
+ *
+ * Espejo del CHECK `caballos_pelaje_check` (migración 020): si se agrega o se
+ * saca uno, hay que tocarlo en los dos lados.
+ */
+export type Pelaje =
+  | 'ZAINO'
+  | 'ZAINO_COLORADO'
+  | 'ALAZAN'
+  | 'TOSTADO'
+  | 'TORDILLO'
+  | 'TOBIANO'
+  | 'OVERO'
+  | 'GATEADO'
+  | 'LOBUNO'
+  | 'MORO'
+  | 'ROSILLO';
+
+/**
+ * Los once, en el orden del dominio y no alfabético: es el orden en el que los
+ * dictó el veterinario y el que se lee en el desplegable. Los dos zainos van
+ * juntos a propósito.
+ */
+export const PELAJES: Pelaje[] = [
+  'ZAINO', 'ZAINO_COLORADO', 'ALAZAN', 'TOSTADO', 'TORDILLO', 'TOBIANO',
+  'OVERO', 'GATEADO', 'LOBUNO', 'MORO', 'ROSILLO',
+];
+
 export type OrigenCaballo = 'NATURAL' | 'EMBRION' | 'CLON';
 
 export type EstadoCaballo = 'ACTIVO' | 'VENDIDO' | 'MUERTO' | 'ELIMINADO';
@@ -233,7 +270,8 @@ export interface Caballo {
   estado_reproductivo?: EstadoReproductivo | null;
   /** De A (mejor) a E. null = sin calificar, que NO es una E. */
   calificacion?: Calificacion | null;
-  pelaje?: string | null;
+  /** Ver `Pelaje`. Lista cerrada desde la migración 020. null = sin cargar. */
+  pelaje?: Pelaje | null;
   raza?: string | null;
   /**
    * Cómo se originó el animal. Opcional desde el 27/08/2026: es un dato que en
@@ -251,9 +289,33 @@ export interface Caballo {
   padre_nombre?: string | null;
   madre_id?: string | null;
   madre_nombre?: string | null;
+  /**
+   * La receptora del embrión. Se carga como NÚMERO y se resuelve igual que los
+   * otros vínculos: si ese número coincide con el nombre de una yegua DE ESTE
+   * campo queda el `_id` (vínculo navegable), y si no —que es lo normal, la
+   * receptora suele ser de otro haras— queda el `_nombre`.
+   */
   receptora_id?: string | null;
   receptora_nombre?: string | null;
+  /**
+   * De qué centro salió: EMBRIONARIO si `tipo_origen` es EMBRION, de CLONACIÓN
+   * si es CLON. Es una sola columna porque el tipo de origen ya dice cuál de
+   * los dos es, y los dos nunca conviven.
+   */
   centro_transferencia?: string | null;
+  /** Pelaje de la receptora (misma nomenclatura). Sólo tiene sentido en EMBRION. */
+  receptora_pelaje?: Pelaje | null;
+  /**
+   * Observaciones DEL ORIGEN, distintas de `notas`: aquéllas son del animal,
+   * éstas de cómo se originó. Con una sola columna, corregir una pisa la otra.
+   */
+  origen_notas?: string | null;
+  /**
+   * El DADOR ya no se carga desde ninguna pantalla (migración 020): en un
+   * embrión y en un clon lo que hace falta registrar es la receptora y el
+   * centro. Las columnas siguen en la base —el CHECK de la 017 las cruza— y no
+   * se escriben más.
+   */
   dador_id?: string | null;
   dador_nombre?: string | null;
   domador?: string | null;
@@ -349,8 +411,9 @@ export type CaballoPayload = Required<
     | 'madre_nombre'
     | 'receptora_id'
     | 'receptora_nombre'
-    | 'dador_id'
-    | 'dador_nombre'
+    | 'centro_transferencia'
+    | 'receptora_pelaje'
+    | 'origen_notas'
     | 'potrero_id'
   >
 >;
