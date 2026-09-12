@@ -21,10 +21,21 @@ export type SexoCaballo = 'MACHO' | 'HEMBRA';
  * `efectoEnCategoria`). Un potrillo no está destetado porque cumplió seis
  * meses, está destetado porque lo destetaron.
  *
- * Las ocho valen para los DOS sexos. Se evaluó reservar las de adulto para los
+ * Las diez valen para los DOS sexos. Se evaluó reservar las de adulto para los
  * machos —el pizarrón del veterinario las dibuja en una rama aparte de las
  * yeguas— y se descartó: una yegua también entra en training y también
  * descansa. Lo exclusivo de la hembra es el estado reproductivo, no la etapa.
+ *
+ * REPRODUCCION y PASEO se sumaron el 12/09/2026 (pedido de Gero). Son dos
+ * destinos de adulto que antes había que forzar dentro de TRABAJO: un padrillo
+ * que está sólo para servir y un caballo que se usa para andar no están en el
+ * mismo trabajo, y con los dos adentro de la misma etiqueta no se podía
+ * contestar cuántos animales del campo están afectados a la reproducción.
+ *
+ * ⚠️ REPRODUCCION es la ETAPA en la que anda el animal, NO su estado
+ * reproductivo ni su tipo. Una yegua puede estar en REPRODUCCION y además
+ * PREÑADA (columna aparte), y un PADRILLO sigue siendo padrillo esté en
+ * reproducción, en descanso o en training: son los cuatro ejes de la 016.
  */
 export type CategoriaCaballo =
   // Cría
@@ -36,6 +47,8 @@ export type CategoriaCaballo =
   | 'NUEVO'
   | 'TRAINING'
   | 'TRABAJO'
+  | 'REPRODUCCION'
+  | 'PASEO'
   | 'DESCANSO';
 
 /**
@@ -51,7 +64,7 @@ export const CATEGORIAS_CRIA: CategoriaCaballo[] = [
 ];
 
 export const CATEGORIAS_ADULTO: CategoriaCaballo[] = [
-  'NUEVO', 'TRAINING', 'TRABAJO', 'DESCANSO',
+  'NUEVO', 'TRAINING', 'TRABAJO', 'REPRODUCCION', 'PASEO', 'DESCANSO',
 ];
 
 export const esCategoriaDeCria = (c: CategoriaCaballo): boolean =>
@@ -756,6 +769,8 @@ export const COLOR_CATEGORIA: Record<CategoriaCaballo, string> = {
   NUEVO: '#099268',
   TRAINING: '#ffd43b',
   TRABAJO: '#f76707',
+  REPRODUCCION: '#a9663d',
+  PASEO: '#66a80f',
   DESCANSO: '#343a40',
 };
 

@@ -130,10 +130,12 @@ console.log('\nQué vínculos se piden según el origen');
   chequear('sin origen elegido igual se piden padre y madre',
     claves('') === 'padre,madre' && claves(null) === 'padre,madre');
   chequear('NATURAL pide padre y madre', claves('NATURAL') === 'padre,madre');
-  // EMBRIÓN pide SÓLO la receptora (migración 020). Padre, madre y dador
-  // salieron: de un embrión lo que se registra es de qué receptora y de qué
-  // centro salió, que es lo que está en el papel del centro embrionario.
-  chequear('EMBRION pide sólo la receptora', claves('EMBRION') === 'receptora');
+  // EMBRIÓN pide padre, madre Y la receptora (corrección de Gero, 12/09/2026,
+  // que revierte lo que había hecho la migración 020). La receptora no
+  // reemplaza a los padres: es quien lo gestó, no de quién es hijo, y en un
+  // haras los padres de un embrión son justamente el dato de más valor.
+  chequear('EMBRION pide padre, madre y la receptora',
+    claves('EMBRION') === 'padre,madre,receptora');
   // Un clon no pide ningún vínculo: lo suyo es el centro de clonación.
   chequear('CLON no pide ningún vínculo', claves('CLON') === '');
 

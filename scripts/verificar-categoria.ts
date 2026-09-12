@@ -84,14 +84,19 @@ console.log('\nLo que NO mueve de etapa');
   chequear('una doma sobre un animal ya EN_DOMA no es un cambio',
     categoriaTras('DOMA', 'EN_DOMA') === NO_CAMBIA);
   // Las de adulto se cambian A MANO, y en lote: atarlas a un evento obligaría
-  // a inventar cuatro eventos que nadie querría cargar cada vez que un caballo
-  // entra en descanso.
+  // a inventar un evento por cada una que nadie querría cargar cada vez que un
+  // caballo entra en descanso.
   chequear('ningún evento lleva a TRABAJO',
     (['DESTETE', 'INICIO_RECRIA', 'DOMA', 'FIN_DOMA', 'OTRO'] as TipoEvento[])
       .every((t) => categoriaTras(t, 'DESCANSO') !== 'TRABAJO'));
-  chequear('ningún evento lleva a DESCANSO ni a TRAINING',
+  // Vale para TODAS las de adulto, no sólo para las que había en la 016:
+  // REPRODUCCION y PASEO se sumaron después y entran por la misma puerta (a
+  // mano), así que el chequeo se hace contra la lista y no contra una copia.
+  chequear('ningún evento lleva a una categoría de adulto salvo NUEVO',
     (['DESTETE', 'INICIO_RECRIA', 'DOMA', 'FIN_DOMA', 'OTRO'] as TipoEvento[])
-      .every((t) => !['DESCANSO', 'TRAINING'].includes(categoriaTras(t, 'TRABAJO'))));
+      .every((t) => CATEGORIAS_ADULTO
+        .filter((c) => c !== 'NUEVO')
+        .every((c) => categoriaTras(t, 'TRABAJO') !== c)));
 }
 
 console.log('\nEstado reproductivo de la yegua');
@@ -182,8 +187,8 @@ console.log('\nCatálogos completos y sin agujeros');
 {
   // El Record exhaustivo de TypeScript ya obliga a que estén todas, pero no a
   // que digan algo: un label vacío pasa el compilador y deja la fila en blanco.
-  chequear('las ocho categorías tienen etiqueta',
-    CATEGORIAS.length === 8
+  chequear('las diez categorías tienen etiqueta',
+    CATEGORIAS.length === 10
     && CATEGORIAS.every((c) => (LABEL_CATEGORIA[c] ?? '').trim() !== ''));
   chequear('los cuatro tipos tienen etiqueta',
     TIPOS.every((t) => (LABEL_TIPO[t] ?? '').trim() !== ''));
@@ -196,7 +201,7 @@ console.log('\nCatálogos completos y sin agujeros');
   chequear('la calificación va de A (mejor) a E',
     CALIFICACIONES.join('') === 'ABCDE');
 
-  chequear('cría y adulto cubren las ocho categorías sin superposición',
+  chequear('cría y adulto cubren todas las categorías sin superposición',
     CATEGORIAS_CRIA.length + CATEGORIAS_ADULTO.length === CATEGORIAS.length
     && CATEGORIAS_CRIA.every((c) => !CATEGORIAS_ADULTO.includes(c)));
   chequear('esCategoriaDeCria distingue los dos grupos',

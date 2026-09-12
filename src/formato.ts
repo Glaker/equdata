@@ -198,6 +198,8 @@ export const LABEL_CATEGORIA: Record<CategoriaCaballo, string> = {
   NUEVO: 'Nuevo',
   TRAINING: 'Training',
   TRABAJO: 'Trabajo',
+  REPRODUCCION: 'Reproducción',
+  PASEO: 'Paseo',
   DESCANSO: 'Descanso',
 };
 

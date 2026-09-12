@@ -37,7 +37,8 @@ export const SEXOS = valoresDe<SexoCaballo>({ MACHO: true, HEMBRA: true });
 
 export const CATEGORIAS = valoresDe<CategoriaCaballo>({
   AL_PIE: true, DESTETE: true, RECRIA: true, EN_DOMA: true,
-  NUEVO: true, TRAINING: true, TRABAJO: true, DESCANSO: true,
+  NUEVO: true, TRAINING: true, TRABAJO: true,
+  REPRODUCCION: true, PASEO: true, DESCANSO: true,
 });
 
 export const TIPOS = valoresDe<TipoCaballo>({

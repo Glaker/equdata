@@ -83,15 +83,21 @@ export const candidatosPara = (
  * animal tiene padre y madre, y esconderlos hasta contestar una pregunta que es
  * opcional volvería obligatorio al tipo de origen por la puerta de atrás.
  *
- * EMBRIÓN y CLON no los piden (decisión de Gero, migración 020): de un embrión
- * lo que se registra es la receptora y el centro, y un clon no tiene padres. Lo
- * que cada uno SÍ pide además del vínculo sale de `camposDeOrigenVisibles()`.
+ * EMBRIÓN los pide TAMBIÉN, además de la receptora y el centro (corrección de
+ * Gero, 12/09/2026, que revierte lo que había hecho la migración 020). Un
+ * embrión tiene padre y madre igual que cualquier otro animal —son justamente
+ * los que se eligieron para la transferencia— y la receptora no los reemplaza:
+ * es quien lo gestó, no de quién es hijo. Sin esos dos campos, el dato de
+ * mayor valor genético de un haras no tenía dónde cargarse.
+ *
+ * CLON sigue sin pedirlos: un clon no tiene padres, tiene un centro. Lo que
+ * cada origen SÍ pide además del vínculo sale de `camposDeOrigenVisibles()`.
  */
 export const vinculosVisibles = (
   tipoOrigen: OrigenCaballo | '' | null | undefined,
 ): typeof VINCULOS => VINCULOS.filter(({ clave }) => {
   if (clave === 'receptora') return tipoOrigen === 'EMBRION';
-  return tipoOrigen !== 'CLON' && tipoOrigen !== 'EMBRION';
+  return tipoOrigen !== 'CLON';
 });
 
 /**
