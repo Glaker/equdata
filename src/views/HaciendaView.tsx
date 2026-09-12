@@ -376,13 +376,23 @@ function HaciendaView({
                 de lo que el título dice —cuántos animales tiene ESTA hacienda—,
                 así que se lee de corrido en vez de obligar a cruzar la
                 pantalla. */}
-            {/* El alta va con el título y no con las otras dos: es LA acción
-                de la pantalla —la que se usa todos los días— y a la derecha
-                quedaba con el mismo peso que "Generar Excel", que se abre cada
-                tanto desde la oficina. */}
             <Group gap="sm" align="center" wrap="nowrap">
               <Title order={3}>Hacienda Activa</Title>
               {pastillaConteo}
+            </Group>
+
+            {/* Las tres acciones juntas contra el borde derecho (pedido de
+                Gero, 12/09/2026): la izquierda queda para lo que se LEE
+                —título y conteo— y la derecha para lo que se HACE, en vez de
+                tener una acción de cada lado de la pantalla.
+
+                El alta va en el MEDIO y sigue siendo el único botón lleno: es
+                LA acción de la pantalla —la que se usa todos los días— y lo
+                que la distingue de las otras dos es el peso visual, no el
+                lugar. Con las tres en `variant="default"` la fila se leería
+                como tres opciones equivalentes. */}
+            <Group gap="sm" wrap="nowrap">
+              {botonSeleccionar}
               <Button
                 leftSection={<IconPlus size={18} />}
                 onClick={onNuevo}
@@ -390,10 +400,6 @@ function HaciendaView({
               >
                 Nuevo animal
               </Button>
-            </Group>
-
-            <Group gap="sm" wrap="nowrap">
-              {botonSeleccionar}
               {botonExcel}
             </Group>
           </Group>
