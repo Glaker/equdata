@@ -463,7 +463,6 @@ function CaballoForm({ campoId, caballo, titulo, textoBoton, onVolver, onGuardar
         <Button
           variant="subtle"
           color="gray"
-          size="compact-sm"
           leftSection={<IconArrowLeft size={18} />}
           onClick={onVolver}
           mb="xs"

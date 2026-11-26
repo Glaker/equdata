@@ -1,3 +1,4 @@
+import EncabezadoVista from '../EncabezadoVista';
 import { useMemo, useState } from 'react';
 import {
   Badge,
@@ -13,7 +14,6 @@ import {
   Text,
   TextInput,
   ThemeIcon,
-  Title,
   UnstyledButton,
 } from '@mantine/core';
 import {
@@ -158,18 +158,17 @@ function VistaPotreros({
 
   return (
     <Stack gap="md">
-      <Group justify="space-between" align="center" wrap="wrap" gap="sm">
-        <Group gap="xs">
-          <Title order={4}>Potreros</Title>
-          <Text fw={800} c="verde.7" style={{ fontSize: 26, lineHeight: 1 }}>
-            {potreros.length}
-          </Text>
-        </Group>
-        <Group gap="sm" visibleFrom="sm">
-          {btnMapa()}
-          {btnNuevo()}
-        </Group>
-      </Group>
+      <EncabezadoVista
+        titulo="Potreros"
+        cifra={potreros.length}
+        colorCifra="verde.7"
+        acciones={(
+          <Group gap="sm" visibleFrom="sm">
+            {btnMapa()}
+            {btnNuevo()}
+          </Group>
+        )}
+      />
 
       {/* Mobile: cada botón en su renglón y al ancho completo. Apretados contra
           el título no entran, y el alta va primero porque es la que se usa. */}

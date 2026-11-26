@@ -1,3 +1,4 @@
+import { mensajeDeError } from '../errores';
 import { useState } from 'react';
 import { notifications } from '@mantine/notifications';
 import { supabase } from '../supabase';
@@ -26,7 +27,7 @@ export function usePotreros() {
     setLoading(false);
 
     if (error) {
-      notifications.show({ color: 'red', message: error.message });
+      notifications.show({ color: 'red', message: mensajeDeError(error) });
       return;
     }
     setPotreros((data as Potrero[]) ?? []);
@@ -45,7 +46,7 @@ export function usePotreros() {
     });
 
     if (error) {
-      notifications.show({ color: 'red', message: error.message });
+      notifications.show({ color: 'red', message: mensajeDeError(error) });
       return false;
     }
     return true;
@@ -63,7 +64,7 @@ export function usePotreros() {
       .eq('id', id);
 
     if (error) {
-      notifications.show({ color: 'red', message: error.message });
+      notifications.show({ color: 'red', message: mensajeDeError(error) });
       return false;
     }
     return true;
@@ -88,7 +89,7 @@ export function usePotreros() {
       .eq('id', id);
 
     if (error) {
-      notifications.show({ color: 'red', message: error.message });
+      notifications.show({ color: 'red', message: mensajeDeError(error) });
       return false;
     }
     return true;
@@ -98,7 +99,7 @@ export function usePotreros() {
     const { error } = await supabase.from('potreros').delete().eq('id', id);
 
     if (error) {
-      notifications.show({ color: 'red', message: error.message });
+      notifications.show({ color: 'red', message: mensajeDeError(error) });
       return false;
     }
     return true;

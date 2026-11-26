@@ -1,11 +1,13 @@
+import EncabezadoVista from '../components/EncabezadoVista';
+import Cargando from '../components/Cargando';
+import ModalFormulario from '../components/ModalFormulario';
+import { mensajeDeError } from '../errores';
 import { Suspense, lazy, useEffect, useState } from 'react';
 import {
   Badge,
   Button,
   Center,
   Group,
-  Loader,
-  Modal,
   NumberInput,
   Paper,
   Select,
@@ -115,7 +117,7 @@ function CajaView({ campoId, nombreCampo }: Props) {
     } catch (e) {
       notifications.show({
         title: 'No se pudo generar el informe',
-        message: e instanceof Error ? e.message : 'Probá de nuevo en un momento.',
+        message: mensajeDeError(e),
         color: 'red',
       });
     } finally {
@@ -163,12 +165,14 @@ function CajaView({ campoId, nombreCampo }: Props) {
   return (
     <>
       <Stack gap="md">
-        <Group justify="space-between">
-          <Title order={4}>Caja / Economía</Title>
-          <Button leftSection={<IconPlus size={16} />} onClick={openModal}>
-            Nuevo movimiento
-          </Button>
-        </Group>
+        <EncabezadoVista
+          titulo="Caja / Economía"
+          acciones={(
+            <Button leftSection={<IconPlus size={16} />} onClick={openModal}>
+              Nuevo movimiento
+            </Button>
+          )}
+        />
 
         <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="sm">
           {/* Las etiquetas dicen el período elegido y no "del mes" fijo: con
@@ -198,7 +202,7 @@ function CajaView({ campoId, nombreCampo }: Props) {
         <Suspense
           fallback={
             <Paper withBorder p="md" radius="md" h={330}>
-              <Center h="100%"><Loader size="sm" /></Center>
+              <Cargando que="el gráfico" chico h="100%" />
             </Paper>
           }
         >
@@ -257,7 +261,7 @@ function CajaView({ campoId, nombreCampo }: Props) {
         </Group>
 
         {loading ? (
-          <Center py="xl"><Loader /></Center>
+          <Cargando que="los movimientos" />
         ) : filtrados.length === 0 ? (
           <Center py="xl">
             <Stack align="center" gap="xs">
@@ -306,7 +310,7 @@ function CajaView({ campoId, nombreCampo }: Props) {
         )}
       </Stack>
 
-      <Modal opened={modalOpened} onClose={closeModal} title="Nuevo movimiento">
+      <ModalFormulario opened={modalOpened} onClose={closeModal} title="Nuevo movimiento">
         <Stack gap="sm">
           <Select
             label="Tipo"
@@ -359,10 +363,10 @@ function CajaView({ campoId, nombreCampo }: Props) {
           />
           <Group justify="flex-end" mt="xs">
             <Button variant="default" onClick={closeModal} disabled={mSaving}>Cancelar</Button>
-            <Button loading={mSaving} onClick={handleGuardarMovimiento}>Guardar</Button>
+            <Button loading={mSaving} onClick={handleGuardarMovimiento}>Guardar movimiento</Button>
           </Group>
         </Stack>
-      </Modal>
+      </ModalFormulario>
     </>
   );
 }

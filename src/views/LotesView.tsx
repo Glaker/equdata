@@ -1,3 +1,4 @@
+import ModalFormulario from '../components/ModalFormulario';
 import { useEffect, useState } from 'react';
 import {
   Button, Group, Modal, Stack, Text, TextInput, Textarea,
@@ -164,11 +165,10 @@ function LotesView({ campoId, onVerFicha, onLlevarAMasivos }: Props) {
         />
       )}
 
-      <Modal
+      <ModalFormulario
         opened={formAbierto}
         onClose={cerrarForm}
         title={editando ? 'Editar lote' : 'Nuevo lote'}
-        centered
       >
         <Stack gap="sm">
           <TextInput
@@ -197,7 +197,7 @@ function LotesView({ campoId, onVerFicha, onLlevarAMasivos }: Props) {
             </Button>
           </Group>
         </Stack>
-      </Modal>
+      </ModalFormulario>
 
       <Modal
         opened={aBorrar !== null}

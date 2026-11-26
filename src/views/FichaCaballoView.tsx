@@ -1,3 +1,6 @@
+import Cargando from '../components/Cargando';
+import ModalFormulario from '../components/ModalFormulario';
+import { mensajeDeError } from '../errores';
 import { useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import {
@@ -9,9 +12,7 @@ import {
   Divider,
   Grid,
   Group,
-  Loader,
   Menu,
-  Modal,
   NumberInput,
   Paper,
   Select,
@@ -326,7 +327,7 @@ function FichaCaballoView({
     } catch (e) {
       notifications.show({
         title: 'No se pudo generar el PDF',
-        message: e instanceof Error ? e.message : 'Probá de nuevo.',
+        message: mensajeDeError(e),
         color: 'red',
       });
     } finally {
@@ -545,7 +546,7 @@ function FichaCaballoView({
     return (
       <Center py="xl">
         {loading ? (
-          <Loader />
+          <Cargando que="la ficha" />
         ) : (
           <Stack align="center" gap="xs">
             <Text c="dimmed">Animal no encontrado.</Text>
@@ -566,7 +567,7 @@ function FichaCaballoView({
       .eq('id', caballo.id);
 
     if (error) {
-      notifications.show({ message: error.message, color: 'red' });
+      notifications.show({ message: mensajeDeError(error), color: 'red' });
       return false;
     }
     notifications.show({ title: 'Datos actualizados', message: '', color: 'verde' });
@@ -626,7 +627,10 @@ function FichaCaballoView({
       {texto}
     </Button>
   ) : (
-    <Button variant="subtle" size="compact-sm" color="gray" leftSection={icono}>
+    // En escritorio también al tamaño normal de la app y no `compact-sm` (26px):
+    // el piso de 44px es de toda la app, no sólo del celular, y una notebook
+    // con pantalla táctil o alguien con poca puntería con el mouse lo pide igual.
+    <Button variant="default" leftSection={icono}>
       {texto}
     </Button>
   ));
@@ -794,8 +798,7 @@ function FichaCaballoView({
           entera quedaba más ancha que la pantalla —header cortado, scroll de
           costado, el croquis afuera—. Ahí va en tres pisos: el nombre solo,
           los badges abajo, y las acciones en una grilla de dos columnas con
-          botones de 44px. Los menús de escritorio son `compact-sm` (26px):
-          con el dedo, a campo, no se le pega.
+          botones de 44px. En escritorio van en una fila, del tamaño normal.
         */}
         {encabezadoApilado ? (
           <Stack gap="sm">
@@ -1105,7 +1108,7 @@ function FichaCaballoView({
                 )}
 
                 {loadingEventos ? (
-                  <Center py="md"><Loader size="sm" /></Center>
+                  <Cargando que="el historial" chico py="md" />
                 ) : eventos.length === 0 ? (
                   <Text c="dimmed" py="sm">Sin eventos registrados.</Text>
                 ) : eventosVisibles.length === 0 ? (
@@ -1349,7 +1352,7 @@ function FichaCaballoView({
         </Grid>
       </Stack>
 
-      <Modal
+      <ModalFormulario
         opened={modalOpened}
         onClose={closeModal}
         title="Registrar evento"
@@ -1469,7 +1472,7 @@ function FichaCaballoView({
             </Button>
           </Group>
         </Stack>
-      </Modal>
+      </ModalFormulario>
     </>
   );
 }

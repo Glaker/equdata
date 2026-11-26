@@ -1,10 +1,10 @@
+import Cargando from './components/Cargando';
 import { useEffect, useState } from 'react';
 import {
   ActionIcon,
   AppShell,
   Center,
   Group,
-  Loader,
   Menu,
   ScrollArea,
   Select,
@@ -206,9 +206,7 @@ function App() {
 
   if (authLoading || estLoading) {
     return (
-      <Center h="100vh">
-        <Loader />
-      </Center>
+      <Cargando que="CabalData" h="100vh" />
     );
   }
 

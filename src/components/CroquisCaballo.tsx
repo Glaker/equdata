@@ -427,7 +427,7 @@ function CroquisCaballo({ campoId, caballoId, inicial, puedeEditar, onGuardado }
               {COLORES_CROQUIS.map((c) => (
                 <Tooltip key={c.valor} label={c.nombre} withArrow>
                   <ActionIcon
-                    size={34}
+                    size="xl"
                     radius="xl"
                     aria-label={`Color ${c.nombre}`}
                     aria-pressed={color === c.valor}
@@ -450,7 +450,6 @@ function CroquisCaballo({ campoId, caballoId, inicial, puedeEditar, onGuardado }
               {GROSORES.map((g) => (
                 <Button
                   key={g.valor}
-                  size="compact-sm"
                   variant={grosor === g.valor ? 'filled' : 'default'}
                   onClick={() => setGrosor(g.valor)}
                 >
@@ -462,7 +461,6 @@ function CroquisCaballo({ campoId, caballoId, inicial, puedeEditar, onGuardado }
             <Group gap={6} wrap="nowrap" ml="auto">
               <Button
                 variant="default"
-                size="compact-sm"
                 leftSection={<IconArrowBackUp size={16} />}
                 onClick={deshacer}
                 disabled={trazos.length === 0}
@@ -471,7 +469,6 @@ function CroquisCaballo({ campoId, caballoId, inicial, puedeEditar, onGuardado }
               </Button>
               <Button
                 variant="default"
-                size="compact-sm"
                 color="red"
                 leftSection={<IconTrash size={16} />}
                 onClick={borrarTodo}

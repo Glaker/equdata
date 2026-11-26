@@ -1,3 +1,4 @@
+import { mensajeDeError } from '../errores';
 import { useState } from 'react';
 import { notifications } from '@mantine/notifications';
 import { supabase } from '../supabase';
@@ -32,7 +33,7 @@ export function useEventos() {
     setLoading(false);
 
     if (error) {
-      notifications.show({ color: 'red', message: error.message });
+      notifications.show({ color: 'red', message: mensajeDeError(error) });
       return;
     }
     setEventos((data as Evento[]) ?? []);
@@ -50,7 +51,7 @@ export function useEventos() {
     });
 
     if (error) {
-      notifications.show({ color: 'red', message: error.message });
+      notifications.show({ color: 'red', message: mensajeDeError(error) });
       return false;
     }
 
@@ -85,7 +86,7 @@ export function useEventos() {
       .eq('id', caballoId);
 
     if (error) {
-      notifications.show({ color: 'red', message: error.message });
+      notifications.show({ color: 'red', message: mensajeDeError(error) });
       return false;
     }
 
@@ -150,7 +151,7 @@ export function useEventos() {
       .eq('id', caballoId);
 
     if (error) {
-      notifications.show({ color: 'red', message: error.message });
+      notifications.show({ color: 'red', message: mensajeDeError(error) });
       return false;
     }
     return true;
@@ -190,7 +191,7 @@ export function useEventos() {
 
     const { error } = await supabase.from('eventos').insert(plan.eventos);
     if (error) {
-      notifications.show({ color: 'red', message: error.message });
+      notifications.show({ color: 'red', message: mensajeDeError(error) });
       return false;
     }
 
@@ -209,7 +210,7 @@ export function useEventos() {
         notifications.show({
           color: 'red',
           title: 'El evento quedó registrado, pero no se actualizó a todos',
-          message: derivadoError.message,
+          message: mensajeDeError(derivadoError),
         });
         return false;
       }

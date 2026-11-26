@@ -1,3 +1,6 @@
+import EncabezadoVista from '../components/EncabezadoVista';
+import ModalFormulario from '../components/ModalFormulario';
+import { mensajeDeError } from '../errores';
 import { useState } from 'react';
 import type { ChangeEvent, ReactNode } from 'react';
 import {
@@ -5,7 +8,6 @@ import {
   Button,
   Divider,
   Group,
-  Modal,
   Paper,
   Stack,
   Text,
@@ -142,7 +144,7 @@ function MiCuentaView({
     setGuardando(false);
 
     if (error) {
-      notifications.show({ title: 'No se pudo guardar', message: error.message, color: 'red' });
+      notifications.show({ title: 'No se pudo guardar', message: mensajeDeError(error), color: 'red' });
       return;
     }
     cerrarEditar();
@@ -171,7 +173,7 @@ function MiCuentaView({
     setGuardando(false);
 
     if (error) {
-      notifications.show({ title: 'No se pudo pedir el cambio', message: error.message, color: 'red' });
+      notifications.show({ title: 'No se pudo pedir el cambio', message: mensajeDeError(error), color: 'red' });
       return;
     }
     setEmailPendiente(r.datos.email);
@@ -189,7 +191,7 @@ function MiCuentaView({
     setEnviandoMail(false);
 
     if (error) {
-      notifications.show({ title: 'No se pudo enviar el mail', message: error.message, color: 'red' });
+      notifications.show({ title: 'No se pudo enviar el mail', message: mensajeDeError(error), color: 'red' });
       return;
     }
     setMailPasswordEnviado(true);
@@ -201,13 +203,16 @@ function MiCuentaView({
     // lado. Además no es un destino del navbar, así que el título de la página
     // es lo único que dice dónde está parado el usuario.
     <Stack gap="md" maw={640} w="100%" mx="auto">
-      <Title order={3}>Mi cuenta</Title>
+      <EncabezadoVista titulo="Mi cuenta" />
 
       {/* Identidad. El avatar y el nombre grandes son la confirmación de "esta
           es tu cuenta" antes de tocar nada de lo de abajo. */}
       <Paper withBorder p="md" radius="md">
-        <Group justify="space-between" align="flex-start" wrap="nowrap" gap="sm">
-          <Group gap="md" wrap="nowrap" style={{ minWidth: 0 }}>
+        {/* `wrap`: en el celular el botón baja abajo de la identidad. Al lado,
+            con "Editar mis datos", al nombre le quedaban 30px y se partía letra
+            por letra. */}
+        <Group justify="space-between" align="flex-start" wrap="wrap" gap="sm">
+          <Group gap="md" wrap="nowrap" style={{ minWidth: 0, flex: '1 1 220px' }}>
             <AvatarUsuario perfil={perfil} email={email} size={72} />
             <Stack gap={2} style={{ minWidth: 0 }}>
               <Title order={3} style={{ wordBreak: 'break-word' }}>{nombre}</Title>
@@ -230,7 +235,7 @@ function MiCuentaView({
             onClick={empezarAEditar}
             style={{ flexShrink: 0 }}
           >
-            Editar
+            Editar mis datos
           </Button>
         </Group>
       </Paper>
@@ -291,7 +296,7 @@ function MiCuentaView({
         </Stack>
       </Paper>
 
-      <Modal opened={editando} onClose={cerrarEditar} title="Editar mis datos" centered>
+      <ModalFormulario opened={editando} onClose={cerrarEditar} title="Editar mis datos" centered>
         <Stack gap="sm">
           <TextInput
             label="Nombre"
@@ -318,12 +323,12 @@ function MiCuentaView({
 
           <Group justify="flex-end" mt="xs">
             <Button variant="default" onClick={cerrarEditar}>Cancelar</Button>
-            <Button loading={guardando} onClick={guardarPerfil}>Guardar</Button>
+            <Button loading={guardando} onClick={guardarPerfil}>Guardar mis datos</Button>
           </Group>
         </Stack>
-      </Modal>
+      </ModalFormulario>
 
-      <Modal opened={cambiandoEmail} onClose={cerrarEmail} title="Cambiar email" centered>
+      <ModalFormulario opened={cambiandoEmail} onClose={cerrarEmail} title="Cambiar email" centered>
         <Stack gap="sm">
           {/* Se explica ANTES de pedir el dato: que el cambio no sea inmediato
               es justo lo que el usuario no espera. */}
@@ -351,7 +356,7 @@ function MiCuentaView({
             </Button>
           </Group>
         </Stack>
-      </Modal>
+      </ModalFormulario>
     </Stack>
   );
 }

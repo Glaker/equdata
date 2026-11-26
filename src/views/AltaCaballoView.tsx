@@ -1,5 +1,7 @@
+import Cargando from '../components/Cargando';
+import { mensajeDeError } from '../errores';
 import { useEffect, useState } from 'react';
-import { Button, Group, Loader, Paper, Stack, Text, Title } from '@mantine/core';
+import { Button, Group, Paper, Stack, Text, Title } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { IconAlertTriangle, IconArrowLeft } from '@tabler/icons-react';
 import { supabase } from '../supabase';
@@ -63,7 +65,7 @@ function AltaCaballoView({ campoId, onVolver, onCreado }: Props) {
       .single();
 
     if (error || !data) {
-      notifications.show({ message: error?.message ?? 'No se pudo crear el animal.', color: 'red' });
+      notifications.show({ message: mensajeDeError(error, 'No se pudo crear el animal.'), color: 'red' });
       return false;
     }
 
@@ -106,9 +108,7 @@ function AltaCaballoView({ campoId, onVolver, onCreado }: Props) {
 
   if (!cupo) {
     return (
-      <Group justify="center" p="xl">
-        <Loader />
-      </Group>
+      <Cargando que="el formulario" />
     );
   }
 

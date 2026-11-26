@@ -1,3 +1,4 @@
+import { mensajeDeError } from '../errores';
 import { useState } from 'react';
 import { notifications } from '@mantine/notifications';
 import { supabase } from '../supabase';
@@ -21,7 +22,7 @@ export function useCaballos() {
     setLoading(false);
 
     if (error) {
-      notifications.show({ title: 'Error', message: error.message, color: 'red' });
+      notifications.show({ title: 'Error', message: mensajeDeError(error), color: 'red' });
       return;
     }
     setCaballos((data as Caballo[]) ?? []);
@@ -54,7 +55,7 @@ export function useCaballos() {
       .in('id', ids);
 
     if (error) {
-      notifications.show({ title: 'Error', message: error.message, color: 'red' });
+      notifications.show({ title: 'Error', message: mensajeDeError(error), color: 'red' });
       return false;
     }
     return true;
@@ -87,7 +88,7 @@ export function useCaballos() {
       .in('id', ids);
 
     if (error) {
-      notifications.show({ title: 'Error', message: error.message, color: 'red' });
+      notifications.show({ title: 'Error', message: mensajeDeError(error), color: 'red' });
       return false;
     }
     return true;
@@ -114,7 +115,7 @@ export function useCaballos() {
       .eq('id', id);
 
     if (error) {
-      notifications.show({ title: 'Error', message: error.message, color: 'red' });
+      notifications.show({ title: 'Error', message: mensajeDeError(error), color: 'red' });
       return false;
     }
     return true;

@@ -1,3 +1,5 @@
+import EncabezadoVista from '../components/EncabezadoVista';
+import ModalFormulario from '../components/ModalFormulario';
 import { useState } from 'react';
 import {
   Badge,
@@ -12,7 +14,6 @@ import {
   Stack,
   Text,
   TextInput,
-  Title,
 } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import { notifications } from '@mantine/notifications';
@@ -153,12 +154,15 @@ function MisEstablecimientosView({
   return (
     <>
       <Stack gap="md">
-        <Group justify="space-between">
-          <Title order={4}>Mis Establecimientos</Title>
-          <Button leftSection={<IconPlus size={18} />} onClick={() => void abrirCrear()}>
-            Crear nuevo establecimiento
-          </Button>
-        </Group>
+        <EncabezadoVista
+          titulo="Mis Establecimientos"
+          cifra={establecimientos.length > 0 ? establecimientos.length : undefined}
+          acciones={(
+            <Button leftSection={<IconPlus size={18} />} onClick={() => void abrirCrear()}>
+              Crear nuevo establecimiento
+            </Button>
+          )}
+        />
 
         {establecimientos.length === 0 ? (
           <Center py="xl">
@@ -217,7 +221,7 @@ function MisEstablecimientosView({
         )}
       </Stack>
 
-      <Modal
+      <ModalFormulario
         opened={modalOpened}
         onClose={closeModal}
         title={editando ? 'Editar establecimiento' : 'Nuevo establecimiento'}
@@ -234,11 +238,11 @@ function MisEstablecimientosView({
               Cancelar
             </Button>
             <Button loading={guardando} onClick={() => void handleGuardar()}>
-              Guardar
+              {editando ? 'Guardar cambios' : 'Crear establecimiento'}
             </Button>
           </Group>
         </Stack>
-      </Modal>
+      </ModalFormulario>
 
       <Modal
         opened={aEliminar !== null}

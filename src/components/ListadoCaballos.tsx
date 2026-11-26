@@ -1,3 +1,4 @@
+import Cargando from './Cargando';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import {
@@ -5,10 +6,8 @@ import {
   Badge,
   Box,
   Button,
-  Center,
   Checkbox,
   Group,
-  Loader,
   Menu,
   Modal,
   Paper,
@@ -857,12 +856,7 @@ function ListadoCaballos({
       )}
 
       {loading ? (
-        <Center py="xl">
-          <Stack align="center" gap="xs">
-            <Loader />
-            <Text size="sm" c="dimmed">Cargando los animales…</Text>
-          </Stack>
-        </Center>
+        <Cargando que="los animales" />
       ) : visibles.length === 0 ? (
         /*
           Tres vacíos distintos, porque son tres problemas distintos y el

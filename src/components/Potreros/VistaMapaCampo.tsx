@@ -1,10 +1,10 @@
+import Cargando from '../Cargando';
 import { Suspense, lazy } from 'react';
 import {
   Box,
   Button,
   Center,
   Group,
-  Loader,
   Stack,
   Text,
   Title,
@@ -67,10 +67,7 @@ function VistaMapaCampo({
 
   const cargandoMapa = (
     <Center h={altoMapa} bg="gray.1" style={{ borderRadius: 8 }}>
-      <Stack align="center" gap="xs">
-        <Loader />
-        <Text size="sm" c="dimmed">Cargando el mapa…</Text>
-      </Stack>
+      <Cargando que="el mapa" />
     </Center>
   );
 

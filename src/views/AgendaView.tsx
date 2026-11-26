@@ -1,14 +1,14 @@
+import EncabezadoVista from '../components/EncabezadoVista';
+import Cargando from '../components/Cargando';
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import {
   Badge,
   Box,
   Button,
-  Center,
   Checkbox,
   Collapse,
   Group,
-  Loader,
   Menu,
   Modal,
   Paper,
@@ -19,7 +19,6 @@ import {
   TextInput,
   Textarea,
   ThemeIcon,
-  Title,
   UnstyledButton,
 } from '@mantine/core';
 import { useDisclosure, useMediaQuery } from '@mantine/hooks';
@@ -246,7 +245,7 @@ function AgendaView({ campoId, abrirNuevaTarea, onVerFicha }: Props) {
           <Group justify="space-between" wrap="nowrap" gap="sm">
             <Text size="sm" c="white" fw={600} lineClamp={2}>Hecha: {t.titulo}</Text>
             <Button
-              size="xs"
+              size="sm"
               variant="white"
               color="verde"
               onClick={async () => {
@@ -460,13 +459,11 @@ function AgendaView({ campoId, abrirNuevaTarea, onVerFicha }: Props) {
           "Opciones" quedaba a un metro del título que acompaña. Una tarea se
           lee de un vistazo, como una lista, no como una planilla. */}
       <Stack gap="md" maw={960}>
-        <Group justify="space-between" align="center" wrap="wrap" gap="sm">
-          <Stack gap={2}>
-            <Title order={2} fz={{ base: '1.6rem', md: '2rem' }} lh={1.1}>Agenda</Title>
-            <Text c="gray.7">{loading && tareas.length === 0 ? 'Cargando…' : resumen}</Text>
-          </Stack>
-          {!enCelular && botonNueva}
-        </Group>
+        <EncabezadoVista
+          titulo="Agenda"
+          subtitulo={loading && tareas.length === 0 ? 'Cargando…' : resumen}
+          acciones={!enCelular && botonNueva}
+        />
         {enCelular && botonNueva}
 
         {/* Sanidad vencida, plegada: importa, pero desplegada de entrada le
@@ -546,12 +543,7 @@ function AgendaView({ campoId, abrirNuevaTarea, onVerFicha }: Props) {
         )}
 
         {loading && tareas.length === 0 ? (
-          <Center py="xl">
-            <Stack align="center" gap="xs">
-              <Loader />
-              <Text size="sm" c="dimmed">Cargando las tareas…</Text>
-            </Stack>
-          </Center>
+          <Cargando que="las tareas" />
         ) : pendientes.length === 0 && !hayBusqueda ? (
           /* "Estás al día" y no "No hay tareas": sin pendientes es una buena
              noticia, y el texto dice cómo anotar la próxima. */

@@ -1,6 +1,7 @@
+import { TituloVista } from '../components/EncabezadoVista';
+import { mensajeDeError } from '../errores';
 import { useEffect, useState } from 'react';
 import {
-  ActionIcon,
   Box,
   Button,
   Group,
@@ -10,7 +11,6 @@ import {
   Select,
   Stack,
   Text,
-  Title,
 } from '@mantine/core';
 import { useDisclosure, useMediaQuery } from '@mantine/hooks';
 import { notifications } from '@mantine/notifications';
@@ -282,7 +282,7 @@ function HaciendaView({
     } catch (e) {
       notifications.show({
         title: 'No se pudo generar el Excel',
-        message: e instanceof Error ? e.message : 'Probá de nuevo en un momento.',
+        message: mensajeDeError(e),
         color: 'red',
       });
     } finally {
@@ -301,14 +301,11 @@ function HaciendaView({
     tiene.
   */
   const titulo = (
-    <Group gap="xs" align="baseline" wrap="wrap" style={{ rowGap: 4, minWidth: 0 }}>
-      <Title order={2} fz={{ base: '1.6rem', md: '2rem' }} lh={1.1}>
-        {archivo ? 'Archivados' : 'Hacienda Activa'}
-      </Title>
-      <Text fw={700} fz={{ base: '1.6rem', md: '2rem' }} lh={1.1} c="verde.7" style={{ whiteSpace: 'nowrap' }}>
-        {base.length} {base.length === 1 ? 'animal' : 'animales'}
-      </Text>
-    </Group>
+    <TituloVista
+      titulo={archivo ? 'Archivados' : 'Hacienda Activa'}
+      cifra={`${base.length} ${base.length === 1 ? 'animal' : 'animales'}`}
+      colorCifra="verde.7"
+    />
   );
 
   /*
@@ -528,13 +525,15 @@ function HaciendaView({
                       </Menu.Item>
                     </Menu.Dropdown>
                   </Menu>
-                  <ActionIcon
+                  {/* Con texto y no una X suelta: ningún ícono de acción va solo. */}
+                  <Button
                     variant="default"
+                    px="sm"
                     onClick={salirDeSeleccion}
                     aria-label="Salir del modo selección"
                   >
-                    <IconX size={20} />
-                  </ActionIcon>
+                    Salir
+                  </Button>
                 </Group>
               ) : (
               // `wrap` y no `nowrap`: los cuatro miden ~680px y justo arriba de

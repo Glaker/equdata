@@ -1,3 +1,4 @@
+import { mensajeDeError } from '../errores';
 import { useCallback, useState } from 'react';
 import { notifications } from '@mantine/notifications';
 import dayjs from 'dayjs';
@@ -101,7 +102,7 @@ export function useNotificaciones() {
 
       if (agendaRes.error) {
         setLoading(false);
-        notifications.show({ color: 'red', message: agendaRes.error.message });
+        notifications.show({ color: 'red', message: mensajeDeError(agendaRes.error) });
         return;
       }
 

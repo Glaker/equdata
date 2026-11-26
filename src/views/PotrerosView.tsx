@@ -1,10 +1,10 @@
+import Cargando from '../components/Cargando';
+import ModalFormulario from '../components/ModalFormulario';
 import { useEffect, useState } from 'react';
 import {
   Button,
-  Center,
   ColorSwatch,
   Group,
-  Loader,
   Modal,
   NumberInput,
   Stack,
@@ -439,7 +439,7 @@ function PotrerosView({ campoId, onVerFicha }: Props) {
 
   // -------------------------------------------------------------------------
   if (loading && potreros.length === 0) {
-    return <Center py="xl"><Loader /></Center>;
+    return <Cargando que="los potreros" />;
   }
 
   return (
@@ -510,7 +510,7 @@ function PotrerosView({ campoId, onVerFicha }: Props) {
           se abre desde la lista, desde el menú de la ficha y desde el trazo del
           mapa, y con tres copias se le agrega un campo a una y las otras quedan
           viejas. */}
-      <Modal
+      <ModalFormulario
         opened={modalOpened}
         onClose={closeModal}
         title={editando ? 'Editar potrero' : 'Nuevo potrero'}
@@ -584,10 +584,10 @@ function PotrerosView({ campoId, onVerFicha }: Props) {
             <Button variant="default" onClick={closeModal} disabled={pSaving}>
               Cancelar
             </Button>
-            <Button loading={pSaving} onClick={handleGuardarPotrero}>Guardar</Button>
+            <Button loading={pSaving} onClick={handleGuardarPotrero}>{editando ? 'Guardar cambios' : 'Crear potrero'}</Button>
           </Group>
         </Stack>
-      </Modal>
+      </ModalFormulario>
 
       <Modal
         opened={confirmacion !== null}
@@ -601,8 +601,8 @@ function PotrerosView({ campoId, onVerFicha }: Props) {
             <Button variant="default" onClick={() => setConfirmacion(null)} disabled={confirmando}>
               Cancelar
             </Button>
-            <Button color="red" loading={confirmando} onClick={confirmar}>
-              Borrar
+            <Button color="red.9" loading={confirmando} onClick={confirmar}>
+              Sí, borrar
             </Button>
           </Group>
         </Stack>

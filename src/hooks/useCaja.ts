@@ -1,3 +1,4 @@
+import { mensajeDeError } from '../errores';
 import { useState } from 'react';
 import { notifications } from '@mantine/notifications';
 import { supabase } from '../supabase';
@@ -26,7 +27,7 @@ export function useCaja() {
     setLoading(false);
 
     if (error) {
-      notifications.show({ color: 'red', message: error.message });
+      notifications.show({ color: 'red', message: mensajeDeError(error) });
       return;
     }
     setMovimientos((data as MovimientoCaja[]) ?? []);
@@ -45,7 +46,7 @@ export function useCaja() {
     });
 
     if (error) {
-      notifications.show({ color: 'red', message: error.message });
+      notifications.show({ color: 'red', message: mensajeDeError(error) });
       return false;
     }
     return true;

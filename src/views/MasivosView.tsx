@@ -1,3 +1,4 @@
+import EncabezadoVista from '../components/EncabezadoVista';
 import { useEffect, useState } from 'react';
 import {
   Badge,
@@ -8,7 +9,6 @@ import {
   Stack,
   Tabs,
   Text,
-  Title,
 } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
 import { notifications } from '@mantine/notifications';
@@ -255,12 +255,10 @@ function MasivosView({ campoId, seleccionInicial, onVerFicha }: Props) {
   return (
     <Stack gap="md">
       <Group justify="space-between" align="center" wrap="wrap" gap="sm">
-        <div>
-          <Title order={3}>Eventos Masivos</Title>
-          <Text size="sm" c="dimmed">
-            Marcá los animales y registrales el mismo evento de una sola vez.
-          </Text>
-        </div>
+        <EncabezadoVista
+          titulo="Eventos Masivos"
+          subtitulo="Marcá los animales y registrales el mismo evento de una sola vez."
+        />
         {/* Sólo con las dos columnas. En el celular el conteo ya está DOS
             veces —en la pestaña "Animales (N)" y en la barra de selección—, y
             una tercera copia le roba un renglón al encabezado. */}

@@ -1,6 +1,6 @@
 # Repaso de UI: celular, diseño y Agenda — plan
 
-**Fecha:** 26/11/2026 · **Pedido de:** Gero · **Estado:** fase 1 hecha y verificada en pantalla, resto pendiente
+**Fecha:** 26/11/2026 · **Pedido de:** Gero · **Estado:** cerrado. Lo que queda está en `2026-11-26-plan-paleta-y-pendientes.md`
 
 Pedido original: arreglar la ficha del caballo y Eventos Masivos en el celular, buscar
 errores parecidos y de diseño en el resto de la app, y rediseñar algunas pantallas —la
@@ -272,15 +272,16 @@ deliberadamente más simples que en RC (CLAUDE.md lo explica) y no hay que igual
 
 ## 5 · Orden de trabajo propuesto
 
-| # | Qué | Tamaño |
-|---|---|---|
-| 1 | Barrido en el navegador (sección 2) y arreglo de lo que desborde | chico |
-| 2 | 3.1: confirmación al borrar tareas, `mensajeDeError()`, íconos solos | chico |
-| 3 | Rediseño de la Agenda (sección 4), después de que Gero cierre 4.5 | grande |
-| 4 | 3.2: modales a pantalla completa y `closeOnClickOutside`, botones que dicen qué hacen, `<Cargando>` | mediano |
-| 5 | `EncabezadoVista` + títulos parejos (3.3.10) | mediano |
-| 6 | Copiar el auditor de RC a `scripts/` (3.4) | chico |
-| 7 | Inicio, Caja y Mis Establecimientos contra RC (4.6) | a definir |
+| # | Qué | Tamaño | Estado |
+|---|---|---|---|
+| 1 | Barrido en el navegador (sección 2) y arreglo de lo que desborde | chico | hecho |
+| 2 | 3.1: confirmación al borrar tareas, `mensajeDeError()`, íconos solos | chico | hecho (ver 8) |
+| 3 | Rediseño de la Agenda (sección 4), después de que Gero cierre 4.5 | grande | hecho (ver 6) |
+| 4 | 3.2: modales a pantalla completa y `closeOnClickOutside`, botones que dicen qué hacen, `<Cargando>` | mediano | hecho (ver 8) |
+| 5 | `EncabezadoVista` + títulos parejos (3.3.10) | mediano | hecho (ver 8) |
+| 6 | Copiar el auditor de RC a `scripts/` (3.4) | chico | hecho (ver 8) |
+| 7 | Inicio, Caja y Mis Establecimientos contra RC (4.6) | a definir | pasó al plan nuevo (6.2) |
+| 8 | Paleta (sección 7): Gero eligió B | mediano | pasó al plan nuevo (fases 1-5) |
 
 Cada paso cierra con `npx tsc -p tsconfig.app.json --noEmit`, `npm run lint` (sin errores
 nuevos además de los dos de siempre) y una vuelta en el celular.
@@ -318,3 +319,155 @@ Bajas adentro, como Archivados), Lotes y Tareas, con libertad para diseñar.
 - `DIAS_SIN_EVENTOS_LOTE` (30) es un supuesto, como los plazos de sanidad.
 - No se probó un lote CON animales en el navegador: el campo de prueba no tiene ninguno
   asignado y no se tocaron datos para probarlo.
+
+---
+
+## 7 · La paleta de colores
+
+Pedido de Gero (26/11): "no me termina de cerrar la paleta". Comparación visual de la
+actual y las dos propuestas, sobre la misma pantalla de Hacienda:
+https://claude.ai/artifact/YN2eg72Hha4DBRP2AQtFDs
+
+### 7.1 Diagnóstico
+
+Hay una parte de gusto y otra que se mide. Las dos apuntan a lo mismo.
+
+**Lo que se mide: la mitad de los colores no llega al piso de 4,5:1 que la app se puso.**
+
+| Qué | Dónde se ve | Contraste |
+|---|---|---|
+| `c="dimmed"` (`gray.6` de Mantine) | 110 usos: fechas, microchip, "Cargado a las…", ayudas | **3,3:1** sobre blanco, 3,15 sobre el lienzo |
+| Botón rojo relleno (`red.6`) | "Sí, borrar", acciones destructivas | **3,3:1** |
+| Badge `light` rojo / naranja / uva / azul | Enfermo, Lesionado, Vendido, Preñada, En servicio | **3,1 / 2,4 / 3,6 / 3,2:1** |
+| Texto naranja (`orange.6`) | avisos, "sanidad vencida" | **2,6:1** |
+| Gris relleno (`gray.6`) | Vacía, Muerto | **3,3:1** |
+| `TRAINING` (#ffd43b) en el gráfico | categoría en Inicio | 1,4:1 (la referencia lleva el número al lado) |
+
+La regla de CLAUDE.md "**`c="dimmed"` sólo sobre blanco**" está mal: el `dimmed` de
+Mantine no pasa **ni siquiera sobre blanco**. RodeoControl ya lo midió y lo corrigió en
+su `theme.ts` (`DIMMED_CLARO = '#5c636a'`, 6,1:1).
+
+**Lo que se ve: no es una familia.**
+1. **Tres azules verdosos primos que no coinciden.** El marino del header (#2C3E50, tono
+   210°, saturación 29%), el verde azulado de los acentos (#0F766E, 175°, 77%) y el
+   petróleo del logo (#22515a, 190°, 45%) están a ~20° uno del otro con saturaciones muy
+   distintas. Cerca pero no iguales se leen como un error, no como una paleta.
+2. **Los colores de estado son los de fábrica de Mantine**: claros, saturados, "de
+   caramelo", de otra familia que el marino apagado. Son la mayoría del color que hay en
+   pantalla (badges de cada fila) y por eso definen la sensación más que la marca.
+3. **El "verde" hace dos trabajos.** Es marca (el conteo de la hacienda, el rol de
+   veterinario) y además significa "al día" (Activo, ingresos, el potrero). No se sabe si
+   un verde es decoración o una buena noticia, que es justo lo que pide la regla
+   "fondo teñido = significado".
+4. **Las escalas están mal armadas.** En `MARINO` los tonos 0–5 son un azul acero más
+   saturado y el 6 es otro color (salta de luz 41% a 24% y de tono). Por eso el
+   alternado de las planillas (`marino.0`) es de otro azul que su encabezado
+   (`marino.6`). En `DORADO`, los tonos 6–9 tiran a oliva.
+5. **Colores sueltos fuera de toda regla**: `color="blue"` y `color="teal"` en Inicio,
+   `violet` en la ficha.
+
+### 7.2 Propuesta A — marino y dorado, ordenados (recomendada)
+
+Conserva la identidad (marino + filo dorado) y arregla todo lo de 7.1. Es la que se ve
+"igual pero bien": el que entra no siente que cambió la app, siente que se limpió.
+
+- **Un solo color de marca: el marino.** Escala nueva con el mismo tono en los diez
+  pasos y luz que baja parejo, anclada en el #2C3E50 de siempre en el 6:
+  `#f3f6f9 #e2e8ef #c4d0dc #a0b1c3 #7b90a7 #4f6680 #2C3E50 #233343 #1a2633 #111a23`.
+- **El verde azulado se va como color de marca.** `verde` pasa a ser un verde de campo
+  **sólo semántico** (al día, activo, ingreso, potrero), tono 138°:
+  `#edf7f0 #d4ecda #a9d8b5 #7cc28f #52a96a #3a8f53 #2b7a43 #226338 #1a4d2b #12361e`
+  (6 → 5,3:1 con blanco). El conteo de "Hacienda Activa **24 animales**" pasa a
+  `dorado.6`.
+- **Dorado** con los oscuros hacia el ámbar y no al oliva:
+  `#fdf8e8 #f8ecc2 #f0db8e #e5c75c #D4AF37 #b8922a #94701a #75561a #5a4116 #3f2e10`.
+  El 4 sigue siendo el filo; el 6 (4,6:1) sirve para texto.
+- **Los colores de estado se reemplazan por escalas propias, más oscuras y menos
+  saturadas** (las mismas de RodeoControl, ya medidas allá): `rojo` 6 = #a32d2d (7,1:1),
+  `naranja` 6 = #b93c0b (5,7:1), `azul` 6 = #1864ab (6,1:1), `ambar` 6 = #8a5a00 para el
+  amarillo, y una `uva` propia con 6 = #7a3a91 (7,4:1). Se **reemplazan por nombre**
+  (`red: rojo`, `orange: naranja`, `blue: azul`, `grape: uva`) como hace RC: así el
+  próximo `color="red"` que alguien escriba sale bien sin que nada lo avise.
+- **`dimmed` = #5c636a** con el `cssVariablesResolver` del `MantineProvider`, y un
+  `TONOS_VARIANTE` para `gray`, `yellow`, `teal`, `cyan`, `lime` y `violet`, copiado de
+  RC (`/home/gg/ggc/src/theme.ts`).
+- **Lienzo** `#f4f6f8`: un gris con una pizca de marino, en vez del gris neutro de fábrica.
+
+### 7.3 Propuesta B — petróleo del logo y suela
+
+Cambia la identidad. El color de la app pasa a ser el del logo (#22515a), que hoy sólo
+se ve en el login, y el filo dorado pasa a **color suela** (#c08a4a), que es del mundo
+del caballo y no de un banco. Header `petroleo.8` #1a3f46, botón principal `petroleo.6`
+#255f69 (7,2:1), lienzo #f2f5f5. Los colores de estado, el `dimmed` y el verde
+semántico son **los mismos de A**: esa parte no es de gusto.
+
+**Por qué A y no B:** el problema que se mide se arregla igual con las dos, y A lo hace
+sin que la app se sienta otra. B tiene sentido si lo que no gusta es justamente el
+marino con dorado. En ese caso B, porque une marca y logo en un solo color.
+
+### 7.4 Cómo se implementa (cualquiera de las dos)
+
+1. `src/main.tsx` → mover el theme a `src/theme.ts` (como RC), con las escalas nuevas,
+   el reemplazo por nombre, `TONOS_VARIANTE` y el `cssVariablesResolver` del `dimmed`.
+2. **Revisar los tonos escritos a mano, porque las escalas nuevas son más oscuras desde
+   el 7**: lo que hoy se escribe `red.9` / `orange.9` para que pase ahora es el 6, y el 9
+   queda casi negro. Hoy son `red.7` ×11, `red.8` ×4, `red.9` ×3 (incluido el botón de
+   PDF de Actividad), `orange.8/9` ×4, `grape.7/8` ×3, `blue.7/8`, `teal.8`, `verde.7` ×13
+   y `verde.9` ×2. `gray.7` (46 usos) no cambia.
+3. `navegacion.ts`: `NAV_ACENTO` y el fondo del sidebar salen del theme, no de un hex
+   suelto. Lo mismo el `BORDO` de Actividad.
+4. Los colores sueltos de Inicio (`blue`, `teal`) y de la ficha (`violet`) pasan a la
+   escala semántica que les corresponde.
+5. **`scripts/verificar-contraste.ts`** (copiar `check-contraste-tonos.ts` de RC): mide
+   cada par texto/fondo del theme y de `TONOS_VARIANTE`. Sin el script, el primer color
+   que se agregue vuelve a quedar en 3:1 sin que nadie se entere.
+6. CLAUDE.md: corregir la regla del `dimmed`, y escribir la de los roles (marino =
+   marca, dorado = filo y texto destacado, verde/rojo/naranja = estado, uva = lote y
+   reproducción, azul = manejo e información).
+7. **Fuera de esta tanda: `COLOR_CATEGORIA`.** Los diez colores del gráfico son de la
+   paleta de Mantine (saturados) y pasan el validador de daltonismo. Llevarlos a la
+   familia nueva es posible, pero hay que volver a correr `verificar-colores.ts` con
+   cada cambio, y es un gráfico, no un texto. Se hace después de ver A o B puesta.
+
+### 7.5 Decisión de Gero (26/11): **B**
+"Me parece mejor color que el azul apagado". El plan para ejecutarlo, con los
+valores medidos y la lista de cada lugar que se toca, está en
+`docs/specs/2026-11-26-plan-paleta-y-pendientes.md`, junto con lo que quedó pendiente
+de este repaso.
+
+---
+
+## 8 · Tercera tanda (26/11): pasos 2, 4, 5 y 6 del plan
+
+- **`mensajeDeError()`** (`src/errores.ts` + `scripts/verificar-errores.ts`). El
+  barrido encontró **60** lugares mostrando `error.message` crudo, no 7: casi todos en
+  los hooks. Ahora todos pasan por la función, que traduce sin señal / sesión vencida /
+  permisos / duplicado / FK / CHECK / login / contraseña / archivo grande, y cae en un
+  genérico con el crudo en la consola.
+- **Íconos solos:** la X de salir de la selección de Hacienda pasó a "Salir". Quedan
+  con motivo: la campana, la cuenta del header, el cuadrado de ordenar del celular
+  (documentado en CLAUDE.md) y los colores del croquis (con nombre en el tooltip y el
+  `aria-label`). Los colores del croquis subieron de 34 a 44px y sus botones de
+  grosor y deshacer al tamaño normal.
+- **`ModalFormulario`** en los diez formularios en ventana: nuevo movimiento,
+  establecimiento, lote, potrero, mis datos, cambiar email, registrar evento, revisión
+  de Masivos, labor y parcela. Verificado a 360px: va a pantalla completa.
+- **Botones que dicen qué hacen:** "Guardar movimiento", "Crear establecimiento" /
+  "Guardar cambios", "Crear potrero", "Guardar mis datos", "Editar mis datos", "Sí,
+  borrar". Con "Editar mis datos" el nombre de Mi cuenta quedaba en 30px y se partía
+  letra por letra a 360px: la fila ahora se parte y el botón baja.
+- **`<Cargando que="…">`** en las 11 esperas que no decían nada (y las 4 que ya decían,
+  para que sean el mismo componente).
+- **Menús de corrección de la ficha en escritorio:** de `compact-sm` (26px) al tamaño
+  normal (42px). Se decidió subirlos en vez de escribir la excepción (3.2.9).
+- **`EncabezadoVista`:** todas las vistas del navbar con el mismo título (32px en
+  escritorio, medido en el navegador), la cifra al lado donde la hay (Hacienda, Lotes,
+  Potreros, Mis Establecimientos).
+- **Auditor de RC** en `scripts/auditar-ui.mjs`, calibrado a CabalData (escala, 44px,
+  paletas propias) y con modo "toda la app". Hoy: M11 (error crudo) = 0, M12 (espera
+  sin texto) = 0. Lo que queda, para revisar a mano: M2 = 60 (casi todos filas
+  clickeables con alto por contenido, falsos positivos), M7 = 16 (buscadores y filtros
+  con `aria-label`, decididos así), M13 = 8 ("Editar / Borrar" al lado de su fila),
+  M2b = 10 (los `compact-sm` de las tablas de la ficha del potrero, entre otros).
+
+**Todo lo pendiente** pasó a `docs/specs/2026-11-26-plan-paleta-y-pendientes.md`.

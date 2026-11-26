@@ -1,3 +1,4 @@
+import { mensajeDeError } from '../errores';
 import { useState } from 'react';
 import { notifications } from '@mantine/notifications';
 import { supabase } from '../supabase';
@@ -30,7 +31,7 @@ export function useLabores() {
     setLoading(false);
 
     if (error) {
-      notifications.show({ color: 'red', message: error.message });
+      notifications.show({ color: 'red', message: mensajeDeError(error) });
       return;
     }
     setLabores((data as Labor[]) ?? []);
@@ -77,7 +78,7 @@ export function useLabores() {
       .single();
 
     if (error) {
-      notifications.show({ color: 'red', message: error.message });
+      notifications.show({ color: 'red', message: mensajeDeError(error) });
       return false;
     }
 
@@ -140,7 +141,7 @@ export function useLabores() {
       .eq('id', id);
 
     if (error) {
-      notifications.show({ color: 'red', message: error.message });
+      notifications.show({ color: 'red', message: mensajeDeError(error) });
       return false;
     }
 
@@ -187,7 +188,7 @@ export function useLabores() {
   const deleteLabor = async (id: string): Promise<boolean> => {
     const { error } = await supabase.from('labores').delete().eq('id', id);
     if (error) {
-      notifications.show({ color: 'red', message: error.message });
+      notifications.show({ color: 'red', message: mensajeDeError(error) });
       return false;
     }
     return true;

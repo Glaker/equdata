@@ -1,10 +1,10 @@
+import ModalFormulario from '../ModalFormulario';
 import { useState } from 'react';
 import {
   Alert,
   Button,
   Divider,
   Group,
-  Modal,
   NumberInput,
   Paper,
   Select,
@@ -312,11 +312,11 @@ function PanelActividad({ campoId, seleccionados, onRegistrar, onListo }: Props)
         leerla enumerada antes de confirmar. El botón dice el número que se
         procesa de verdad, no el de marcados.
       */}
-      <Modal
+      <ModalFormulario
+        sucio={false}
         opened={confirmando}
         onClose={cerrarConfirmar}
         title="Revisá antes de registrar"
-        centered
       >
         <Stack gap="xs">
           {filaRevision('Evento', tipo ? LABEL_EVENTO[tipo] : '—')}
@@ -352,7 +352,7 @@ function PanelActividad({ campoId, seleccionados, onRegistrar, onListo }: Props)
             </Button>
           </Group>
         </Stack>
-      </Modal>
+      </ModalFormulario>
     </>
   );
 }

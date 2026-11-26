@@ -1,3 +1,4 @@
+import { mensajeDeError } from '../errores';
 import { useCallback, useState } from 'react';
 import { supabase } from '../supabase';
 import { extensionDe, rutaFotoCroquis } from '../croquis';
@@ -37,7 +38,7 @@ export function useCroquis() {
       .update({ croquis })
       .eq('id', caballoId);
     setGuardando(false);
-    return error ? error.message : null;
+    return error ? mensajeDeError(error) : null;
   }, []);
 
   /**
@@ -74,7 +75,7 @@ export function useCroquis() {
       return {
         error: falta
           ? 'Todavía no está habilitado el guardado de fotos. Avisale a soporte.'
-          : error.message,
+          : mensajeDeError(error),
       };
     }
     return { ruta };

@@ -1,3 +1,4 @@
+import { mensajeDeError } from '../errores';
 import { useState } from 'react';
 import { notifications } from '@mantine/notifications';
 import { supabase } from '../supabase';
@@ -28,7 +29,7 @@ export function useParcelas() {
     setLoading(false);
 
     if (error) {
-      notifications.show({ color: 'red', message: error.message });
+      notifications.show({ color: 'red', message: mensajeDeError(error) });
       return;
     }
     setParcelas((data as Parcela[]) ?? []);
@@ -47,7 +48,7 @@ export function useParcelas() {
     });
 
     if (error) {
-      notifications.show({ color: 'red', message: error.message });
+      notifications.show({ color: 'red', message: mensajeDeError(error) });
       return false;
     }
     return true;
@@ -60,7 +61,7 @@ export function useParcelas() {
       .eq('id', id);
 
     if (error) {
-      notifications.show({ color: 'red', message: error.message });
+      notifications.show({ color: 'red', message: mensajeDeError(error) });
       return false;
     }
     return true;
@@ -74,7 +75,7 @@ export function useParcelas() {
   const deleteParcela = async (id: string): Promise<boolean> => {
     const { error } = await supabase.from('parcelas').delete().eq('id', id);
     if (error) {
-      notifications.show({ color: 'red', message: error.message });
+      notifications.show({ color: 'red', message: mensajeDeError(error) });
       return false;
     }
     return true;

@@ -1,13 +1,12 @@
+import Cargando from './Cargando';
 import { useEffect } from 'react';
 import {
   ActionIcon,
   Badge,
   Button,
-  Center,
   Divider,
   Group,
   Indicator,
-  Loader,
   Popover,
   ScrollArea,
   Stack,
@@ -97,7 +96,7 @@ function CampanaNotificaciones({ campoId, userId, onNavegar }: Props) {
           <Title order={5}>Avisos</Title>
           {noLeidas > 0 && (
             <Button
-              size="compact-sm"
+              size="sm"
               variant="subtle"
               onClick={() => marcarTodasLeidas(campoId, userId)}
             >
@@ -108,7 +107,7 @@ function CampanaNotificaciones({ campoId, userId, onNavegar }: Props) {
         <Divider />
 
         {loading ? (
-          <Center py="xl"><Loader size="sm" /></Center>
+          <Cargando que="los avisos" chico />
         ) : avisos.length === 0 ? (
           <Stack align="center" gap={6} py="xl" px="md">
             <IconCircleCheck size={32} stroke={1.6} color="var(--mantine-color-verde-6)" />

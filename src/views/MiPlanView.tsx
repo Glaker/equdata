@@ -1,3 +1,4 @@
+import EncabezadoVista from '../components/EncabezadoVista';
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import {
@@ -21,7 +22,6 @@ import {
   IconCalendarEvent,
   IconChartBar,
   IconClipboardCheck,
-  IconCrown,
   IconHorse,
   IconInfoCircle,
   IconLock,
@@ -239,17 +239,10 @@ function MiPlanView({
           no el dato. Lo que se viene a mirar es el plan y el cupo, y con un
           título grande esas dos cosas empezaban abajo del borde de la pantalla
           y había que scrollear para ver lo que importa. */}
-      <Group gap="sm" wrap="nowrap" align="center">
-        <ThemeIcon size={38} radius="xl" bg="dorado.1" c="marino.7">
-          <IconCrown size={20} stroke={1.8} />
-        </ThemeIcon>
-        <Stack gap={0}>
-          <Title order={3}>Mi Plan</Title>
-          <Text size="sm" c="dimmed">
-            Gestioná tu suscripción y el uso de tu plan actual.
-          </Text>
-        </Stack>
-      </Group>
+      <EncabezadoVista
+        titulo="Mi Plan"
+        subtitulo="Gestioná tu suscripción y el uso de tu plan actual."
+      />
 
       {/* ---- Tarjeta principal: el plan de un vistazo ----
           Fondo teñido en marino y no blanco: es el dato que se viene a mirar, y

@@ -1,3 +1,4 @@
+import { mensajeDeError } from '../errores';
 import { useState } from 'react';
 import {
   Button,
@@ -45,7 +46,7 @@ function NuevaPasswordView({ email, cambiarPassword }: Props) {
     setLoading(false);
 
     if (error) {
-      notifications.show({ title: 'No se pudo cambiar', message: error.message, color: 'red' });
+      notifications.show({ title: 'No se pudo cambiar', message: mensajeDeError(error), color: 'red' });
       return;
     }
     notifications.show({

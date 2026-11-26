@@ -1,3 +1,4 @@
+import { mensajeDeError } from '../errores';
 import { useState } from 'react';
 import { notifications } from '@mantine/notifications';
 import { supabase } from '../supabase';
@@ -94,7 +95,7 @@ export function useEstablecimientos() {
       .insert({ nombre: datos.nombre, renspa: datos.renspa, user_id: userId });
 
     if (error) {
-      notifications.show({ title: 'Error', message: error.message, color: 'red' });
+      notifications.show({ title: 'Error', message: mensajeDeError(error), color: 'red' });
       return false;
     }
 
@@ -112,7 +113,7 @@ export function useEstablecimientos() {
       .eq('id', id);
 
     if (error) {
-      notifications.show({ title: 'Error', message: error.message, color: 'red' });
+      notifications.show({ title: 'Error', message: mensajeDeError(error), color: 'red' });
       return false;
     }
     return true;
@@ -136,7 +137,7 @@ export function useEstablecimientos() {
 
     const conError = resultados.find((r) => r.error);
     if (conError?.error) {
-      notifications.show({ title: 'Error', message: conError.error.message, color: 'red' });
+      notifications.show({ title: 'Error', message: mensajeDeError(conError.error), color: 'red' });
       return null;
     }
 
@@ -157,7 +158,7 @@ export function useEstablecimientos() {
     });
 
     if (error) {
-      notifications.show({ title: 'Error', message: error.message, color: 'red' });
+      notifications.show({ title: 'Error', message: mensajeDeError(error), color: 'red' });
       return false;
     }
 

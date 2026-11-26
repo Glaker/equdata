@@ -1,3 +1,4 @@
+import { mensajeDeError } from '../errores';
 import { useCallback, useState } from 'react';
 import { notifications } from '@mantine/notifications';
 import { supabase } from '../supabase';
@@ -26,7 +27,7 @@ export function useSanidad() {
       setLoading(false);
 
       if (error) {
-        notifications.show({ color: 'red', message: error.message });
+        notifications.show({ color: 'red', message: mensajeDeError(error) });
         return;
       }
       setEventosSanidad((data as EventoSanidad[]) ?? []);

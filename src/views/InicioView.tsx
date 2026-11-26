@@ -1,14 +1,13 @@
+import Cargando from '../components/Cargando';
 import { Suspense, lazy, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import {
   Badge,
   Box,
   Button,
-  Center,
   Collapse,
   Divider,
   Group,
-  Loader,
   Paper,
   SimpleGrid,
   Stack,
@@ -418,7 +417,7 @@ function InicioView({
   }, [campoId]);
 
   if (!listo) {
-    return <Center py="xl"><Loader /></Center>;
+    return <Cargando que="el resumen del día" />;
   }
 
   const pendientes = tareas.filter((t) => !t.completado);
@@ -705,7 +704,7 @@ function InicioView({
       <Title order={4} mb="sm">{TITULO_DISTRIBUCION}</Title>
       {/* El fallback reserva el alto del gráfico para que lo de abajo no
           salte cuando termina de bajar el chunk de recharts. */}
-      <Suspense fallback={<Center h={ALTO_DISTRIBUCION}><Loader size="sm" /></Center>}>
+      <Suspense fallback={<Cargando que="el gráfico" chico h={ALTO_DISTRIBUCION} />}>
         <DistribucionCategorias porciones={porCategoria} />
       </Suspense>
     </Paper>

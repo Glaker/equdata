@@ -1,3 +1,6 @@
+import { TituloVista } from '../components/EncabezadoVista';
+import Cargando from '../components/Cargando';
+import { mensajeDeError } from '../errores';
 import { Fragment, useEffect, useState } from 'react';
 import {
   Badge,
@@ -6,7 +9,6 @@ import {
   Center,
   Collapse,
   Group,
-  Loader,
   Paper,
   Select,
   SimpleGrid,
@@ -14,7 +16,6 @@ import {
   Table,
   Text,
   TextInput,
-  Title,
 } from '@mantine/core';
 import dayjs from 'dayjs';
 import { useDisclosure, useMediaQuery } from '@mantine/hooks';
@@ -225,7 +226,7 @@ function ActividadView({ campoId, nombreCampo, onVerFicha }: Props) {
     } catch (e) {
       notifications.show({
         title: 'No se pudo generar el informe',
-        message: e instanceof Error ? e.message : 'Probá de nuevo en un momento.',
+        message: mensajeDeError(e),
         color: 'red',
       });
     } finally {
@@ -298,7 +299,7 @@ function ActividadView({ campoId, nombreCampo, onVerFicha }: Props) {
           única excepción al rojo semántico de la app, que en todo lo demás
           significa "esto requiere atención". */}
       <Group gap="md" align="center" justify="space-between">
-        <Title order={4}>Registro de Actividad</Title>
+        <TituloVista titulo="Registro de Actividad" />
         {/* Mismo botón que en Caja y en Hacienda: `variant="default"`. Generar
             un informe es la misma acción en las tres pantallas, así que se ve
             igual en las tres — y el rojo, en esta app, significa "esto requiere
@@ -368,7 +369,7 @@ function ActividadView({ campoId, nombreCampo, onVerFicha }: Props) {
       </Paper>
 
       {loading ? (
-        <Center py="xl"><Loader /></Center>
+        <Cargando que="la actividad" />
       ) : filtrados.length === 0 ? (
         <Center py="xl">
           <Stack align="center" gap="xs">

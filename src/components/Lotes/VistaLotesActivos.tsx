@@ -1,11 +1,11 @@
+import EncabezadoVista from '../EncabezadoVista';
+import Cargando from '../Cargando';
 import { useMemo, useState } from 'react';
 import {
   Badge,
   Button,
   Card,
-  Center,
   Group,
-  Loader,
   Paper,
   SegmentedControl,
   SimpleGrid,
@@ -13,7 +13,6 @@ import {
   Text,
   TextInput,
   ThemeIcon,
-  Title,
   UnstyledButton,
 } from '@mantine/core';
 import {
@@ -110,20 +109,13 @@ function VistaLotesActivos({
     <Stack gap="md">
       {/* Mismo encabezado que Hacienda: el título grande y la cantidad al lado,
           del mismo tamaño. */}
-      <Group justify="space-between" align="center" wrap="wrap" gap="sm">
-        <Stack gap={4}>
-          <Group gap="xs" align="baseline" wrap="wrap" style={{ rowGap: 4 }}>
-            <Title order={2} fz={{ base: '1.6rem', md: '2rem' }} lh={1.1}>Lotes / Grupos</Title>
-            <Text fw={700} fz={{ base: '1.6rem', md: '2rem' }} lh={1.1} c="grape.7">
-              {lotes.length}
-            </Text>
-          </Group>
-          <Text size="sm" c="dimmed">
-            Grupos de manejo. Un lote puede estar repartido en varios potreros.
-          </Text>
-        </Stack>
-        <Group visibleFrom="sm">{botonNuevo()}</Group>
-      </Group>
+      <EncabezadoVista
+        titulo="Lotes / Grupos"
+        cifra={lotes.length}
+        colorCifra="grape.7"
+        subtitulo="Grupos de manejo. Un lote puede estar repartido en varios potreros."
+        acciones={<Group visibleFrom="sm">{botonNuevo()}</Group>}
+      />
       {/* En el celular, abajo del título y a lo ancho: apretado al lado no
           entra, y es LA acción de la pantalla. */}
       <Stack hiddenFrom="sm">{botonNuevo(true)}</Stack>
@@ -160,12 +152,7 @@ function VistaLotesActivos({
       )}
 
       {loading && lotes.length === 0 ? (
-        <Center py="xl">
-          <Stack align="center" gap="xs">
-            <Loader />
-            <Text size="sm" c="dimmed">Cargando los lotes…</Text>
-          </Stack>
-        </Center>
+        <Cargando que="los lotes" />
       ) : lotes.length === 0 ? (
         /* El vacío explica para qué sirve la pantalla en vez de decir "no hay
            nada": nadie llega sabiendo qué es un lote acá adentro. */

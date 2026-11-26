@@ -1,3 +1,4 @@
+import { mensajeDeError } from '../errores';
 import { useState } from 'react';
 import { notifications } from '@mantine/notifications';
 import { supabase } from '../supabase';
@@ -51,7 +52,7 @@ export function useActividad() {
     if (altasRes.error || eventosRes.error || cajaRes.error) {
       notifications.show({
         color: 'red',
-        message: altasRes.error?.message || eventosRes.error?.message || cajaRes.error?.message,
+        message: mensajeDeError(altasRes.error ?? eventosRes.error ?? cajaRes.error),
       });
       return;
     }

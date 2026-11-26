@@ -1,3 +1,4 @@
+import { mensajeDeError } from '../errores';
 import { useState } from 'react';
 import type { CSSProperties } from 'react';
 import {
@@ -48,7 +49,7 @@ function LoginView({ signIn, signUp, enviarResetPassword }: Props) {
     setLoading(false);
 
     if (error) {
-      notifications.show({ title: 'Error', message: error.message, color: 'red' });
+      notifications.show({ title: 'Error', message: mensajeDeError(error), color: 'red' });
       return;
     }
 
@@ -80,7 +81,7 @@ function LoginView({ signIn, signUp, enviarResetPassword }: Props) {
     setLoading(false);
 
     if (error) {
-      notifications.show({ title: 'Error', message: error.message, color: 'red' });
+      notifications.show({ title: 'Error', message: mensajeDeError(error), color: 'red' });
       return;
     }
     notifications.show({

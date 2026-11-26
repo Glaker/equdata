@@ -1,3 +1,4 @@
+import { mensajeDeError } from '../errores';
 import { useState } from 'react';
 import { notifications } from '@mantine/notifications';
 import { supabase } from '../supabase';
@@ -25,7 +26,7 @@ export function useLotes() {
     setLoading(false);
 
     if (error) {
-      notifications.show({ title: 'Error', message: error.message, color: 'red' });
+      notifications.show({ title: 'Error', message: mensajeDeError(error), color: 'red' });
       return;
     }
     setLotes((data as Lote[]) ?? []);
@@ -42,7 +43,7 @@ export function useLotes() {
       .single();
 
     if (error) {
-      notifications.show({ title: 'Error', message: error.message, color: 'red' });
+      notifications.show({ title: 'Error', message: mensajeDeError(error), color: 'red' });
       return null;
     }
     return data as Lote;
@@ -51,7 +52,7 @@ export function useLotes() {
   const updateLote = async (id: string, datos: LotePayload): Promise<boolean> => {
     const { error } = await supabase.from('lotes').update(datos).eq('id', id);
     if (error) {
-      notifications.show({ title: 'Error', message: error.message, color: 'red' });
+      notifications.show({ title: 'Error', message: mensajeDeError(error), color: 'red' });
       return false;
     }
     return true;
@@ -70,7 +71,7 @@ export function useLotes() {
   const deleteLote = async (id: string): Promise<boolean> => {
     const { error } = await supabase.from('lotes').delete().eq('id', id);
     if (error) {
-      notifications.show({ title: 'Error', message: error.message, color: 'red' });
+      notifications.show({ title: 'Error', message: mensajeDeError(error), color: 'red' });
       return false;
     }
     return true;
@@ -103,7 +104,7 @@ export function useLotes() {
       .in('id', ids);
 
     if (error) {
-      notifications.show({ title: 'Error', message: error.message, color: 'red' });
+      notifications.show({ title: 'Error', message: mensajeDeError(error), color: 'red' });
       return false;
     }
     return true;

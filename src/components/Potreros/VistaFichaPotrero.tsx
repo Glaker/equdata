@@ -1,3 +1,4 @@
+import ModalFormulario from '../ModalFormulario';
 import { useMemo, useState } from 'react';
 import {
   Badge,
@@ -6,7 +7,6 @@ import {
   ColorSwatch,
   Group,
   Menu,
-  Modal,
   NumberInput,
   Paper,
   Select,
@@ -1158,10 +1158,9 @@ function VistaFichaPotrero({
       {/* Labor: alta y edición con los mismos campos, todos con LABEL VISIBLE.
           El placeholder como único rótulo desaparece al escribir y deja al
           usuario sin saber qué estaba cargando. */}
-      <Modal
+      <ModalFormulario
         opened={laborOpen}
         onClose={closeLabor}
-        closeOnClickOutside={false}
         title={laborId ? 'Editar labor' : 'Registrar labor'}
       >
         <Stack gap="sm">
@@ -1265,9 +1264,9 @@ function VistaFichaPotrero({
             </Button>
           </Group>
         </Stack>
-      </Modal>
+      </ModalFormulario>
 
-      <Modal
+      <ModalFormulario
         opened={parcelaOpen}
         onClose={closeParcela}
         title={parcelaId ? 'Editar parcela' : 'Nueva parcela interna'}
@@ -1307,7 +1306,7 @@ function VistaFichaPotrero({
             </Button>
           </Group>
         </Stack>
-      </Modal>
+      </ModalFormulario>
     </>
   );
 }
