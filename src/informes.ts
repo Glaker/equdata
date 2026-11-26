@@ -277,6 +277,29 @@ export function descripcionHacienda(
 }
 
 /**
+ * Lo mismo, para los ARCHIVADOS (los dados de baja).
+ *
+ * Una planilla de vendidos y muertos que se lee como la hacienda es el peor
+ * error posible de este informe: quien la recibe cuenta animales que ya no
+ * están. Por eso el archivo SIEMPRE declara que es el archivo —aunque no haya
+ * ningún filtro puesto, a diferencia de la hacienda—, y el motivo de baja, que
+ * sólo existe acá, entra como un filtro más.
+ */
+export function descripcionArchivados(
+  criterios: Parameters<typeof descripcionHacienda>[0] & {
+    estado: Caballo['estado'] | null;
+  },
+  nombrePotrero: string | null,
+): DescripcionInforme {
+  const base = descripcionHacienda(criterios, nombrePotrero);
+  const motivo = criterios.estado ? [`Motivo de baja: ${LABEL_ESTADO[criterios.estado]}`] : [];
+  return {
+    titulo: 'Archivados (dados de baja)',
+    filtros: ['Sólo los animales dados de baja', ...motivo, ...base.filtros],
+  };
+}
+
+/**
  * Nombre del archivo. Sin espacios ni tildes: viaja por WhatsApp y por mail.
  * `sufijo` identifica el período exportado ('2026-03', '2026-08-12'…).
  */

@@ -9,6 +9,7 @@ import {
   NAV_FONDO_ACTIVO,
   NAV_FONDO_HOVER,
   SECCIONES,
+  destinoActivo,
 } from '../navegacion';
 import type { Vista, VistaKey } from '../navegacion';
 import classes from './nav.module.css';
@@ -49,7 +50,7 @@ function SidebarNav({ vista, onNavegar, deshabilitadas = [] }: Props) {
           {DESTINOS
             .filter(([, v]) => v.seccion === seccion)
             .map(([clave, v]) => {
-              const activo = vista === clave;
+              const activo = destinoActivo(vista) === clave;
               const bloqueado = deshabilitadas.includes(clave);
               return (
                 <NavLink

@@ -8,8 +8,13 @@ interface Props {
    * sobre el lienzo gris— el título se leía como un rótulo suelto y la
    * planilla arrancaba con una fila de rótulos blancos sobre fondo blanco:
    * la pantalla entera se veía sin bordes.
+   *
+   * Opcional: la hacienda la usa SIN banda, porque el título ya es el de la
+   * página y repetido adentro del cuadro ocupa un renglón para no decir nada.
+   * Sin título, la tabla arranca directo en los rótulos de columna, que son
+   * del mismo marino y siguen marcando dónde empieza.
    */
-  titulo: string;
+  titulo?: string;
   /** Una línea de contexto: el período, cuántas filas, de qué son. */
   subtitulo?: ReactNode;
   /** Ícono del medallón. Outline de tabler, como en toda la app. */
@@ -65,6 +70,7 @@ function Planilla({
 
           El texto va en blanco y el secundario en rgba(255,255,255,0.82) —
           sobre marino `dimmed` queda por debajo del piso de contraste. */}
+      {titulo && (
       <Group
         bg="marino.7"
         px="md"
@@ -88,6 +94,7 @@ function Planilla({
         </Group>
         {acciones}
       </Group>
+      )}
 
       <Table.ScrollContainer minWidth={minWidth} type="native">
         <Table

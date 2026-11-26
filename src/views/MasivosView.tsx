@@ -236,7 +236,10 @@ function MasivosView({ campoId, seleccionInicial, onVerFicha }: Props) {
         criterios={criterios}
         onCriterios={setCriterios}
         loading={loading}
-        textoSinAnimales="No hay animales en la hacienda activa."
+        vacio={{
+          titulo: 'No hay animales en la hacienda activa',
+          texto: 'Cuando cargues animales en Hacienda, se marcan acá para registrarles un evento a todos juntos.',
+        }}
         onVerFicha={onVerFicha}
         orden={orden}
         onOrden={setOrden}

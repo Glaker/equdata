@@ -6,6 +6,7 @@ import { useDisclosure } from '@mantine/hooks';
 import { notifications } from '@mantine/notifications';
 import { useCaballos } from '../hooks/useCaballos';
 import { useLotes } from '../hooks/useLotes';
+import { useActividad } from '../hooks/useActividad';
 import VistaFichaLote from '../components/Lotes/VistaFichaLote';
 import VistaLotesActivos from '../components/Lotes/VistaLotesActivos';
 import { caballosDeLote, erroresLote } from '../lotes';
@@ -39,6 +40,10 @@ function LotesView({ campoId, onVerFicha, onLlevarAMasivos }: Props) {
     lotes, loading, fetchLotes, addLote, updateLote, deleteLote, asignarLote,
   } = useLotes();
   const { caballos, loading: cargandoCaballos, fetchCaballos } = useCaballos();
+  // Los eventos del campo, para el "último evento" de cada tarjeta: un lote
+  // no tiene eventos propios, el último del lote es el último de sus animales.
+  // Sólo los EVENTOS: un alta o un movimiento de caja no es trabajar el grupo.
+  const { items: actividad, fetchActividad } = useActividad();
 
   const [abiertoId, setAbiertoId] = useState<string | null>(null);
   const [editando, setEditando] = useState<Lote | null>(null);
@@ -51,7 +56,10 @@ function LotesView({ campoId, onVerFicha, onLlevarAMasivos }: Props) {
   useEffect(() => {
     void fetchLotes(campoId);
     void fetchCaballos(campoId);
+    void fetchActividad(campoId);
   }, [campoId]);
+
+  const eventos = actividad.filter((i) => i.categoria === 'EVENTO');
 
   const abierto = lotes.find((l) => l.id === abiertoId) ?? null;
 
@@ -142,16 +150,17 @@ function LotesView({ campoId, onVerFicha, onLlevarAMasivos }: Props) {
           onVerFicha={onVerFicha}
           onAsignar={asignar}
           onLlevarAMasivos={onLlevarAMasivos}
+          onEditar={editar}
+          onBorrar={setABorrar}
         />
       ) : (
         <VistaLotesActivos
           lotes={lotes}
           caballos={caballos}
+          eventos={eventos}
           loading={loading}
           onAbrir={setAbiertoId}
           onNuevo={nuevo}
-          onEditar={editar}
-          onBorrar={setABorrar}
         />
       )}
 
@@ -184,7 +193,7 @@ function LotesView({ campoId, onVerFicha, onLlevarAMasivos }: Props) {
               Cancelar
             </Button>
             <Button loading={guardando} onClick={guardar}>
-              {editando ? 'Guardar' : 'Crear lote'}
+              {editando ? 'Guardar cambios' : 'Crear lote'}
             </Button>
           </Group>
         </Stack>
@@ -212,7 +221,7 @@ function LotesView({ campoId, onVerFicha, onLlevarAMasivos }: Props) {
             <Button variant="default" onClick={() => setABorrar(null)} disabled={guardando}>
               Cancelar
             </Button>
-            <Button color="red" loading={guardando} onClick={confirmarBorrado}>
+            <Button color="red.9" loading={guardando} onClick={confirmarBorrado}>
               Borrar lote
             </Button>
           </Group>

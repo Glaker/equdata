@@ -14,6 +14,10 @@ import {
   potrerosDelLote,
   resumenDeLote,
   textoResumenLote,
+  ubicacionDeLote,
+  ultimoEventoDeLote,
+  diasEntreFechas,
+  ordenarPorActividad,
 } from '../src/lotes';
 import type { Caballo, Lote } from '../src/types';
 
@@ -137,6 +141,54 @@ chequear('las opciones salen ordenadas',
 // Un `Select` de Mantine no puede tener una opción con value vacío: se
 // confunde con "no elegiste nada", y sacar del lote es una acción real.
 chequear('el centinela de "sin lote" no es la cadena vacía', SIN_LOTE !== '');
+
+// ---------------------------------------------------------------------------
+console.log('\nTarjeta del lote');
+
+const enNorte = (p: Partial<Caballo> = {}) => caballo({
+  potrero_id: 'pN', potrero: { id: 'pN', nombre: 'Norte' } as Caballo['potrero'], ...p,
+});
+const enSur = (p: Partial<Caballo> = {}) => caballo({
+  potrero_id: 'pS', potrero: { id: 'pS', nombre: 'Sur' } as Caballo['potrero'], ...p,
+});
+chequear('un solo potrero: su nombre', ubicacionDeLote([enNorte(), enNorte()]) === 'Norte');
+chequear('varios: el que tiene más, "y otros"',
+  ubicacionDeLote([enSur(), enNorte(), enNorte()]) === 'Norte y otros');
+chequear('empate: decide el nombre, no el orden de llegada',
+  ubicacionDeLote([enSur(), enNorte()]) === ubicacionDeLote([enNorte(), enSur()]));
+// "Sin potrero" no es un lugar: no se inventa uno.
+chequear('ninguno con potrero: null', ubicacionDeLote([caballo(), caballo()]) === null);
+chequear('los sin potrero no cuentan como un lugar más',
+  ubicacionDeLote([enNorte(), caballo(), caballo()]) === 'Norte');
+
+const a1 = caballo(); const a2 = caballo(); const ajeno = caballo();
+const evs = [
+  { caballoId: a1.id, fecha: '2026-09-01', etiqueta: 'VACUNACION' },
+  { caballoId: a2.id, fecha: '2026-09-12T10:00:00', etiqueta: 'HERRADO' },
+  { caballoId: ajeno.id, fecha: '2026-11-01', etiqueta: 'PARTO' },
+  { caballoId: null, fecha: '2026-11-20', etiqueta: 'ALTA' },
+];
+const ult = ultimoEventoDeLote([a1, a2], evs);
+chequear('el último de CUALQUIERA de sus animales',
+  ult?.fecha === '2026-09-12' && ult.etiqueta === 'HERRADO', ult);
+chequear('no cuenta eventos de animales de afuera ni sueltos',
+  ultimoEventoDeLote([a1], evs)?.fecha === '2026-09-01');
+// Sin eventos NO es "hace 0 días".
+chequear('sin eventos: null', ultimoEventoDeLote([caballo()], evs) === null);
+
+chequear('días entre fechas', diasEntreFechas('2026-09-12', '2026-09-14') === 2);
+chequear('cruzando un cambio de mes', diasEntreFechas('2026-08-31', '2026-09-01') === 1);
+
+const porActividad = [
+  { nombre: 'Viejo', ultimaFecha: '2026-01-01' },
+  { nombre: 'Nunca', ultimaFecha: null },
+  { nombre: 'Nuevo', ultimaFecha: '2026-11-01' },
+];
+chequear('más reciente primero',
+  ordenarPorActividad(porActividad, 'RECIENTE').map((l) => l.nombre).join() === 'Nuevo,Viejo,Nunca');
+// El que nunca tuvo un evento es el MÁS VIEJO, no el más nuevo.
+chequear('el que nunca tuvo eventos queda primero en "menos reciente"',
+  ordenarPorActividad(porActividad, 'VIEJO')[0].nombre === 'Nunca');
 
 console.log(fallos === 0 ? '\nTodo OK\n' : `\n${fallos} fallas\n`);
 process.exit(fallos === 0 ? 0 : 1);

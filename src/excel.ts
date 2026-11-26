@@ -19,6 +19,12 @@ interface ContextoExcel {
   /** Identifica el período o la fecha en el nombre del archivo. */
   sufijoArchivo: string;
   descripcion: DescripcionInforme;
+  /**
+   * Comienzo del nombre del archivo. Por defecto "hacienda"; los Archivados
+   * salen como "archivados" para que dos descargas del mismo día no se pisen
+   * ni se confundan en la carpeta.
+   */
+  prefijoArchivo?: string;
 }
 
 /** Una celda de la planilla, en el formato que espera la librería. */
@@ -78,6 +84,6 @@ export async function descargarExcelHacienda(
   });
 
   await planilla.toFile(
-    nombreDeArchivo('hacienda', ctx.sufijoArchivo).replace(/\.pdf$/, '.xlsx'),
+    nombreDeArchivo(ctx.prefijoArchivo ?? 'hacienda', ctx.sufijoArchivo).replace(/\.pdf$/, '.xlsx'),
   );
 }

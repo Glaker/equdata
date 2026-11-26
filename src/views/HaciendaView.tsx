@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
   ActionIcon,
+  Box,
   Button,
   Group,
   Menu,
@@ -14,6 +15,8 @@ import {
 import { useDisclosure, useMediaQuery } from '@mantine/hooks';
 import { notifications } from '@mantine/notifications';
 import {
+  IconArchive,
+  IconArrowLeft,
   IconChecklist,
   IconDotsVertical,
   IconFileTypeXls,
@@ -36,9 +39,10 @@ import {
   conFavoritosArriba,
   filtrarCaballos,
   opcionesDePotrero,
+  ordenarCaballos,
 } from '../busqueda';
 import type { CriteriosBusqueda, Orden } from '../busqueda';
-import { descripcionHacienda } from '../informes';
+import { descripcionArchivados, descripcionHacienda } from '../informes';
 import { CATEGORIAS_ADULTO, CATEGORIAS_CRIA, esCaballoActivo } from '../types';
 import type { CategoriaCaballo } from '../types';
 import { LABEL_CATEGORIA } from '../formato';
@@ -59,6 +63,17 @@ interface Props {
   campoId: string;
   /** Va impreso en el encabezado del informe descargable. */
   nombreCampo: string;
+  /**
+   * Muestra los ARCHIVADOS (los dados de baja) en vez de la hacienda activa.
+   *
+   * Es la misma pantalla con otro recorte, como en RodeoControl: el Historial
+   * de Bajas era un destino propio del navbar y pasó a ser esto (pedido de
+   * Gero, 26/11/2026). Se miran poco, y al lado de la hacienda —con la
+   * cantidad escrita en el botón— se sabe que existen sin tener que buscarlos.
+   */
+  archivo?: boolean;
+  /** Pasa de la hacienda a los archivados y vuelta. */
+  onCambiarModo: (archivo: boolean) => void;
   onNuevo: () => void;
   onVerFicha: (id: string) => void;
   /** Lleva los animales marcados a Eventos Masivos, ya seleccionados. */
@@ -66,7 +81,8 @@ interface Props {
 }
 
 function HaciendaView({
-  campoId, nombreCampo, onNuevo, onVerFicha, onLlevarAMasivos,
+  campoId, nombreCampo, archivo = false, onCambiarModo, onNuevo, onVerFicha,
+  onLlevarAMasivos,
 }: Props) {
   const {
     caballos, loading, fetchCaballos, moverAPotrero, cambiarCategoria,
@@ -109,18 +125,23 @@ function HaciendaView({
     void fetchPotreros(campoId);
   }, [campoId]);
 
-  // El historial de bajas vive en su propia vista (BajasView): acá sólo entra
-  // la hacienda activa, sin conmutador.
+  // Los dos recortes salen del mismo helper: si algún día se agrega un estado
+  // nuevo, la hacienda y el archivo se enteran juntos.
   const activos = caballos.filter(esCaballoActivo);
+  const archivados = caballos.filter((c) => !esCaballoActivo(c));
+  const base = archivo ? archivados : activos;
 
   // Primero se filtra y recién después se acomodan los favoritos: así un
   // favorito que no pasa el filtro NO aparece. Un favorito que se saltea el
-  // filtro convierte la lista en una mentira.
-  const visibles = conFavoritosArriba(
-    filtrarCaballos(activos, criterios, favoritos),
-    favoritos,
-    orden,
-  );
+  // filtro convierte la lista en una mentira. En el archivo no hay favoritos:
+  // fijar arriba un animal vendido no le sirve a nadie.
+  const visibles = archivo
+    ? ordenarCaballos(filtrarCaballos(base, criterios, []), orden)
+    : conFavoritosArriba(
+      filtrarCaballos(base, criterios, favoritos),
+      favoritos,
+      orden,
+    );
 
   // -------------------------------------------------------------------------
   // Selección para acciones en lote
@@ -245,13 +266,18 @@ function HaciendaView({
       // un poco más.
       const { descargarExcelHacienda } = await import('../excel');
       const nombrePotrero = criterios.potreroId
-        ? opcionesDePotrero(activos).find((o) => o.value === criterios.potreroId)?.label ?? null
+        ? opcionesDePotrero(base).find((o) => o.value === criterios.potreroId)?.label ?? null
         : null;
 
       await descargarExcelHacienda(visibles, {
         campo: nombreCampo,
         sufijoArchivo: dayjs().format('YYYY-MM-DD'),
-        descripcion: descripcionHacienda(criterios, nombrePotrero),
+        // El archivo se declara SIEMPRE como archivo: una planilla de
+        // vendidos que se lee como la hacienda cuenta animales que no están.
+        descripcion: archivo
+          ? descripcionArchivados(criterios, nombrePotrero)
+          : descripcionHacienda(criterios, nombrePotrero),
+        prefijoArchivo: archivo ? 'archivados' : 'hacienda',
       });
     } catch (e) {
       notifications.show({
@@ -265,34 +291,53 @@ function HaciendaView({
   };
 
   /*
-    El conteo va al lado del título y no en tarjetas aparte.
-    Antes eran tres cajas (hacienda activa, machos, hembras) que ocupaban
-    una franja entera de pantalla para tres números que se miran una vez.
-    El único que se consulta seguido —cuántos animales hay— entra en la
-    misma línea; el desglose por sexo se obtiene filtrando, que además dice
-    cuáles son y no sólo cuántos.
+    El encabezado es el de RodeoControl: el título grande y, del mismo tamaño
+    al lado, cuántos animales hay. Antes el conteo iba en una pastilla aparte y
+    se leía como un botón.
 
-    El número NO cambia con los filtros: es el tamaño del campo. Cuánto
-    muestra el filtro lo dice el "N de M coinciden" de la tarjeta de abajo.
+    El número NO cambia con los filtros: es el tamaño de la hacienda (o del
+    archivo). Cuánto muestra el filtro lo dice el "N de M coinciden" de abajo
+    — si el número grande bajara al filtrar, nadie sabría cuántos animales
+    tiene.
   */
-  const pastillaConteo = (
-    <Paper
-      withBorder
-      radius="md"
-      px={enCelular ? 'sm' : 'md'}
-      py={6}
-      bg="marino.0"
-      style={{ borderColor: 'var(--mantine-color-marino-2)', flexShrink: 0 }}
-    >
-      <Text
-        size={enCelular ? 'md' : 'lg'}
-        fw={700}
-        c="marino.7"
-        style={{ whiteSpace: 'nowrap' }}
-      >
-        {activos.length} {activos.length === 1 ? 'animal' : 'animales'}
+  const titulo = (
+    <Group gap="xs" align="baseline" wrap="wrap" style={{ rowGap: 4, minWidth: 0 }}>
+      <Title order={2} fz={{ base: '1.6rem', md: '2rem' }} lh={1.1}>
+        {archivo ? 'Archivados' : 'Hacienda Activa'}
+      </Title>
+      <Text fw={700} fz={{ base: '1.6rem', md: '2rem' }} lh={1.1} c="verde.7" style={{ whiteSpace: 'nowrap' }}>
+        {base.length} {base.length === 1 ? 'animal' : 'animales'}
       </Text>
-    </Paper>
+    </Group>
+  );
+
+  /*
+    Entrar y salir del archivo son el MISMO lugar: "Archivados (N)" en la
+    hacienda, "Volver a la hacienda" en el archivo. El dedo que entró sabe
+    dónde tocar para salir. La cantidad va escrita en el botón para que se sepa
+    que existen sin tener que entrar.
+  */
+  const botonArchivo = archivo ? (
+    <Button
+      variant="light"
+      leftSection={<IconArrowLeft size={18} />}
+      onClick={() => onCambiarModo(false)}
+      fullWidth={compacto}
+      px={compacto ? 'xs' : undefined}
+    >
+      Volver a la hacienda
+    </Button>
+  ) : (
+    <Button
+      variant="default"
+      leftSection={<IconArchive size={18} />}
+      onClick={() => onCambiarModo(true)}
+      style={{ border: BORDE_DORADO }}
+      fullWidth={compacto}
+      px={compacto ? 'xs' : undefined}
+    >
+      Archivados ({archivados.length})
+    </Button>
   );
 
   const botonSeleccionar = (
@@ -315,9 +360,55 @@ function HaciendaView({
       disabled={visibles.length === 0}
       onClick={handleDescargar}
       style={{ border: BORDE_DORADO }}
+      fullWidth={compacto}
     >
-      Generar Excel
+      {compacto ? 'Excel' : 'Generar Excel'}
     </Button>
+  );
+
+  const botonNuevo = (
+    <Button
+      leftSection={<IconPlus size={compacto ? 20 : 18} />}
+      onClick={onNuevo}
+      size={compacto ? 'lg' : undefined}
+      fullWidth={compacto}
+      style={{ border: BORDE_DORADO }}
+    >
+      Nuevo animal
+    </Button>
+  );
+
+  /** "Opciones": en el celular, lo que no entra suelto en la fila. */
+  const menuOpciones = (
+    <Menu shadow="md" position="bottom-end" withArrow>
+      <Menu.Target>
+        <Button
+          variant="default"
+          fullWidth
+          px="xs"
+          leftSection={<IconDotsVertical size={18} />}
+          style={{ border: BORDE_DORADO }}
+        >
+          Opciones
+        </Button>
+      </Menu.Target>
+      <Menu.Dropdown>
+        <Menu.Item
+          leftSection={<IconChecklist size={18} />}
+          onClick={() => setSeleccionando(true)}
+          disabled={activos.length === 0}
+        >
+          Seleccionar animales
+        </Menu.Item>
+        <Menu.Item
+          leftSection={<IconFileTypeXls size={18} />}
+          onClick={handleDescargar}
+          disabled={visibles.length === 0}
+        >
+          Generar Excel
+        </Menu.Item>
+      </Menu.Dropdown>
+    </Menu>
   );
 
   return (
@@ -325,92 +416,32 @@ function HaciendaView({
       <Stack gap="md">
         {compacto ? (
           /*
-            En 360px el título, el conteo y dos botones no entran en una línea:
-            se partían en varios renglones con anchos distintos y "Generar
-            Excel" terminaba con el mismo peso visual que el alta, cuando uno se
-            usa todos los días y el otro cada tanto desde la oficina.
-
-            Acá el alta va sola y a ancho completo —es LA acción de la
-            pantalla— y lo demás se va a un menú, que además es donde van a
-            caer las acciones que se agreguen más adelante.
+            En el celular no entran cuatro botones al lado del título sin
+            achicarlos a íconos: van en su propia fila, de a dos, con el texto
+            entero. "Nuevo animal" —LA acción de la pantalla, la que se usa
+            todos los días— abajo y a lo ancho. En el archivo no hay alta ni
+            selección: queda una sola fila.
           */
           <Stack gap="sm">
-            <Group justify="space-between" wrap="nowrap" gap="sm">
-              <Group gap="sm" align="center" wrap="nowrap" style={{ minWidth: 0 }}>
-                <Title order={4} style={{ whiteSpace: 'nowrap' }}>Hacienda Activa</Title>
-                {pastillaConteo}
-              </Group>
-
-              <Menu shadow="md" position="bottom-end" withArrow>
-                <Menu.Target>
-                  <ActionIcon
-                    variant="default"
-                    aria-label="Más acciones"
-                    style={{ border: BORDE_DORADO }}
-                  >
-                    <IconDotsVertical size={20} />
-                  </ActionIcon>
-                </Menu.Target>
-                <Menu.Dropdown>
-                  <Menu.Item
-                    leftSection={<IconChecklist size={18} />}
-                    onClick={() => setSeleccionando(true)}
-                    disabled={activos.length === 0}
-                  >
-                    Seleccionar animales
-                  </Menu.Item>
-                  <Menu.Item
-                    leftSection={<IconFileTypeXls size={18} />}
-                    onClick={handleDescargar}
-                    disabled={visibles.length === 0}
-                  >
-                    Generar Excel
-                  </Menu.Item>
-                </Menu.Dropdown>
-              </Menu>
-            </Group>
-
-            <Button
-              fullWidth
-              size="lg"
-              leftSection={<IconPlus size={20} />}
-              onClick={onNuevo}
-              style={{ border: BORDE_DORADO }}
-            >
-              Nuevo animal
-            </Button>
+            {titulo}
+            <Box style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--mantine-spacing-sm)' }}>
+              {botonArchivo}
+              {archivo ? botonExcel : menuOpciones}
+            </Box>
+            {!archivo && botonNuevo}
           </Stack>
         ) : (
           <Group justify="space-between" align="center" wrap="wrap" gap="sm">
-            {/* El conteo pegado al título, no centrado en la pantalla: es parte
-                de lo que el título dice —cuántos animales tiene ESTA hacienda—,
-                así que se lee de corrido en vez de obligar a cruzar la
-                pantalla. */}
-            <Group gap="sm" align="center" wrap="nowrap">
-              <Title order={3}>Hacienda Activa</Title>
-              {pastillaConteo}
-            </Group>
-
-            {/* Las tres acciones juntas contra el borde derecho (pedido de
-                Gero, 12/09/2026): la izquierda queda para lo que se LEE
-                —título y conteo— y la derecha para lo que se HACE, en vez de
-                tener una acción de cada lado de la pantalla.
-
-                El alta va en el MEDIO y sigue siendo el único botón lleno: es
-                LA acción de la pantalla —la que se usa todos los días— y lo
-                que la distingue de las otras dos es el peso visual, no el
-                lugar. Con las tres en `variant="default"` la fila se leería
-                como tres opciones equivalentes. */}
-            <Group gap="sm" wrap="nowrap">
-              {botonSeleccionar}
-              <Button
-                leftSection={<IconPlus size={18} />}
-                onClick={onNuevo}
-                style={{ border: BORDE_DORADO }}
-              >
-                Nuevo animal
-              </Button>
+            {titulo}
+            {/* Lo que se LEE a la izquierda, lo que se HACE a la derecha
+                (pedido de Gero, 12/09/2026). El alta va al final y es el único
+                botón lleno: es la acción de la pantalla, y lo que la distingue
+                de las otras es el peso visual. */}
+            <Group gap="sm" wrap="wrap">
+              {botonArchivo}
               {botonExcel}
+              {!archivo && botonSeleccionar}
+              {!archivo && botonNuevo}
             </Group>
           </Group>
         )}
@@ -424,7 +455,7 @@ function HaciendaView({
           `top` es el alto del header porque el header es fijo: con `top: 0` la
           barra se le mete por debajo y queda tapada.
         */}
-        {seleccionando && (
+        {seleccionando && !archivo && (
           <Paper
             withBorder
             radius="md"
@@ -563,19 +594,33 @@ function HaciendaView({
         )}
 
         <ListadoCaballos
-          caballos={activos}
+          caballos={base}
           visibles={visibles}
           criterios={criterios}
           onCriterios={cambiarCriterios}
           loading={loading}
-          textoSinAnimales="No hay animales registrados todavía."
+          conMotivoBaja={archivo}
+          vacio={archivo ? {
+            titulo: 'No hay animales en el archivo',
+            texto: 'Acá quedan guardados los animales que se venden, se mueren o se dan de baja. No se borran nunca: se puede seguir viendo su ficha y todo su historial.',
+            icono: <IconArchive size={36} />,
+          } : {
+            titulo: 'Todavía no cargaste ningún animal',
+            texto: 'Acá vas a ver toda la hacienda, con la ficha de cada animal: sus datos, su genealogía y su historial.',
+            icono: <IconPlus size={36} />,
+            accion: (
+              <Button size="lg" leftSection={<IconPlus size={22} />} onClick={onNuevo}>
+                Cargar un animal
+              </Button>
+            ),
+          }}
           onVerFicha={onVerFicha}
           orden={orden}
           onOrden={setOrden}
-          favoritos={favoritos}
-          onAlternarFavorito={alternar}
-          seleccion={seleccionando ? seleccion : undefined}
-          onAlternarSeleccion={seleccionando ? alternarSeleccion : undefined}
+          favoritos={archivo ? undefined : favoritos}
+          onAlternarFavorito={archivo ? undefined : alternar}
+          seleccion={seleccionando && !archivo ? seleccion : undefined}
+          onAlternarSeleccion={seleccionando && !archivo ? alternarSeleccion : undefined}
         />
       </Stack>
 
@@ -633,7 +678,7 @@ function HaciendaView({
               disabled={!categoriaDestino}
               onClick={confirmarRecategorizar}
             >
-              Cambiar
+              Cambiar categoría
             </Button>
           </Group>
         </Stack>
@@ -687,7 +732,7 @@ function HaciendaView({
               disabled={!destino}
               onClick={confirmarMovida}
             >
-              Mover
+              {seleccion.length === 1 ? 'Mover el animal' : `Mover los ${seleccion.length}`}
             </Button>
           </Group>
         </Stack>

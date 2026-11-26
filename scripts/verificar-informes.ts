@@ -17,6 +17,7 @@ import {
   nombreDeArchivo,
   totalDeActividad,
   totalesDeCaja,
+  descripcionArchivados,
 } from '../src/informes';
 import type { ActividadItem } from '../src/hooks/useActividad';
 import type { MovimientoCaja } from '../src/types';
@@ -175,6 +176,27 @@ console.log('\nDescripción del filtrado');
     actAnimal);
   chequear('la categoría sí va entre los filtros',
     actAnimal.filtros.join() === 'Tipo: Evento', actAnimal.filtros);
+}
+
+console.log('\nArchivados');
+{
+  const vacio = {
+    texto: '', categoria: null, sexo: null, generacion: null, condicion: null,
+    estadoReproductivo: null, calificacion: null, soloFavoritos: false, estado: null,
+  };
+  const sinFiltros = descripcionArchivados(vacio, null);
+  // A diferencia de la hacienda, el archivo se declara SIEMPRE: una planilla de
+  // vendidos leída como la hacienda cuenta animales que ya no están.
+  chequear('el archivo sin filtros igual dice que es el archivo',
+    sinFiltros.filtros.length === 1 && sinFiltros.filtros[0].includes('dados de baja'),
+    sinFiltros.filtros);
+  chequear('el título no dice "Hacienda activa"',
+    !sinFiltros.titulo.includes('Hacienda activa'), sinFiltros.titulo);
+  const conMotivo = descripcionArchivados({ ...vacio, estado: 'VENDIDO', texto: 'tru' }, null);
+  chequear('el motivo de baja se declara',
+    conMotivo.filtros.some((f) => f.startsWith('Motivo de baja:')), conMotivo.filtros);
+  chequear('y los filtros de la hacienda también',
+    conMotivo.filtros.some((f) => f.startsWith('Búsqueda:')), conMotivo.filtros);
 }
 
 console.log('\nNombre del archivo');

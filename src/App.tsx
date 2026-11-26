@@ -24,7 +24,6 @@ import MiCuentaView from './views/MiCuentaView';
 import CrearEstablecimientoView from './views/CrearEstablecimientoView';
 import InicioView from './views/InicioView';
 import HaciendaView from './views/HaciendaView';
-import BajasView from './views/BajasView';
 import LotesView from './views/LotesView';
 import MasivosView from './views/MasivosView';
 import AltaCaballoView from './views/AltaCaballoView';
@@ -50,7 +49,7 @@ import {
   DESTINOS_BLOQUEABLES,
   NAV_ACENTO,
   NAV_COLOR_INACTIVO,
-  VISTAS,
+  nombreDePantalla,
   VISTAS_SIN_SUSCRIPCION,
 } from './navegacion';
 import type { Vista, VistaKey } from './navegacion';
@@ -85,10 +84,11 @@ function App() {
   const [vista, setVista] = useState<VistaKey>('inicio');
   const [refreshKey, setRefreshKey] = useState(0);
   const [caballoId, setCaballoId] = useState<string | null>(null);
-  // A dónde vuelve el botón "Volver" de la ficha. Con el historial de bajas
-  // como vista propia ya no alcanza con mandar siempre a Hacienda: quien entró
-  // desde Bajas espera volver a Bajas, no a una lista donde ese animal no está.
-  const [origenFicha, setOrigenFicha] = useState<Vista>('hacienda');
+  // A dónde vuelve el botón "Volver" de la ficha: quien entró desde los
+  // Archivados espera volver a los Archivados, no a una lista donde ese animal
+  // no está. Es `VistaKey` y no `Vista` justamente por los Archivados, que no
+  // son un destino del navbar.
+  const [origenFicha, setOrigenFicha] = useState<VistaKey>('hacienda');
   // Atajo "Nueva tarea" de Inicio: la agenda se monta con el modal abierto.
   // Se limpia al navegar por la barra para que no reaparezca solo.
   const [agendaConModal, setAgendaConModal] = useState(false);
@@ -136,7 +136,7 @@ function App() {
   };
 
   /** Abre la ficha recordando desde qué listado se entró. */
-  const abrirFicha = (id: string, origen: Vista = 'hacienda') => {
+  const abrirFicha = (id: string, origen: VistaKey = 'hacienda') => {
     setCaballoId(id);
     setOrigenFicha(origen);
     setVista('fichaCaballo');
@@ -238,7 +238,7 @@ function App() {
     );
   }
 
-  const tituloVista = VISTAS[vistaEfectiva as keyof typeof VISTAS]?.label ?? 'CabalData';
+  const tituloVista = nombreDePantalla(vistaEfectiva);
   const variosCampos = establecimientos.length > 1;
 
   // Vacío mientras el plan esté al día: no hay nada bloqueado que mostrar.
@@ -475,7 +475,7 @@ function App() {
             // El enlace dice a DÓNDE vuelve: la ficha se abre desde Hacienda,
             // Bajas, Agenda y Actividad, y un "Volver a Hacienda Activa" fijo
             // mentía en las otras tres.
-            textoVolver={VISTAS[origenFicha].label}
+            textoVolver={nombreDePantalla(origenFicha)}
             onVolver={() => setVista(origenFicha)}
             onBaja={() => {
               setRefreshKey((k) => k + 1);
@@ -505,14 +505,24 @@ function App() {
           ) : (
             <Center py="xl"><Text c="dimmed">Seleccioná un campo.</Text></Center>
           )
-        ) : vistaEfectiva === 'hacienda' ? (
+        ) : vistaEfectiva === 'hacienda' || vistaEfectiva === 'archivados' ? (
           campoId ? (
+            /*
+              La hacienda y sus Archivados son la MISMA vista con otro recorte,
+              como en RodeoControl: se ven, se buscan y se filtran igual, y se
+              pasa de una a la otra con el botón del encabezado. La `key` lleva
+              el modo para que cambiar de uno al otro arranque sin filtros
+              puestos — un filtro de la hacienda activa no tiene por qué seguir
+              puesto en el archivo.
+            */
             <HaciendaView
-              key={`${campoId}-${refreshKey}`}
+              key={`${campoId}-${refreshKey}-${vistaEfectiva}`}
               campoId={campoId!}
               nombreCampo={nombreCampo}
+              archivo={vistaEfectiva === 'archivados'}
+              onCambiarModo={(archivo) => setVista(archivo ? 'archivados' : 'hacienda')}
               onNuevo={() => setVista('altaCaballo')}
-              onVerFicha={(id) => abrirFicha(id)}
+              onVerFicha={(id) => abrirFicha(id, vistaEfectiva)}
               onLlevarAMasivos={llevarAMasivos}
             />
           ) : (
@@ -536,16 +546,6 @@ function App() {
               campoId={campoId}
               onVerFicha={(id) => abrirFicha(id)}
               onLlevarAMasivos={llevarAMasivos}
-            />
-          ) : (
-            <Center py="xl"><Text c="dimmed">Seleccioná un campo.</Text></Center>
-          )
-        ) : vistaEfectiva === 'bajas' ? (
-          campoId ? (
-            <BajasView
-              key={`${campoId}-${refreshKey}`}
-              campoId={campoId}
-              onVerFicha={(id) => abrirFicha(id, 'bajas')}
             />
           ) : (
             <Center py="xl"><Text c="dimmed">Seleccioná un campo.</Text></Center>

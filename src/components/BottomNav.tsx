@@ -7,6 +7,7 @@ import {
   NAV_COLOR_ACTIVO,
   NAV_COLOR_INACTIVO,
   NAV_FONDO_ACTIVO,
+  destinoActivo,
 } from '../navegacion';
 import type { Vista, VistaKey } from '../navegacion';
 import SidebarNav from './SidebarNav';
@@ -87,7 +88,7 @@ function BottomNav({ vista, onNavegar, deshabilitadas = [] }: Props) {
           .map(([clave, v]) => (
             <ItemBarra
               key={clave}
-              activo={vista === clave}
+              activo={destinoActivo(vista) === clave}
               label={v.label}
               labelCorto={v.labelCorto}
               icono={v.icono}

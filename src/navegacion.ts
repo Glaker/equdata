@@ -2,7 +2,6 @@
 // La consumen el sidebar de desktop y el bottom nav de mobile — no duplicar
 // esta lista en ningún componente.
 import {
-  IconArchive,
   IconBuildingWarehouse,
   IconCalendarEvent,
   IconCash,
@@ -18,7 +17,6 @@ import {
 export type Vista =
   | 'inicio'
   | 'hacienda'
-  | 'bajas'
   | 'lotes'
   | 'masivos'
   | 'agenda'
@@ -34,7 +32,29 @@ export type Vista =
  * propósito — se entra por el menú del círculo del header, que es donde todo
  * el mundo la busca; meterla también en el navbar la duplicaba.
  */
-export type VistaKey = Vista | 'altaCaballo' | 'fichaCaballo' | 'miCuenta';
+export type VistaKey = Vista | 'archivados' | 'altaCaballo' | 'fichaCaballo' | 'miCuenta';
+
+/**
+ * Qué destino del navbar queda marcado mientras se está en una pantalla que
+ * NO es un destino.
+ *
+ * Los Archivados viven adentro de Hacienda —se entra por su botón, como en
+ * RodeoControl—, así que mientras se los mira el ítem que se marca es
+ * Hacienda: sin esto el navbar no marcaría nada y el usuario no sabría dónde
+ * está parado.
+ */
+export const destinoActivo = (vista: VistaKey): VistaKey =>
+  vista === 'archivados' ? 'hacienda' : vista;
+
+/**
+ * El nombre de una pantalla para el "Volver a…" de la ficha. Las que son
+ * destinos del navbar dicen su label; los Archivados, el suyo.
+ */
+export const nombreDePantalla = (vista: VistaKey): string => {
+  if (vista === 'archivados') return 'Archivados';
+  if (vista in VISTAS) return VISTAS[vista as Vista].label;
+  return 'CabalData';
+};
 
 export interface DestinoNav {
   /** Label completo, usado en el sidebar de desktop. */
@@ -60,16 +80,11 @@ export const VISTAS: Record<Vista, DestinoNav> = {
     label: 'Hacienda Activa', labelCorto: 'Hacienda',
     seccion: 'EQUINOS', icono: IconHorse, primario: true,
   },
-  // Destino propio, no un filtro adentro de Hacienda: son dos listas que se
-  // miran en momentos distintos (la hacienda, todos los días; las bajas, para
-  // consultar un historial). Con el conmutador adentro de Hacienda, el usuario
-  // podía quedarse en "bajas" sin registrarlo y creer que perdió los animales.
-  // Secundario a propósito: la barra de mobile ya tiene sus 4 primarios y no
-  // banca un quinto sin comerse el ancho de los labels.
-  bajas: {
-    label: 'Historial de Bajas', labelCorto: 'Bajas',
-    seccion: 'EQUINOS', icono: IconArchive, primario: false,
-  },
+  // El Historial de Bajas ya NO es un destino: son los "Archivados" y se entra
+  // desde el botón de Hacienda, con la cantidad a la vista (pedido de Gero,
+  // 26/11/2026, copiando RodeoControl). Se miran poco y le ocupaban un lugar al
+  // menú; lo que evitaba quedarse "parado en bajas sin darse cuenta" ahora lo
+  // hace el título —dice "Archivados"— y el botón grande de volver.
   // Grupos de MANEJO, no de ubicación: por eso está en EQUINOS y no en
   // ESTABLECIMIENTO al lado de Potreros. El potrero es dónde está el animal —y
   // es del campo—; el lote es para qué se lo agrupa, y es del animal.

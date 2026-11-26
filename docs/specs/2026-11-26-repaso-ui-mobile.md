@@ -284,3 +284,37 @@ deliberadamente más simples que en RC (CLAUDE.md lo explica) y no hay que igual
 
 Cada paso cierra con `npx tsc -p tsconfig.app.json --noEmit`, `npm run lint` (sin errores
 nuevos además de los dos de siempre) y una vuelta en el celular.
+
+---
+
+## 6 · Segunda tanda (26/11): Hacienda, Lotes y Agenda con el formato de RodeoControl
+
+Pedido de Gero: "copiá el formato de RodeoControl" para Hacienda (con el Historial de
+Bajas adentro, como Archivados), Lotes y Tareas, con libertad para diseñar.
+
+**Hecho:**
+- **Hacienda** — encabezado de RC (título + cantidad grande, Archivados · Excel ·
+  Seleccionar · Nuevo animal), filtros a la vista con rótulo en escritorio y en una
+  ventana en el celular, **tabla** (`Planilla` sin banda) desde 75em y tarjetas abajo,
+  vacíos de RC. El Historial de Bajas dejó de ser destino del navbar: es
+  **Archivados**, la misma vista con otro recorte, y su Excel se declara siempre como
+  archivo. Se fueron las cuatro tarjetas de conteo de Bajas.
+- **Lotes** — tarjetas con ubicación, cantidad y último evento (naranja si pasaron 30
+  días o nunca hubo), buscador y orden por actividad, tarjeta punteada de "Nuevo lote".
+  En la ficha: encabezado de RC, "Registrar evento al lote", editar y borrar en
+  "Opciones", y el modo "Quitar" en rojo claro con instrucciones.
+- **Agenda** — la sección 4 de este plan, con estas decisiones de la 4.5:
+  1. **La tira de días se fue**, y también el selector de período y la casilla de
+     pendientes: las secciones y "Hechas" plegadas los reemplazan.
+  2. **"Aviso previo" se sacó del formulario**: las nuevas van con 3 días (el valor que
+     ya tenían por defecto) y las viejas conservan el suyo al editarlas.
+  3. **"Tipo" se sacó del formulario**: las tareas viejas que lo tienen lo siguen
+     mostrando como etiqueta y lo conservan al editarlas.
+  4. **Vínculo a potrero o lote: NO** — necesita migración; queda "¿Es sobre un animal?".
+
+**Quedó pendiente de esta tanda:**
+- Si se quiere el vínculo de tareas a potrero/lote (4.5.4), es una migración
+  (`agenda.potrero_id`, `agenda.lote_id`, `ON DELETE SET NULL`, RLS y grants).
+- `DIAS_SIN_EVENTOS_LOTE` (30) es un supuesto, como los plazos de sanidad.
+- No se probó un lote CON animales en el navegador: el campo de prueba no tiene ninguno
+  asignado y no se tocaron datos para probarlo.

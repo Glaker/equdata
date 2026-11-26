@@ -124,3 +124,105 @@ export const erroresLote = (
   );
   return repetido ? { nombre: 'Ya hay un lote con ese nombre.' } : {};
 };
+
+// ---------------------------------------------------------------------------
+// La tarjeta del lote (formato de RodeoControl, 26/11/2026)
+// ---------------------------------------------------------------------------
+
+/**
+ * Días sin ningún evento a partir de los cuales la tarjeta del lote avisa.
+ *
+ * SUPUESTO A CONFIRMAR, igual que `DIAS_SIN_LABORES` del potrero y los plazos
+ * de sanidad: es el mismo número que usa RodeoControl. El aviso es TEXTO +
+ * color, nunca sólo color.
+ */
+export const DIAS_SIN_EVENTOS_LOTE = 30;
+
+/**
+ * Dónde está parado el lote, en pocas palabras, para la tarjeta.
+ *
+ * Un potrero → su nombre. Varios → el que tiene más animales "y otros": la
+ * tarjeta tiene un renglón, y el detalle de cuántos potreros lo dice
+ * `textoResumenLote` en la ficha. Ninguno → `null`, y la tarjeta dice "Sin
+ * potrero asignado" — no se inventa un lugar.
+ *
+ * El nombre sale del join (`caballo.potrero.nombre`), no de una lista aparte:
+ * si al potrero le cambian el nombre, la tarjeta lo dice bien sola.
+ */
+export const ubicacionDeLote = (propios: Caballo[]): string | null => {
+  const porPotrero = new Map<string, { nombre: string; cuantos: number }>();
+  for (const c of propios) {
+    if (!c.potrero_id) continue;
+    const previo = porPotrero.get(c.potrero_id);
+    porPotrero.set(c.potrero_id, {
+      nombre: c.potrero?.nombre ?? previo?.nombre ?? 'Potrero',
+      cuantos: (previo?.cuantos ?? 0) + 1,
+    });
+  }
+  if (porPotrero.size === 0) return null;
+  // Desempata por nombre: con el mismo conteo, el resultado no puede depender
+  // del orden en que vinieron los animales.
+  const [mayor] = [...porPotrero.values()].sort(
+    (a, b) => b.cuantos - a.cuantos || a.nombre.localeCompare(b.nombre, 'es'),
+  );
+  return porPotrero.size === 1 ? mayor.nombre : `${mayor.nombre} y otros`;
+};
+
+/** Lo mínimo de un evento que necesita la tarjeta del lote. */
+export interface EventoDeAnimal {
+  caballoId?: string | null;
+  /** `YYYY-MM-DD`, el día que pasó (no cuándo se cargó). */
+  fecha: string;
+  /** El tipo de evento (`VACUNACION`, `PARTO`…). */
+  etiqueta: string;
+}
+
+/**
+ * El último evento registrado a CUALQUIERA de los animales del lote.
+ *
+ * Es lo que contesta "¿hace cuánto que no se trabaja este grupo?". Acá no hay
+ * eventos propios del lote —como en RodeoControl— porque el evento se registra
+ * en cada animal (Masivos), así que el último del lote es el último de sus
+ * animales. `null` si ninguno tiene nada: eso NO es "hace 0 días".
+ */
+export const ultimoEventoDeLote = (
+  propios: Caballo[],
+  eventos: EventoDeAnimal[],
+): { fecha: string; etiqueta: string } | null => {
+  const ids = new Set(propios.map((c) => c.id));
+  let ultimo: { fecha: string; etiqueta: string } | null = null;
+  for (const e of eventos) {
+    if (!e.caballoId || !ids.has(e.caballoId)) continue;
+    const fecha = e.fecha.slice(0, 10);
+    if (!ultimo || fecha > ultimo.fecha) ultimo = { fecha, etiqueta: e.etiqueta };
+  }
+  return ultimo;
+};
+
+/** Días enteros entre dos fechas `YYYY-MM-DD`, sin pasar por la zona horaria. */
+export const diasEntreFechas = (desde: string, hasta: string): number => {
+  const utc = (iso: string) => {
+    const [a, m, d] = iso.slice(0, 10).split('-').map(Number);
+    return Date.UTC(a, m - 1, d);
+  };
+  return Math.round((utc(hasta) - utc(desde)) / 86_400_000);
+};
+
+export type OrdenLotes = 'RECIENTE' | 'VIEJO';
+
+/**
+ * Ordena por ACTIVIDAD: cuánto hace del último evento.
+ *
+ * El lote donde nunca se registró nada cuenta como el MÁS VIEJO de todos, no
+ * como el más nuevo — misma regla que el potrero sin labores. Con el mismo
+ * día, por nombre, para que el orden no baile entre una carga y otra.
+ */
+export const ordenarPorActividad = <T extends { nombre: string; ultimaFecha: string | null }>(
+  lotes: T[],
+  orden: OrdenLotes,
+): T[] => [...lotes].sort((a, b) => {
+  const fa = a.ultimaFecha ?? '';
+  const fb = b.ultimaFecha ?? '';
+  if (fa !== fb) return orden === 'RECIENTE' ? fb.localeCompare(fa) : fa.localeCompare(fb);
+  return a.nombre.localeCompare(b.nombre, 'es');
+});
