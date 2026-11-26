@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import {
   ActionIcon,
   Badge,
+  Box,
   Button,
   Center,
   Checkbox,
@@ -12,7 +13,6 @@ import {
   Modal,
   Paper,
   Select,
-  SimpleGrid,
   Stack,
   Table,
   Text,
@@ -22,6 +22,8 @@ import {
 import {
   IconAdjustmentsHorizontal,
   IconArrowsSort,
+  IconChevronDown,
+  IconChevronUp,
   IconFilterOff,
   IconMapPin,
   IconSearch,
@@ -400,6 +402,13 @@ function ListadoCaballos({
   // filtros, y contarlo acá haría que el botón diga "Filtros (1)" y adentro no
   // haya ninguno puesto. Ya tiene su propia señal: el botón de orden en dorado.
   const filtrosPuestos = contarFiltros(criterios) - (criterios.soloFavoritos ? 1 : 0);
+  // Los filtros del segundo renglón de escritorio que están puestos.
+  const extrasPuestos = [
+    criterios.potreroId, criterios.calificacion, criterios.sexo, criterios.generacion,
+  ].filter((v) => v !== null).length;
+  // Arranca abierto si ya hay alguno puesto: plegado, lo primero que se ve de
+  // la lista sería un recorte sin el filtro que lo explica.
+  const [masFiltros, setMasFiltros] = useState(extrasPuestos > 0);
   const conFavoritos = favoritos !== undefined && onAlternarFavorito !== undefined;
   const enSeleccion = seleccion !== undefined && onAlternarSeleccion !== undefined;
 
@@ -443,8 +452,12 @@ function ListadoCaballos({
     calificación · sexo · generación. En el archivo, "Motivo de baja" ocupa el
     lugar de la condición: las dos dicen en qué estado está el animal y ninguna
     vista muestra las dos.
+
+    Van partidos en dos: los tres primeros comparten el renglón del buscador
+    en escritorio y los otros cuatro quedan en un segundo renglón PLEGADO
+    ("Más filtros"). En la ventana del celular van los siete seguidos.
   */
-  const filtros = (
+  const filtrosPrincipales = (
     <>
       <Select
         label="Categoría"
@@ -499,6 +512,12 @@ function ListadoCaballos({
           v as EstadoReproductivo | typeof SIN_REGISTRO | null,
         )}
       />
+    </>
+  );
+
+  /* Los otros cuatro: en escritorio van en el segundo renglón, plegado. */
+  const filtrosExtra = (
+    <>
       <Select
         label="Potrero"
         placeholder="Todos"
@@ -781,19 +800,44 @@ function ListadoCaballos({
           </Group>
         ) : (
           /*
-            Escritorio: los filtros A LA VISTA, con su rótulo, como en
-            RodeoControl. Ocho controles en cuatro columnas: dos renglones que
-            se leen de una sin abrir nada. El orden queda a la derecha, centrado
-            contra los dos renglones: no es un filtro —no recorta la lista— y
-            adentro de la grilla se leería como uno más.
+            Escritorio: el buscador y los tres primeros filtros A LA VISTA,
+            con su rótulo, y los otros cuatro en un segundo renglón que se
+            despliega con "Más filtros" (pedido de Gero, 26/11/2026). Es una
+            grilla de cinco columnas —cuatro iguales y una para los botones—
+            para que el segundo renglón quede alineado debajo del primero.
+
+            Plegado, un filtro del segundo renglón no se ve: por eso el botón
+            lleva el CONTADOR de los que hay puestos ahí y se pinta LLENO,
+            las mismas señales que el botón "Filtros" del celular.
           */
-          <Group gap="sm" wrap="nowrap" align="center">
-            <SimpleGrid cols={4} spacing="xs" verticalSpacing="xs" style={{ flex: 1 }}>
-              {buscador(true)}
-              {filtros}
-            </SimpleGrid>
-            {botonOrden}
-          </Group>
+          <Box
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(4, minmax(0, 1fr)) auto',
+              gap: 'var(--mantine-spacing-xs)',
+              alignItems: 'end',
+            }}
+          >
+            {buscador(true)}
+            {filtrosPrincipales}
+            <Group gap="xs" wrap="nowrap">
+              <Button
+                variant={!masFiltros && extrasPuestos > 0 ? 'filled' : 'default'}
+                rightSection={masFiltros ? <IconChevronUp size={18} /> : <IconChevronDown size={18} />}
+                onClick={() => setMasFiltros((v) => !v)}
+                aria-expanded={masFiltros}
+                // Ancho fijo: "Más filtros" y "Menos filtros" miden distinto, y
+                // sin esto toda la grilla se corre al desplegar.
+                miw={170}
+              >
+                {masFiltros
+                  ? 'Menos filtros'
+                  : extrasPuestos > 0 ? `Más filtros (${extrasPuestos})` : 'Más filtros'}
+              </Button>
+              {botonOrden}
+            </Group>
+            {masFiltros && filtrosExtra}
+          </Box>
         )}
       </Paper>
       )}
@@ -931,7 +975,8 @@ function ListadoCaballos({
         centered
       >
         <Stack gap="sm">
-          {filtros}
+          {filtrosPrincipales}
+          {filtrosExtra}
           {/* Apilados y a lo ancho: lado a lado, en 360px los dos textos se
               cortaban ("Quitar filt", "Ver 2 animal"). El que cierra va
               primero, que es el que se busca al terminar de elegir. */}
