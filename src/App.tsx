@@ -472,6 +472,10 @@ function App() {
             caballoId={caballoId}
             campoId={campoId!}
             nombreCampo={nombreCampo}
+            // El enlace dice a DÓNDE vuelve: la ficha se abre desde Hacienda,
+            // Bajas, Agenda y Actividad, y un "Volver a Hacienda Activa" fijo
+            // mentía en las otras tres.
+            textoVolver={VISTAS[origenFicha].label}
             onVolver={() => setVista(origenFicha)}
             onBaja={() => {
               setRefreshKey((k) => k + 1);

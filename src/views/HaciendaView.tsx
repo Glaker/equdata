@@ -82,6 +82,16 @@ function HaciendaView({
   // celular. Ver el comentario de `ListadoCaballos` sobre por qué no va en un
   // efecto.
   const enCelular = useMediaQuery('(max-width: 48em)', false, { getInitialValueInEffect: false });
+  /*
+    Encabezado y barra de selección COMPACTOS hasta 62em, no hasta 48em.
+
+    Entre esos dos cortes la app ya muestra el sidebar (300px) y a la vista le
+    quedan 430-660px. Ahí "Seleccionar · Nuevo animal · Generar Excel" y los
+    cuatro botones de la selección iban en grupos que no se parten, y la página
+    entera llegaba a ~1080px de ancho (medido a 774px de ventana). Es el mismo
+    62em con el que la lista pasa a tarjetas.
+  */
+  const compacto = useMediaQuery('(max-width: 62em)', false, { getInitialValueInEffect: false });
 
   // Los criterios y el orden viven acá y no dentro del listado porque el
   // informe necesita exactamente la lista que se está viendo: si el filtrado
@@ -313,7 +323,7 @@ function HaciendaView({
   return (
     <>
       <Stack gap="md">
-        {enCelular ? (
+        {compacto ? (
           /*
             En 360px el título, el conteo y dos botones no entran en una línea:
             se partían en varios renglones con anchos distintos y "Generar
@@ -451,7 +461,7 @@ function HaciendaView({
                 scrollea para seguir marcando. El menú deja la barra en una
                 línea: el conteo, "Acciones" y la X de salir.
               */}
-              {enCelular ? (
+              {compacto ? (
                 <Group gap="xs" wrap="nowrap">
                   <Menu shadow="md" position="bottom-end" withArrow>
                     <Menu.Target>
@@ -496,7 +506,10 @@ function HaciendaView({
                   </ActionIcon>
                 </Group>
               ) : (
-              <Group gap="sm" wrap="nowrap">
+              // `wrap` y no `nowrap`: los cuatro miden ~680px y justo arriba de
+              // 62em a la vista le quedan ~660. Partidos en dos renglones se
+              // leen bien; sin partirse, empujaban la página afuera.
+              <Group gap="sm" wrap="wrap" justify="flex-end">
                 <Button
                   leftSection={<IconMapPin size={18} />}
                   disabled={seleccion.length === 0}

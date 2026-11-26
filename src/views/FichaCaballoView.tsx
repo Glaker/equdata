@@ -30,7 +30,6 @@ import {
   IconCalendarEvent,
   IconChartBar,
   IconCheck,
-  IconChevronRight,
   IconClock,
   IconClockHour4,
   IconDownload,
@@ -100,6 +99,8 @@ interface Props {
   campoId: string;
   /** Va impreso en el encabezado del PDF de la ficha. */
   nombreCampo: string;
+  /** Nombre de la pantalla a la que vuelve el enlace de arriba. */
+  textoVolver: string;
   onVolver: () => void;
   onBaja: () => void;
 }
@@ -206,7 +207,9 @@ function Dato({ rotulo, children }: { rotulo: string; children: ReactNode }) {
   );
 }
 
-function FichaCaballoView({ caballoId, campoId, nombreCampo, onVolver, onBaja }: Props) {
+function FichaCaballoView({
+  caballoId, campoId, nombreCampo, textoVolver, onVolver, onBaja,
+}: Props) {
   const { caballos, loading, fetchCaballos } = useCaballos();
   const {
     eventos, loading: loadingEventos, fetchEventos, addEvento,
@@ -225,6 +228,12 @@ function FichaCaballoView({ caballoId, campoId, nombreCampo, onVolver, onBaja }:
   // la ficha no se dibuje una vez en escritorio y salte a la versión de
   // celular.
   const enCelular = useMediaQuery('(max-width: 48em)', false, { getInitialValueInEffect: false });
+  // El encabezado se apila hasta 62em y no hasta 48em: entre esos dos cortes
+  // el sidebar ya se llevó 300px y la columna de la ficha queda en ~400px. Con
+  // el nombre, los badges, tres menús y "Editar" en una línea, los menús
+  // terminaban uno debajo del otro. Es el mismo 62em con el que Inicio y
+  // Masivos deciden que no entran dos cosas lado a lado.
+  const encabezadoApilado = useMediaQuery('(max-width: 62em)', false, { getInitialValueInEffect: false });
 
   useEffect(() => {
     void fetchCaballos(campoId);
@@ -586,6 +595,174 @@ function FichaCaballoView({ caballoId, campoId, nombreCampo, onVolver, onBaja }:
   const badgesEstado = badgesDeEstado(caballo);
   const condicionesActuales = ordenarCondiciones(caballo.condiciones);
 
+  // Uno por condición, o uno solo con el estado si no hay ninguna. Van TODOS:
+  // es la pantalla del animal, el lugar donde el dato completo tiene que estar.
+  // El punto de color queda sólo en el primero — repetido en cada badge, tres
+  // puntos seguidos se leen como una lista con viñetas y no como estados.
+  const badgesNodo = badgesEstado.map((b, i) => (
+    <Badge
+      key={b.texto}
+      color={b.color}
+      variant="light"
+      size="lg"
+      leftSection={i === 0 ? (
+        <Box w={8} h={8} bg={`${b.color}.6`} style={{ borderRadius: '50%' }} />
+      ) : undefined}
+    >
+      {b.texto}
+    </Badge>
+  ));
+
+  /**
+   * El botón que abre cada menú de corrección.
+   *
+   * Uno solo para los tres menús, con dos formas: en escritorio es chico y
+   * discreto al lado del nombre; en el celular es un botón de 44px a media
+   * pantalla, que es lo mínimo que se le acierta con el dedo. Con texto
+   * siempre, nunca un ícono suelto (regla 1.1 de la skill).
+   */
+  const botonCorreccion = (icono: ReactNode, texto: string) => (encabezadoApilado ? (
+    <Button variant="default" fullWidth leftSection={icono} px="xs">
+      {texto}
+    </Button>
+  ) : (
+    <Button variant="subtle" size="compact-sm" color="gray" leftSection={icono}>
+      {texto}
+    </Button>
+  ));
+
+  // Corrección a mano de la condición. Sólo para animales que siguen en el
+  // campo: en uno vendido o muerto el badge dice el motivo de la baja y
+  // marcarlo enfermo no significa nada.
+  const menuCondicion = activo ? (
+    <Menu shadow="md" width={240} position="bottom-start">
+      <Menu.Target>
+        {botonCorreccion(<IconVaccine size={16} />, 'Condición')}
+      </Menu.Target>
+      <Menu.Dropdown>
+        {/* Lo dice sin vueltas: esto NO deja rastro. Lo que se lee dentro de
+            seis meses es el historial de eventos. */}
+        <Menu.Label>Corrección manual (no queda en el historial)</Menu.Label>
+        {/* Casillas, NO opciones excluyentes: un animal puede estar enfermo y
+            lesionado a la vez, así que tildar una no puede destildar las otras.
+            `closeMenuOnClick={false}` para poder tildar dos seguidas sin
+            reabrirlo. */}
+        {CONDICIONES_MANUALES.map((c) => {
+          const puesta = condicionesActuales.includes(c);
+          return (
+            <Menu.Item
+              key={c}
+              closeMenuOnClick={false}
+              leftSection={puesta ? <IconCheck size={16} /> : <Box w={16} h={16} />}
+              onClick={() => alternarCondicion(c)}
+            >
+              {LABEL_CONDICION[c]}
+            </Menu.Item>
+          );
+        })}
+        <Menu.Divider />
+        <Menu.Item
+          disabled={condicionesActuales.length === 0}
+          onClick={() => void guardarCondiciones([])}
+        >
+          Quitar todas
+        </Menu.Item>
+      </Menu.Dropdown>
+    </Menu>
+  ) : null;
+
+  // Estado reproductivo: sólo hembras y sólo si sigue en el campo. En un macho
+  // el menú no existe, no aparece deshabilitado — un control apagado invita a
+  // preguntarse qué falta para encenderlo, y acá no falta nada: no aplica.
+  const menuReproductivo = activo && caballo.sexo === 'HEMBRA' ? (
+    <Menu shadow="md" width={260} position="bottom-start">
+      <Menu.Target>
+        {/* "Reproductivo" a secas en el celular: "Estado reproductivo" no entra
+            en media pantalla y se cortaba en "Estado repr…". */}
+        {botonCorreccion(
+          <IconHeartbeat size={16} />,
+          encabezadoApilado ? 'Reproductivo' : 'Estado reproductivo',
+        )}
+      </Menu.Target>
+      <Menu.Dropdown>
+        <Menu.Label>Corrección manual (no queda en el historial)</Menu.Label>
+        {/* EXCLUYENTES, a diferencia de las condiciones: una yegua no puede
+            estar vacía y preñada a la vez. Por eso son opciones y no casillas,
+            y por eso el menú se cierra al elegir. */}
+        {ESTADOS_REPRODUCTIVOS_MANUALES.map((e) => (
+          <Menu.Item
+            key={e}
+            leftSection={caballo.estado_reproductivo === e
+              ? <IconCheck size={16} />
+              : <Box w={16} h={16} />}
+            onClick={() => void guardarEstadoReproductivo(e)}
+          >
+            {LABEL_ESTADO_REPRODUCTIVO[e]}
+          </Menu.Item>
+        ))}
+        <Menu.Divider />
+        {/* Volver a "no se sabe" es una corrección legítima —se cargó un tacto
+            que no era— y NO es lo mismo que declararla vacía. */}
+        <Menu.Item
+          disabled={caballo.estado_reproductivo == null}
+          onClick={() => void guardarEstadoReproductivo(null)}
+        >
+          Sin registro
+        </Menu.Item>
+      </Menu.Dropdown>
+    </Menu>
+  ) : null;
+
+  // Categoría. Para las de adulto éste es el camino NORMAL; para las de cría,
+  // una corrección. El menú los separa y lo dice.
+  const menuCategoria = activo ? (
+    <Menu shadow="md" width={280} position="bottom-start">
+      <Menu.Target>
+        {botonCorreccion(<IconArrowsExchange size={16} />, 'Categoría')}
+      </Menu.Target>
+      <Menu.Dropdown>
+        <Menu.Label>Adultos</Menu.Label>
+        {CATEGORIAS_ADULTO.map((c) => (
+          <Menu.Item
+            key={c}
+            leftSection={caballo.categoria === c ? <IconCheck size={16} /> : <Box w={16} h={16} />}
+            onClick={() => void guardarCategoria(c)}
+          >
+            {LABEL_CATEGORIA[c]}
+          </Menu.Item>
+        ))}
+        <Menu.Divider />
+        {/* Lo normal para una cría es registrar el evento —el destete, la
+            doma—, que además queda en el historial. Esto es el escape para
+            cuando nadie lo cargó. */}
+        <Menu.Label>Cría · lo normal es registrar el evento</Menu.Label>
+        {CATEGORIAS_CRIA.map((c) => (
+          <Menu.Item
+            key={c}
+            leftSection={caballo.categoria === c ? <IconCheck size={16} /> : <Box w={16} h={16} />}
+            onClick={() => void guardarCategoria(c)}
+          >
+            {LABEL_CATEGORIA[c]}
+          </Menu.Item>
+        ))}
+      </Menu.Dropdown>
+    </Menu>
+  ) : null;
+
+  // Disponible también para animales dados de baja: corregir un microchip mal
+  // cargado sigue siendo válido después de la venta.
+  const botonEditar = (
+    <Button
+      variant="default"
+      leftSection={<IconPencil size={18} />}
+      onClick={() => setEditando(true)}
+      fullWidth={encabezadoApilado}
+      style={{ flexShrink: 0 }}
+    >
+      Editar
+    </Button>
+  );
+
   /** Las dos prácticas de sanidad, que se dibujan igual. */
   const practicas = [
     { tipo: 'VACUNACION' as const, estado: vacunacion },
@@ -594,199 +771,71 @@ function FichaCaballoView({ caballoId, campoId, nombreCampo, onVolver, onBaja }:
 
   return (
     <>
-      <Stack gap="md" p="md" maw={1280} mx="auto">
+      {/* Sin padding propio en el celular: el `AppShell.Main` ya pone 16px por
+          lado, y sumándole otros 16 la ficha quedaba en ~296px útiles de 360. */}
+      <Stack gap="md" p={{ base: 0, sm: 'md' }} maw={1280} mx="auto">
         <Anchor component="button" type="button" onClick={onVolver} c="marino.6" fw={500} ta="left">
           <Group gap={6} wrap="nowrap">
             <IconArrowLeft size={18} />
-            <span>Volver a Hacienda Activa</span>
+            <span>Volver a {textoVolver}</span>
           </Group>
         </Anchor>
 
-        <Group justify="space-between" align="center" wrap="wrap" gap="sm">
-          <Group gap="sm" align="center" wrap="nowrap">
-            <Title order={1} fz="2rem" lh={1.1}>{caballo.nombre}</Title>
-            {/* Uno por condición, o uno solo con el estado si no hay ninguna.
-                Van TODOS: es la pantalla del animal, el lugar donde el dato
-                completo tiene que estar. El punto de color queda sólo en el
-                primero — repetido en cada badge, tres puntos seguidos se leen
-                como una lista con viñetas y no como estados. */}
-            {badgesEstado.map((b, i) => (
-              <Badge
-                key={b.texto}
-                color={b.color}
-                variant="light"
-                size="lg"
-                leftSection={i === 0 ? (
-                  <Box
-                    w={8}
-                    h={8}
-                    bg={`${b.color}.6`}
-                    style={{ borderRadius: '50%' }}
-                  />
-                ) : undefined}
-              >
-                {b.texto}
-              </Badge>
-            ))}
+        {/*
+          Encabezado: nombre, badges y acciones.
 
-            {/* Corrección a mano de la condición. Sólo para animales que siguen
-                en el campo: en uno vendido o muerto el badge dice el motivo de
-                la baja y marcarlo enfermo no significa nada.
-                Con texto y no un ícono suelto (regla 1.1 de la skill): el
-                ícono solo tiene permiso únicamente en el header de la app. */}
-            {activo && (
-              <Menu shadow="md" width={240} position="bottom-start">
-                <Menu.Target>
-                  <Button
-                    variant="subtle"
-                    size="compact-sm"
-                    color="gray"
-                    leftSection={<IconVaccine size={16} />}
-                  >
-                    Condición
-                  </Button>
-                </Menu.Target>
-                <Menu.Dropdown>
-                  {/* Lo dice sin vueltas: esto NO deja rastro. Lo que se lee
-                      dentro de seis meses es el historial de eventos. */}
-                  <Menu.Label>Corrección manual (no queda en el historial)</Menu.Label>
-                  {/* Casillas, NO opciones excluyentes: un animal puede estar
-                      preñado y enfermo a la vez, así que tildar una no puede
-                      destildar las otras. El tilde a la izquierda dice cuáles
-                      están puestas sin tener que cerrar el menú y mirar los
-                      badges. `closeOnItemClick={false}` para poder tildar dos
-                      seguidas sin reabrirlo. */}
-                  {CONDICIONES_MANUALES
-                    .map((c) => {
-                      const puesta = condicionesActuales.includes(c);
-                      return (
-                        <Menu.Item
-                          key={c}
-                          closeMenuOnClick={false}
-                          leftSection={puesta
-                            ? <IconCheck size={16} />
-                            : <Box w={16} h={16} />}
-                          onClick={() => alternarCondicion(c)}
-                        >
-                          {LABEL_CONDICION[c]}
-                        </Menu.Item>
-                      );
-                    })}
-                  <Menu.Divider />
-                  <Menu.Item
-                    disabled={condicionesActuales.length === 0}
-                    onClick={() => void guardarCondiciones([])}
-                  >
-                    Quitar todas
-                  </Menu.Item>
-                </Menu.Dropdown>
-              </Menu>
-            )}
+          En ESCRITORIO va todo en una línea —nombre, badges y los menús de
+          corrección— con "Editar" contra el borde derecho. El grupo de la
+          izquierda se PARTE (`wrap`): con `nowrap`, en un ancho intermedio los
+          tres menús empujaban la página entera más allá del borde.
 
-            {/* Estado reproductivo: sólo hembras y sólo si sigue en el campo.
-                En un macho el menú no existe, no aparece deshabilitado — un
-                control apagado invita a preguntarse qué falta para encenderlo,
-                y acá no falta nada: no aplica. */}
-            {activo && caballo.sexo === 'HEMBRA' && (
-              <Menu shadow="md" width={260} position="bottom-start">
-                <Menu.Target>
-                  <Button
-                    variant="subtle"
-                    size="compact-sm"
-                    color="gray"
-                    leftSection={<IconHeartbeat size={16} />}
-                  >
-                    Estado reproductivo
-                  </Button>
-                </Menu.Target>
-                <Menu.Dropdown>
-                  <Menu.Label>Corrección manual (no queda en el historial)</Menu.Label>
-                  {/* EXCLUYENTES, a diferencia de las condiciones: una yegua no
-                      puede estar vacía y preñada a la vez. Por eso son opciones
-                      y no casillas, y por eso el menú se cierra al elegir. */}
-                  {ESTADOS_REPRODUCTIVOS_MANUALES.map((e) => (
-                    <Menu.Item
-                      key={e}
-                      leftSection={caballo.estado_reproductivo === e
-                        ? <IconCheck size={16} />
-                        : <Box w={16} h={16} />}
-                      onClick={() => void guardarEstadoReproductivo(e)}
-                    >
-                      {LABEL_ESTADO_REPRODUCTIVO[e]}
-                    </Menu.Item>
-                  ))}
-                  <Menu.Divider />
-                  {/* Volver a "no se sabe" es una corrección legítima —se cargó
-                      un tacto que no era— y NO es lo mismo que declararla
-                      vacía. Sin esta opción, un error de carga no tenía vuelta
-                      atrás salvo afirmando algo falso. */}
-                  <Menu.Item
-                    disabled={caballo.estado_reproductivo == null}
-                    onClick={() => void guardarEstadoReproductivo(null)}
-                  >
-                    Sin registro
-                  </Menu.Item>
-                </Menu.Dropdown>
-              </Menu>
-            )}
-
-            {/* Categoría. Para las de adulto éste es el camino NORMAL; para las
-                de cría, una corrección. El menú los separa y lo dice. */}
-            {activo && (
-              <Menu shadow="md" width={280} position="bottom-start">
-                <Menu.Target>
-                  <Button
-                    variant="subtle"
-                    size="compact-sm"
-                    color="gray"
-                    leftSection={<IconArrowsExchange size={16} />}
-                  >
-                    Categoría
-                  </Button>
-                </Menu.Target>
-                <Menu.Dropdown>
-                  <Menu.Label>Adultos</Menu.Label>
-                  {CATEGORIAS_ADULTO.map((c) => (
-                    <Menu.Item
-                      key={c}
-                      leftSection={caballo.categoria === c
-                        ? <IconCheck size={16} />
-                        : <Box w={16} h={16} />}
-                      onClick={() => void guardarCategoria(c)}
-                    >
-                      {LABEL_CATEGORIA[c]}
-                    </Menu.Item>
-                  ))}
-                  <Menu.Divider />
-                  {/* Lo normal para una cría es registrar el evento —el destete,
-                      la doma—, que además queda en el historial. Esto es el
-                      escape para cuando nadie lo cargó. */}
-                  <Menu.Label>Cría · lo normal es registrar el evento</Menu.Label>
-                  {CATEGORIAS_CRIA.map((c) => (
-                    <Menu.Item
-                      key={c}
-                      leftSection={caballo.categoria === c
-                        ? <IconCheck size={16} />
-                        : <Box w={16} h={16} />}
-                      onClick={() => void guardarCategoria(c)}
-                    >
-                      {LABEL_CATEGORIA[c]}
-                    </Menu.Item>
-                  ))}
-                </Menu.Dropdown>
-              </Menu>
-            )}
+          En el CELULAR eso no entra de ninguna forma: eran nombre + dos badges
+          + tres botones en 360px, y como el grupo no se partía, la ficha
+          entera quedaba más ancha que la pantalla —header cortado, scroll de
+          costado, el croquis afuera—. Ahí va en tres pisos: el nombre solo,
+          los badges abajo, y las acciones en una grilla de dos columnas con
+          botones de 44px. Los menús de escritorio son `compact-sm` (26px):
+          con el dedo, a campo, no se le pega.
+        */}
+        {encabezadoApilado ? (
+          <Stack gap="sm">
+            <Title
+              order={1}
+              fz={enCelular ? '1.6rem' : '2rem'}
+              lh={1.15}
+              // Un nombre largo ("LAC Evangelista del Sur") se parte en vez de
+              // estirar la pantalla.
+              style={{ overflowWrap: 'anywhere' }}
+            >
+              {caballo.nombre}
+            </Title>
+            <Group gap="xs" wrap="wrap">{badgesNodo}</Group>
+            {/* De a dos; en un animal dado de baja sólo queda "Editar" y va a
+                lo ancho, no en media columna con un hueco al lado. */}
+            <SimpleGrid cols={activo ? 2 : 1} spacing="xs">
+              {menuCondicion}
+              {menuCategoria}
+              {menuReproductivo}
+              {botonEditar}
+            </SimpleGrid>
+          </Stack>
+        ) : (
+          <Group justify="space-between" align="center" wrap="nowrap" gap="sm">
+            {/* `flex: 1`: sin esto el grupo se achica al mínimo y, en un ancho
+                intermedio (una notebook chica con el sidebar), los tres menús
+                quedaban uno debajo del otro en vez de repartirse la línea. */}
+            <Group gap="sm" align="center" wrap="wrap" style={{ minWidth: 0, flex: 1 }}>
+              <Title order={1} fz="2rem" lh={1.1} style={{ overflowWrap: 'anywhere' }}>
+                {caballo.nombre}
+              </Title>
+              {badgesNodo}
+              {menuCondicion}
+              {menuReproductivo}
+              {menuCategoria}
+            </Group>
+            {botonEditar}
           </Group>
-          {/* Disponible también para animales dados de baja: corregir un
-              microchip mal cargado sigue siendo válido después de la venta. */}
-          <Button
-            variant="default"
-            leftSection={<IconPencil size={18} />}
-            onClick={() => setEditando(true)}
-          >
-            Editar
-          </Button>
-        </Group>
+        )}
 
         {/* Dos columnas en escritorio: a la izquierda lo que se lee en detalle,
             a la derecha la identidad visual y las cifras al golpe. En mobile se
@@ -1167,11 +1216,10 @@ function FichaCaballoView({ caballoId, campoId, nombreCampo, onVolver, onBaja }:
                             )}
                               </>
                             )}
-                            <IconChevronRight
-                              size={18}
-                              color="var(--mantine-color-gray-5)"
-                              style={{ flexShrink: 0, alignSelf: 'center' }}
-                            />
+                            {/* Sin flecha al final: la fila no abre nada, y
+                                una flecha promete un destino. En el Registro
+                                de actividad la flecha marca justamente las
+                                filas que SÍ llevan a algún lado. */}
                           </Group>
                         </Box>
                       );
@@ -1199,6 +1247,44 @@ function FichaCaballoView({ caballoId, campoId, nombreCampo, onVolver, onBaja }:
                     violeta = lo que viene). El texto va en el tono 8 del mismo
                     color porque sobre un fondo teñido `dimmed` cae por debajo
                     del piso de contraste de 4.5:1. */}
+                {enCelular ? (
+                  /* En el celular las tres van APILADAS, una por renglón:
+                     ícono, rótulo y cifra a la derecha. En tres columnas cada
+                     tarjeta quedaba en ~95px y la fecha de la próxima tarea
+                     —que no se parte a propósito— se salía de la caja. */
+                  <Stack gap="xs" mt="sm">
+                    {TILES_RESUMEN(resumen).map((t) => (
+                      <Group
+                        key={t.rotulo}
+                        bg={`${t.color}.0`}
+                        px="sm"
+                        py="xs"
+                        gap="sm"
+                        wrap="nowrap"
+                        style={{
+                          border: `1px solid var(--mantine-color-${t.color}-2)`,
+                          borderRadius: 'var(--mantine-radius-lg)',
+                        }}
+                      >
+                        <ThemeIcon variant="filled" color={`${t.color}.6`} size={36} radius="md">
+                          {t.icono}
+                        </ThemeIcon>
+                        <Text size="sm" fw={500} c={`${t.color}.8`} style={{ flex: 1, minWidth: 0 }}>
+                          {t.rotulo}
+                        </Text>
+                        <Text
+                          fz={t.chico ? '1rem' : '1.5rem'}
+                          fw={700}
+                          lh={1.15}
+                          c={`${t.color}.8`}
+                          style={{ whiteSpace: 'nowrap' }}
+                        >
+                          {t.valor}
+                        </Text>
+                      </Group>
+                    ))}
+                  </Stack>
+                ) : (
                 <SimpleGrid cols={3} spacing="sm" mt="sm">
                   {TILES_RESUMEN(resumen).map((t) => (
                     <Paper
@@ -1243,6 +1329,7 @@ function FichaCaballoView({ caballoId, campoId, nombreCampo, onVolver, onBaja }:
                     </Paper>
                   ))}
                 </SimpleGrid>
+                )}
               </Paper>
 
               {/* Exporta la ficha ENTERA de este animal, no lo que se ve

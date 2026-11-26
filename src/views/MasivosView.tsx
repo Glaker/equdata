@@ -131,6 +131,48 @@ function MasivosView({ campoId, seleccionInicial, onVerFicha }: Props) {
     />
   );
 
+  // Mientras "sólo los marcados" está prendido, la lista en pantalla YA ES la
+  // selección: ofrecer "marcar los N" ahí no haría nada.
+  const puedeMarcarLista = !soloMarcados && listados.some((c) => !seleccion.includes(c.id));
+
+  const textoConteo = seleccion.length === 0
+    ? 'Ninguno marcado'
+    : `${seleccion.length} marcado${seleccion.length === 1 ? '' : 's'}`;
+
+  const botonMarcarLista = puedeMarcarLista ? (
+    // `px="xs"` en el celular: a media pantalla de 360px, con el margen interno
+    // por defecto "Sólo marcados" quedaba cortado adentro del botón.
+    <Button
+      variant="light"
+      onClick={marcarLosDeLaLista}
+      fullWidth={!dosColumnas}
+      px={dosColumnas ? undefined : 'xs'}
+    >
+      {dosColumnas ? `Marcar los ${listados.length} de la lista` : `Marcar los ${listados.length}`}
+    </Button>
+  ) : null;
+
+  const botonSoloMarcados = seleccion.length > 0 ? (
+    <Button
+      variant={soloMarcados ? 'light' : 'default'}
+      onClick={() => setSoloMarcados((v) => !v)}
+      fullWidth={!dosColumnas}
+      px={dosColumnas ? undefined : 'xs'}
+    >
+      {soloMarcados ? 'Ver todos' : (dosColumnas ? 'Ver sólo los marcados' : 'Sólo marcados')}
+    </Button>
+  ) : null;
+
+  const botonLimpiar = seleccion.length > 0 ? (
+    <Button
+      variant="default"
+      leftSection={<IconX size={18} />}
+      onClick={() => { setSeleccion([]); setSoloMarcados(false); }}
+    >
+      Limpiar
+    </Button>
+  ) : null;
+
   const barraSeleccion = (
     <Paper
       withBorder
@@ -146,40 +188,42 @@ function MasivosView({ campoId, seleccionInicial, onVerFicha }: Props) {
         borderColor: 'var(--mantine-color-marino-2)',
       }}
     >
-      <Group justify="space-between" wrap="wrap" gap="sm">
-        <Text fw={700} c="marino.7" style={{ whiteSpace: 'nowrap' }}>
-          {seleccion.length === 0
-            ? 'Ninguno marcado'
-            : `${seleccion.length} marcado${seleccion.length === 1 ? '' : 's'}`}
-        </Text>
-
-        <Group gap="sm" wrap="nowrap">
-          {/* Mientras "sólo los marcados" está prendido, la lista en pantalla
-              YA ES la selección: ofrecer "marcar los N" ahí no haría nada. */}
-          {!soloMarcados && listados.some((c) => !seleccion.includes(c.id)) && (
-            <Button variant="subtle" onClick={marcarLosDeLaLista}>
-              Marcar los {listados.length} de la lista
-            </Button>
-          )}
-          {seleccion.length > 0 && (
-            <Button
-              variant={soloMarcados ? 'light' : 'default'}
-              onClick={() => setSoloMarcados((v) => !v)}
-            >
-              {soloMarcados ? 'Ver todos' : 'Ver sólo los marcados'}
-            </Button>
-          )}
-          {seleccion.length > 0 && (
-            <Button
-              variant="default"
-              leftSection={<IconX size={18} />}
-              onClick={() => { setSeleccion([]); setSoloMarcados(false); }}
-            >
-              Limpiar
-            </Button>
-          )}
+      {dosColumnas ? (
+        <Group justify="space-between" wrap="wrap" gap="sm">
+          <Text fw={700} c="marino.7" style={{ whiteSpace: 'nowrap' }}>{textoConteo}</Text>
+          {/* `wrap` y no `nowrap`: la columna de la lista mide 7/12 y con los
+              tres botones puestos a 62em apenas entran. Un grupo que no se
+              parte empuja la página entera hacia afuera. */}
+          <Group gap="sm" wrap="wrap" justify="flex-end">
+            {botonMarcarLista}
+            {botonSoloMarcados}
+            {botonLimpiar}
+          </Group>
         </Group>
-      </Group>
+      ) : (
+        /*
+          En el celular los tres botones NO entran en una línea: puestos en un
+          grupo que no se parte, empujaban la página entera más allá de la
+          pantalla (el header quedaba cortado y había que scrollear de costado).
+
+          Arriba el conteo y "Limpiar", que es lo que va con el conteo; abajo
+          las dos formas de mirar la lista, a medias y con textos cortos. La
+          barra es `sticky`: tiene que medir lo mínimo, porque se queda pegada
+          arriba mientras se scrollea para seguir marcando.
+        */
+        <Stack gap="xs">
+          <Group justify="space-between" wrap="nowrap" gap="sm" mih={36}>
+            <Text fw={700} c="marino.7" style={{ whiteSpace: 'nowrap' }}>{textoConteo}</Text>
+            {botonLimpiar}
+          </Group>
+          {(botonMarcarLista || botonSoloMarcados) && (
+            <Group gap="xs" wrap="nowrap" grow>
+              {botonMarcarLista}
+              {botonSoloMarcados}
+            </Group>
+          )}
+        </Stack>
+      )}
     </Paper>
   );
 
@@ -198,6 +242,9 @@ function MasivosView({ campoId, seleccionInicial, onVerFicha }: Props) {
         onOrden={setOrden}
         seleccion={seleccion}
         onAlternarSeleccion={alternarSeleccion}
+        // Siempre en tarjetas: en escritorio la lista comparte la pantalla con
+        // el formulario (7/12) y el renglón de siete columnas no entra.
+        enTarjetas
       />
     </Stack>
   );
@@ -211,7 +258,10 @@ function MasivosView({ campoId, seleccionInicial, onVerFicha }: Props) {
             Marcá los animales y registrales el mismo evento de una sola vez.
           </Text>
         </div>
-        {seleccion.length > 0 && (
+        {/* Sólo con las dos columnas. En el celular el conteo ya está DOS
+            veces —en la pestaña "Animales (N)" y en la barra de selección—, y
+            una tercera copia le roba un renglón al encabezado. */}
+        {dosColumnas && seleccion.length > 0 && (
           <Badge size="lg" variant="light" color="marino">
             {seleccion.length} marcado{seleccion.length === 1 ? '' : 's'}
           </Badge>

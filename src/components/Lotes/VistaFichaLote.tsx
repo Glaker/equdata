@@ -2,7 +2,7 @@ import { useState } from 'react';
 import {
   Badge, Button, Group, Modal, Paper, Stack, Text, Title,
 } from '@mantine/core';
-import { useDisclosure } from '@mantine/hooks';
+import { useDisclosure, useMediaQuery } from '@mantine/hooks';
 import {
   IconArrowLeft, IconClipboardPlus, IconPlus, IconUnlink, IconX,
 } from '@tabler/icons-react';
@@ -50,6 +50,11 @@ function VistaFichaLote({
 }: Props) {
   const [criterios, setCriterios] = useState<CriteriosBusqueda>(CRITERIOS_VACIOS);
   const [orden, setOrden] = useState<Orden>(ORDEN_POR_DEFECTO);
+
+  // Mismo corte que el AppShell, medido en el primer render (ver
+  // `ListadoCaballos`): en el celular las acciones del encabezado van una
+  // debajo de la otra y a lo ancho.
+  const enCelular = useMediaQuery('(max-width: 48em)', false, { getInitialValueInEffect: false });
 
   // Modo explícito para sacar del lote, encendido por un botón, igual que la
   // selección de Hacienda: con las casillas siempre puestas, cada toque en la
@@ -107,6 +112,34 @@ function VistaFichaLote({
     cerrarAgregar();
   };
 
+  const accionesLote = (
+    <>
+      {/*
+        LA acción del lote, y el motivo por el que el "registro de
+        eventos del lote" de RodeoControl no hace falta: en vez de
+        guardar una copia del evento colgada del grupo, se lleva el
+        grupo a Masivos y el evento se escribe de verdad en el historial
+        de cada animal.
+      */}
+      <Button
+        leftSection={<IconClipboardPlus size={18} />}
+        disabled={propios.length === 0}
+        onClick={() => onLlevarAMasivos(propios.map((c) => c.id))}
+        fullWidth={enCelular}
+      >
+        Llevar a Masivos
+      </Button>
+      <Button
+        variant="default"
+        leftSection={<IconPlus size={18} />}
+        onClick={abrirAgregar}
+        fullWidth={enCelular}
+      >
+        Agregar animales
+      </Button>
+    </>
+  );
+
   return (
     <>
       <Stack gap="md">
@@ -131,29 +164,16 @@ function VistaFichaLote({
               </Badge>
             </div>
 
-            <Group gap="sm" wrap="nowrap">
-              {/*
-                LA acción del lote, y el motivo por el que el "registro de
-                eventos del lote" de RodeoControl no hace falta: en vez de
-                guardar una copia del evento colgada del grupo, se lleva el
-                grupo a Masivos y el evento se escribe de verdad en el historial
-                de cada animal.
-              */}
-              <Button
-                leftSection={<IconClipboardPlus size={18} />}
-                disabled={propios.length === 0}
-                onClick={() => onLlevarAMasivos(propios.map((c) => c.id))}
-              >
-                Llevar a Masivos
-              </Button>
-              <Button
-                variant="default"
-                leftSection={<IconPlus size={18} />}
-                onClick={abrirAgregar}
-              >
-                Agregar animales
-              </Button>
-            </Group>
+            {/*
+              En el celular, una debajo de la otra y a lo ancho. Iban en un
+              grupo que no se partía: "Llevar a Masivos" + "Agregar animales"
+              miden ~360px, y en una pantalla de 360 "Agregar animales" quedaba
+              afuera de la tarjeta y la página entera scrolleaba de costado.
+              En escritorio se parten si no entran, en vez de desbordar.
+            */}
+            {enCelular
+              ? <Stack gap="sm" w="100%">{accionesLote}</Stack>
+              : <Group gap="sm" wrap="wrap">{accionesLote}</Group>}
           </Group>
         </Paper>
 
@@ -166,7 +186,9 @@ function VistaFichaLote({
                     ? 'Ninguno marcado'
                     : `${marcados.length} para sacar del lote`}
                 </Text>
-                <Group gap="sm" wrap="nowrap">
+                {/* `wrap`: los dos juntos rozan los 300px y en 360 entran justo;
+                    con letra agrandada del sistema, no. */}
+                <Group gap="sm" wrap="wrap">
                   <Button
                     color="red"
                     leftSection={<IconUnlink size={18} />}

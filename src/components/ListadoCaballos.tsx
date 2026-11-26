@@ -143,11 +143,12 @@ const COLUMNAS_FILTROS = 27;
  * "Categoría" de 100 en varios renglones, que se lee peor que columnas parejas:
  * de a tres desde `xs`, de a uno en el celular.
  */
-const spanFiltro = (ancho: number) => ({
-  base: COLUMNAS_FILTROS,
-  xs: COLUMNAS_FILTROS / 3,
-  lg: ancho,
-});
+const spanFiltro = (ancho: number, angosto: boolean) => (angosto
+  // Con la lista en tarjetas los anchos finos no aplican aunque la VENTANA sea
+  // `lg`: en Masivos la lista mide 7/12 de la pantalla y siete filtros en una
+  // línea de 440px quedan en 60px cada uno. De a tres como máximo.
+  ? { base: COLUMNAS_FILTROS, xs: COLUMNAS_FILTROS / 3 }
+  : { base: COLUMNAS_FILTROS, xs: COLUMNAS_FILTROS / 3, lg: ancho });
 
 /**
  * Cuántos badges de estado entran en un renglón de escritorio.
@@ -279,6 +280,16 @@ interface Props {
    */
   seleccion?: string[];
   onAlternarSeleccion?: (caballoId: string) => void;
+  /**
+   * Fuerza las TARJETAS aunque la pantalla sea ancha.
+   *
+   * Es para cuando la lista no tiene la pantalla para ella sola: en Masivos va
+   * en una columna de 7/12 al lado del formulario, y ahí el renglón de siete
+   * columnas quedaba en ~440px — el nombre cortado en "LAC eva…", el chip
+   * partido en dos renglones y los badges reducidos a puntos. El ancho de la
+   * VENTANA no lo sabe, el que monta la lista sí.
+   */
+  enTarjetas?: boolean;
 }
 
 /**
@@ -509,7 +520,7 @@ function BotonOrden({
 function ListadoCaballos({
   caballos, visibles, criterios, onCriterios, loading, conMotivoBaja,
   textoSinAnimales, onVerFicha, orden, onOrden, favoritos, onAlternarFavorito,
-  seleccion, onAlternarSeleccion,
+  seleccion, onAlternarSeleccion, enTarjetas,
 }: Props) {
   // Las opciones salen de los animales que se están mirando: no tiene sentido
   // ofrecer un potrero que sólo tienen animales dados de baja mientras estás
@@ -529,6 +540,20 @@ function ListadoCaballos({
   // su firma igual declara `boolean | undefined` y eso se contagia a cualquier
   // prop que lo reciba.
   const enCelular = useMediaQuery('(max-width: 48em)', false, { getInitialValueInEffect: false }) ?? false;
+  /*
+    Tarjeta o renglón NO es la misma pregunta que celular o escritorio.
+
+    El renglón reparte siete columnas y necesita ~700px. Entre 48em y 62em la
+    app ya está en modo escritorio (sidebar de 300px), así que a la lista le
+    quedan 430-660px: los rótulos se cortaban en "M… C… EST…" y las columnas
+    dejaban de leerse. Hasta 62em —el mismo corte que Inicio y Masivos usan para
+    "no entran dos cosas al lado"— cada animal va en tarjeta, y la línea de
+    controles (buscador · Filtros · orden) va en su forma compacta por el mismo
+    motivo: en 430px, con "Filtros" y "Nombre (A-Z)" escritos, al buscador le
+    quedaba lugar para "Buscar por".
+  */
+  const pantallaAngosta = useMediaQuery('(max-width: 62em)', false, { getInitialValueInEffect: false }) ?? false;
+  const tarjetas = enCelular || pantallaAngosta || (enTarjetas ?? false);
   const [filtrosAbiertos, { toggle: alternarFiltros }] = useDisclosure(false);
 
   const algoAplicado = hayAlgoAplicado(criterios);
@@ -586,12 +611,12 @@ function ListadoCaballos({
 
           Si alguna vez se saca una de las tres, hay que volver a mostrar los
           filtros. */}
-      <Paper withBorder p={enCelular ? 'sm' : 'md'} radius="md">
+      <Paper withBorder p={tarjetas ? 'sm' : 'md'} radius="md">
         <Stack gap="sm">
           <Group gap="sm" wrap="nowrap" align="center">
             <Box style={{ flex: 1, minWidth: 0 }}>
               <TextInput
-                placeholder={enCelular ? 'Buscar por nombre o chip' : 'Buscar por nombre o microchip'}
+                placeholder={tarjetas ? 'Buscar por nombre o chip' : 'Buscar por nombre o microchip'}
                 aria-label="Buscar animal por nombre o microchip"
                 leftSection={<IconSearch size={18} />}
                 value={criterios.texto}
@@ -628,7 +653,7 @@ function ListadoCaballos({
                     entran en la línea y el buscador se queda sin ancho. Es la
                     única excepción a "ningún ícono va solo" y se compensa con
                     el `aria-label` del botón. */}
-                {!enCelular && <span>Filtros</span>}
+                {!tarjetas && <span>Filtros</span>}
                 {filtrosPuestos > 0 && (
                   <Badge size="sm" circle variant="filled">{filtrosPuestos}</Badge>
                 )}
@@ -645,7 +670,7 @@ function ListadoCaballos({
                 criterios={criterios}
                 setCriterio={setCriterio}
                 conFavoritos={conFavoritos}
-                enCelular={enCelular}
+                enCelular={tarjetas}
               />
             )}
           </Group>
@@ -674,7 +699,7 @@ function ListadoCaballos({
                     placeholder desaparece en cuanto se elige un valor: sin eso,
                     un lector de pantalla anuncia "Yegua" sin decir nunca de qué
                     filtro se trata. */}
-                <Grid.Col span={spanFiltro(ANCHO_FILTRO.categoria)}>
+                <Grid.Col span={spanFiltro(ANCHO_FILTRO.categoria, tarjetas)}>
                   <Select
                     placeholder="Categoría"
                     aria-label="Filtrar por categoría"
@@ -692,7 +717,7 @@ function ListadoCaballos({
                     por ella ahí no separa nada útil. El "Sin novedad" del final
                     es el complemento que hace útil al filtro: sin él se puede
                     pedir "los enfermos" pero no "los que están bien". */}
-                <Grid.Col span={spanFiltro(ANCHO_FILTRO.condicion)}>
+                <Grid.Col span={spanFiltro(ANCHO_FILTRO.condicion, tarjetas)}>
                   {conMotivoBaja ? (
                     <Select
                       placeholder="Motivo de baja"
@@ -733,7 +758,7 @@ function ListadoCaballos({
                     "Sin novedad" en el filtro de condición, pero significa otra
                     cosa —allá el vacío es "está sana", acá es "nadie la
                     revisó"— y por eso se llama distinto. */}
-                <Grid.Col span={spanFiltro(ANCHO_FILTRO.reproductivo)}>
+                <Grid.Col span={spanFiltro(ANCHO_FILTRO.reproductivo, tarjetas)}>
                   <Select
                     placeholder="Estado reprod."
                     aria-label="Filtrar por estado reproductivo"
@@ -753,7 +778,7 @@ function ListadoCaballos({
                   />
                 </Grid.Col>
 
-                <Grid.Col span={spanFiltro(ANCHO_FILTRO.potrero)}>
+                <Grid.Col span={spanFiltro(ANCHO_FILTRO.potrero, tarjetas)}>
                   <Select
                     placeholder="Potrero"
                     aria-label="Filtrar por potrero"
@@ -769,7 +794,7 @@ function ListadoCaballos({
                     desplegable es el más angosto de la fila y la descripción
                     completa lo obligaría a ser el más ancho. La descripción vive
                     en el alta y en la ficha, que es donde se elige. */}
-                <Grid.Col span={spanFiltro(ANCHO_FILTRO.calificacion)}>
+                <Grid.Col span={spanFiltro(ANCHO_FILTRO.calificacion, tarjetas)}>
                   <Select
                     placeholder="Calif."
                     aria-label="Filtrar por calificación"
@@ -786,7 +811,7 @@ function ListadoCaballos({
                   />
                 </Grid.Col>
 
-                <Grid.Col span={spanFiltro(ANCHO_FILTRO.sexo)}>
+                <Grid.Col span={spanFiltro(ANCHO_FILTRO.sexo, tarjetas)}>
                   <Select
                     placeholder="Sexo"
                     aria-label="Filtrar por sexo"
@@ -800,7 +825,7 @@ function ListadoCaballos({
                   />
                 </Grid.Col>
 
-                <Grid.Col span={spanFiltro(ANCHO_FILTRO.generacion)}>
+                <Grid.Col span={spanFiltro(ANCHO_FILTRO.generacion, tarjetas)}>
                   <Select
                     placeholder="Generación"
                     aria-label="Filtrar por generación"
@@ -864,14 +889,14 @@ function ListadoCaballos({
         {/* Los rótulos van sólo en escritorio, donde la fila es un renglón de
             columnas. En el celular cada animal es una tarjeta y no hay nada
             que rotular. */}
-        {!enCelular && (
+        {!tarjetas && (
           <EncabezadoColumnas conSeleccion={enSeleccion} conEstrella={conFavoritos} />
         )}
         {/* Compacta SÓLO en escritorio, donde la fila es un renglón de una
             planilla y el aire entre filas es lo único que sobra. En el celular
             cada animal es una tarjeta de varias líneas: pegadas se leen como un
             bloque solo y el dedo toca la equivocada. */}
-        <Lista compacta={!enCelular}>
+        <Lista compacta={!tarjetas}>
           {/* Lo esencial de un vistazo: el nombre en negrita arriba y, debajo,
               microchip / categoría / estado / generación / lote / potrero
               repartidos a lo ancho como columnas. La genealogía vive en la
@@ -961,8 +986,8 @@ function ListadoCaballos({
                 aria-pressed={favorito}
               >
                 {favorito
-                  ? <IconStarFilled size={enCelular ? 22 : 20} />
-                  : <IconStar size={enCelular ? 22 : 20} stroke={1.8} />}
+                  ? <IconStarFilled size={tarjetas ? 22 : 20} />
+                  : <IconStar size={tarjetas ? 22 : 20} stroke={1.8} />}
               </ActionIcon>
             ) : undefined;
 
@@ -977,7 +1002,7 @@ function ListadoCaballos({
               ? () => onAlternarSeleccion!(c.id)
               : () => onVerFicha(c.id);
 
-            if (enCelular) {
+            if (tarjetas) {
               return (
                 <ItemLista
                   key={c.id}
@@ -1048,17 +1073,17 @@ function ListadoCaballos({
               Mostrando {enPantalla.length} de {visibles.length} animales
             </Text>
             {restantes > 0 && (
-              <Group gap="sm" justify="center" w={enCelular ? '100%' : undefined}>
+              <Group gap="sm" justify="center" w={tarjetas ? '100%' : undefined}>
                 <Button
                   variant="default"
-                  style={enCelular ? { flex: 1 } : undefined}
+                  style={tarjetas ? { flex: 1 } : undefined}
                   onClick={() => setCuantas((n) => n + PASO)}
                 >
                   Ver {Math.min(PASO, restantes)} más
                 </Button>
                 <Button
                   variant="light"
-                  style={enCelular ? { flex: 1 } : undefined}
+                  style={tarjetas ? { flex: 1 } : undefined}
                   onClick={() => setCuantas(visibles.length)}
                 >
                   Ver todos ({visibles.length})
