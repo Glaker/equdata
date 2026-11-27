@@ -212,9 +212,9 @@ function ControlDibujo({
       snappable: false,
       // El vértice se ve grande porque se lo agarra con el dedo, no con el
       // mouse, y muchas veces con guante.
-      templineStyle: { color: '#D4AF37', weight: 3 },
-      hintlineStyle: { color: '#D4AF37', weight: 3, dashArray: '6,6' },
-      pathOptions: { color: '#D4AF37', weight: 3, fillOpacity: 0.25 },
+      templineStyle: { color: '#c08a4a', weight: 3 },
+      hintlineStyle: { color: '#c08a4a', weight: 3, dashArray: '6,6' },
+      pathOptions: { color: '#c08a4a', weight: 3, fillOpacity: 0.25 },
     });
 
     const alCrear = (evento: { layer: L.Layer }) => {

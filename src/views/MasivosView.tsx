@@ -178,19 +178,19 @@ function MasivosView({ campoId, seleccionInicial, onVerFicha }: Props) {
       withBorder
       radius="md"
       p="sm"
-      bg="marino.0"
+      bg="petroleo.0"
       style={{
         position: 'sticky',
         // El header es `position: fixed`: con `top: 0` la barra se le mete por
         // debajo y queda tapada. Mismo motivo que en Hacienda.
         top: ALTO_HEADER,
         zIndex: 2,
-        borderColor: 'var(--mantine-color-marino-2)',
+        borderColor: 'var(--mantine-color-petroleo-2)',
       }}
     >
       {dosColumnas ? (
         <Group justify="space-between" wrap="wrap" gap="sm">
-          <Text fw={700} c="marino.7" style={{ whiteSpace: 'nowrap' }}>{textoConteo}</Text>
+          <Text fw={700} c="petroleo.7" style={{ whiteSpace: 'nowrap' }}>{textoConteo}</Text>
           {/* `wrap` y no `nowrap`: la columna de la lista mide 7/12 y con los
               tres botones puestos a 62em apenas entran. Un grupo que no se
               parte empuja la página entera hacia afuera. */}
@@ -213,7 +213,7 @@ function MasivosView({ campoId, seleccionInicial, onVerFicha }: Props) {
         */
         <Stack gap="xs">
           <Group justify="space-between" wrap="nowrap" gap="sm" mih={36}>
-            <Text fw={700} c="marino.7" style={{ whiteSpace: 'nowrap' }}>{textoConteo}</Text>
+            <Text fw={700} c="petroleo.7" style={{ whiteSpace: 'nowrap' }}>{textoConteo}</Text>
             {botonLimpiar}
           </Group>
           {(botonMarcarLista || botonSoloMarcados) && (
@@ -263,7 +263,7 @@ function MasivosView({ campoId, seleccionInicial, onVerFicha }: Props) {
             veces —en la pestaña "Animales (N)" y en la barra de selección—, y
             una tercera copia le roba un renglón al encabezado. */}
         {dosColumnas && seleccion.length > 0 && (
-          <Badge size="lg" variant="light" color="marino">
+          <Badge size="lg" variant="light" color="petroleo">
             {seleccion.length} marcado{seleccion.length === 1 ? '' : 's'}
           </Badge>
         )}

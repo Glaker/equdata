@@ -311,8 +311,8 @@ function VistaPotreros({
                   >
                     {sinLabores ? (
                       <Group gap={6} wrap="nowrap">
-                        <IconAlertTriangle size={18} color="var(--mantine-color-orange-8)" />
-                        <Text size="sm" fw={700} c="orange.9">
+                        <IconAlertTriangle size={18} color="var(--mantine-color-orange-6)" />
+                        <Text size="sm" fw={700} c="orange.6">
                           {diasLabor == null
                             ? 'Nunca se registró una labor acá'
                             : `Sin labores hace ${diasLabor} días`}

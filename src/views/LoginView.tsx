@@ -102,8 +102,8 @@ function LoginView({ signIn, signUp, enviarResetPassword }: Props) {
       */}
       <Stack
         className={classes.panel}
-        style={{ '--dorado-filo': NAV_ACENTO } as CSSProperties}
-        bg="marino.6"
+        style={{ '--filo': NAV_ACENTO } as CSSProperties}
+        bg="petroleo.8"
         px={{ base: 'lg', sm: 'xl' }}
         py={{ base: 'xl', sm: '2.5rem' }}
         gap="sm"
@@ -137,7 +137,7 @@ function LoginView({ signIn, signUp, enviarResetPassword }: Props) {
         </Text>
 
         {/*
-          Sobre marino nunca `dimmed`: el mínimo es blanco al 82%, que es la
+          Sobre petróleo nunca `dimmed`: el mínimo es blanco al 82%, que es la
           misma constante que usa el texto inactivo del navbar.
           Se oculta en mobile para que la banda no empuje el formulario fuera
           de pantalla — ahí la frase de arriba ya dice de qué se trata.

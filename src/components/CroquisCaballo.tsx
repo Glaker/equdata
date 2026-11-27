@@ -157,7 +157,7 @@ function Superficie({ fondo, esPlantilla, trazos, onFondoRoto, dibujo }: Superfi
             width: '100%',
             height: 'auto',
             // La plantilla se aclara a gris. Su contorno es negro y grueso, y
-            // el color de dibujo por defecto es el marino oscuro de la app: en
+            // el color de dibujo por defecto es el petróleo oscuro de la app: en
             // negro contra negro no se distingue una marca del dibujo del
             // propio caballo. Aclarada queda como lo que es —una referencia— y
             // lo que se lee arriba son las marcas.
@@ -437,7 +437,7 @@ function CroquisCaballo({ campoId, caballoId, inicial, puedeEditar, onGuardado }
                       // El elegido se marca con un anillo y no bajándole el
                       // contraste al resto, que los volvería ilegibles.
                       outline: color === c.valor
-                        ? '3px solid var(--mantine-color-dorado-5)'
+                        ? '3px solid var(--mantine-color-suela-5)'
                         : 'none',
                       outlineOffset: 2,
                     }}

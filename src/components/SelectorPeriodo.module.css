@@ -11,7 +11,7 @@
    porque Mantine no declara nada ahí. */
 
 .root.root {
-  background-color: var(--mantine-color-marino-1) !important;
+  background-color: var(--mantine-color-petroleo-1) !important;
 }
 
 /* El divisor entre segmentos ya existe (withItemsBorders, prendido por
@@ -19,7 +19,7 @@
    sin `!important` acá, la declaración de Mantine sobre el mismo elemento le
    gana a cualquier cosa puesta más arriba en el árbol. */
 .control.control {
-  --separator-color: var(--mantine-color-marino-3) !important;
+  --separator-color: var(--mantine-color-petroleo-3) !important;
   transition: background-color 150ms ease;
 }
 
@@ -27,12 +27,12 @@
    única señal de "acá estás parado" y tiene que contrastar fuerte contra el
    resto, que ahora es bien clarito. */
 .indicator.indicator {
-  background-color: var(--mantine-color-marino-6) !important;
+  background-color: var(--mantine-color-petroleo-6) !important;
   transition: background-color 150ms ease;
 }
 
 .label.label {
-  color: var(--mantine-color-marino-7);
+  color: var(--mantine-color-petroleo-7);
   font-weight: 600;
 }
 
@@ -44,5 +44,5 @@
    un cambio leve alcanza para avisar "esto se puede tocar" sin competir con
    el indicador, que es la señal fuerte. */
 .control.control:not([data-active]):hover {
-  background-color: var(--mantine-color-marino-2);
+  background-color: var(--mantine-color-petroleo-2);
 }

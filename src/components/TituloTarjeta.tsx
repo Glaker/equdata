@@ -23,7 +23,7 @@ interface Props {
 function TituloTarjeta({ icono, texto, ayuda }: Props) {
   return (
     <Group gap="xs" wrap="nowrap" align={ayuda ? 'flex-start' : 'center'}>
-      <ThemeIcon variant="light" color="marino" size={32} radius="md">
+      <ThemeIcon variant="light" color="petroleo" size={32} radius="md">
         {icono}
       </ThemeIcon>
       <div>

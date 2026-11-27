@@ -1,6 +1,6 @@
 /* El checkbox de "completar tarea" no tenía ninguna señal de que se puede
    tocar más allá del cursor — Mantine no le pone hover por defecto. Va en
-   verde y no en marino: es la acción de "esto se terminó", y el verde es el
+   verde y no en petróleo: es la acción de "esto se terminó", y el verde es el
    color que la app ya usa para "al día / hecho" (sanidad, indicadores de
    Inicio). La transición ya viene declarada por Mantine en el propio
    elemento, así que sale suave gratis. */

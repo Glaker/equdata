@@ -61,7 +61,7 @@ function SidebarNav({ vista, onNavegar, deshabilitadas = [] }: Props) {
                   disabled={bloqueado}
                   // El candado es lo que dice "esto está cerrado". La señal NO
                   // puede ser la opacidad que Mantine le pone al `disabled`:
-                  // sobre el marino tira el contraste por debajo del piso de
+                  // sobre el petróleo tira el contraste por debajo del piso de
                   // 4.5:1, justo en el ítem que hay que poder leer para
                   // entender qué pasó. Por eso más abajo se le devuelve
                   // `opacity: 1` y el color inactivo de siempre.

@@ -156,7 +156,7 @@ function colorEvento(tipo: TipoEvento): string {
   if (tipo === 'LESION') return 'orange';
   if (['BAJA', 'OTRO'].includes(tipo)) return 'red';
   if (tipo === 'VENTA') return 'orange';
-  return 'marino';
+  return 'petroleo';
 }
 
 interface TileResumen {
@@ -189,7 +189,7 @@ const TILES_RESUMEN = (r: ResumenFicha): TileResumen[] => [
     rotulo: 'Días en potrero actual',
   },
   {
-    color: 'violet',
+    color: 'blue',
     icono: <IconClockHour4 size={22} />,
     valor: r.proximaTarea ? fechaCorta(r.proximaTarea) : '—',
     rotulo: 'Próxima tarea',
@@ -778,7 +778,7 @@ function FichaCaballoView({
       {/* Sin padding propio en el celular: el `AppShell.Main` ya pone 16px por
           lado, y sumándole otros 16 la ficha quedaba en ~296px útiles de 360. */}
       <Stack gap="md" p={{ base: 0, sm: 'md' }} maw={1280} mx="auto">
-        <Anchor component="button" type="button" onClick={onVolver} c="marino.6" fw={500} ta="left">
+        <Anchor component="button" type="button" onClick={onVolver} c="petroleo.6" fw={500} ta="left">
           <Group gap={6} wrap="nowrap">
             <IconArrowLeft size={18} />
             <span>Volver a {textoVolver}</span>
@@ -1186,7 +1186,7 @@ function FichaCaballoView({
                                   <Text size="sm" c="dimmed">Resultado: {ev.resultado}</Text>
                                 )}
                                 {ev.costo && (
-                                  <Text size="sm" fw={700} c={entra ? 'verde.7' : 'red.7'}>
+                                  <Text size="sm" fw={700} c={entra ? 'verde.7' : 'red.6'}>
                                     {entra ? '+' : '-'}{formatoARS(Number(ev.costo))}
                                   </Text>
                                 )}
@@ -1211,7 +1211,7 @@ function FichaCaballoView({
                               <Text
                                 size="sm"
                                 fw={700}
-                                c={entra ? 'verde.7' : 'red.7'}
+                                c={entra ? 'verde.7' : 'red.6'}
                                 style={{ whiteSpace: 'nowrap', flexShrink: 0 }}
                               >
                                 {entra ? '+' : '-'}{formatoARS(Number(ev.costo))}

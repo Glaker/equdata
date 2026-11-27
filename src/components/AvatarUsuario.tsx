@@ -10,7 +10,7 @@ interface Props {
 }
 
 /**
- * Iniciales del usuario sobre marino.
+ * Iniciales del usuario sobre petroleo.
  *
  * PLACEHOLDER de la foto de perfil: subirla necesita un bucket de Supabase
  * Storage, que todavía no existe. Cuando exista, la foto se agrega **sólo
@@ -24,11 +24,11 @@ function AvatarUsuario({ perfil, email, size = 36 }: Props) {
       radius="xl"
       color="white"
       variant="filled"
-      // El fondo marino se pone a mano porque el color del theme se aplicaría
-      // también al texto y las iniciales quedarían marino sobre marino.
+      // El fondo petróleo se pone a mano porque el color del theme se aplicaría
+      // también al texto y las iniciales quedarían petróleo sobre petroleo.
       styles={{
         placeholder: {
-          backgroundColor: 'var(--mantine-color-marino-6)',
+          backgroundColor: 'var(--mantine-color-petroleo-7)',
           color: 'white',
           fontWeight: 700,
           fontSize: Math.round(size * 0.4),

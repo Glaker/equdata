@@ -195,14 +195,14 @@ export const ANCHO_NAVBAR = 300;
  */
 export const ALTO_HEADER = 64;
 
-// Lenguaje visual compartido por sidebar y bottom nav sobre fondo marino.
+// Lenguaje visual compartido por sidebar y bottom nav sobre fondo petróleo.
 // Nunca diferenciar activo/inactivo por opacidad: baja el contraste, que es
 // justo lo que este perfil de usuario no tolera.
 export const NAV_COLOR_INACTIVO = 'rgba(255,255,255,0.82)';
 export const NAV_COLOR_ACTIVO = '#FFFFFF';
 export const NAV_FONDO_ACTIVO = 'rgba(255,255,255,0.16)';
-export const NAV_ACENTO = '#D4AF37';
-// Hover: overlay claro apenas perceptible sobre el marino, nunca un fondo
+export const NAV_ACENTO = '#c08a4a';
+// Hover: overlay claro apenas perceptible sobre el petróleo, nunca un fondo
 // claro (el default de Mantine deja texto blanco sobre blanco). La señal
-// fuerte de hover es el contorno dorado, no el relleno.
+// fuerte de hover es el contorno suela, no el relleno.
 export const NAV_FONDO_HOVER = 'rgba(255,255,255,0.06)';

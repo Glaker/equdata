@@ -99,7 +99,7 @@ function BarraUso({
   const uso = usoDelPlan(actual, limite);
   return (
     <Group gap="sm" wrap="nowrap" align="center">
-      <ThemeIcon size={40} radius="xl" color="marino" variant="light">
+      <ThemeIcon size={40} radius="xl" color="petroleo" variant="light">
         {icono}
       </ThemeIcon>
       <Stack gap={6} style={{ flex: 1, minWidth: 0 }}>
@@ -108,13 +108,13 @@ function BarraUso({
           {/* El número real nunca se recorta, aunque la barra sí: si el campo
               quedó por encima del límite, "23 de 20" es el dato que explica por
               qué no deja cargar más. */}
-          <Text size="sm" fw={700} c="marino.7" style={{ whiteSpace: 'nowrap' }}>
+          <Text size="sm" fw={700} c="petroleo.7" style={{ whiteSpace: 'nowrap' }}>
             {uso.actual} de {uso.limite}
           </Text>
         </Group>
         <Progress
           value={uso.porcentaje}
-          color={uso.alLimite ? 'orange' : 'marino'}
+          color={uso.alLimite ? 'orange' : 'petroleo'}
           size="md"
           radius="xl"
           aria-label={`${etiqueta}: ${uso.actual} de ${uso.limite}`}
@@ -128,7 +128,7 @@ function BarraUso({
  * Aviso con fondo teñido y filo del mismo color.
  *
  * Fondo teñido = estado semántico, nunca decoración: rojo y naranja piden una
- * acción, el dorado es contexto que conviene saber. Sobre tinte el texto va en
+ * acción, la suela es contexto que conviene saber. Sobre tinte el texto va en
  * `gray.7` y no en `dimmed`, que ahí queda por debajo del piso de contraste.
  */
 function Aviso({
@@ -245,15 +245,15 @@ function MiPlanView({
       />
 
       {/* ---- Tarjeta principal: el plan de un vistazo ----
-          Fondo teñido en marino y no blanco: es el dato que se viene a mirar, y
+          Fondo teñido en petróleo y no blanco: es el dato que se viene a mirar, y
           separarlo del resto por color evita tener que leer los títulos para
           encontrarlo. */}
       <Paper
         p="md"
         radius="lg"
-        bg="marino.0"
+        bg="petroleo.0"
         style={{
-          border: '1px solid var(--mantine-color-marino-2)',
+          border: '1px solid var(--mantine-color-petroleo-2)',
           position: 'relative',
           overflow: 'hidden',
         }}
@@ -269,7 +269,7 @@ function MiPlanView({
             width: 320,
             height: 320,
             borderRadius: '50%',
-            border: '2px solid var(--mantine-color-marino-1)',
+            border: '2px solid var(--mantine-color-petroleo-1)',
             pointerEvents: 'none',
           }}
         />
@@ -282,7 +282,7 @@ function MiPlanView({
             width: 200,
             height: 200,
             borderRadius: '50%',
-            border: '2px solid var(--mantine-color-marino-1)',
+            border: '2px solid var(--mantine-color-petroleo-1)',
             pointerEvents: 'none',
           }}
         />
@@ -296,18 +296,18 @@ function MiPlanView({
         >
           <Stack gap="sm" style={{ minWidth: 0 }}>
             <Stack gap={2}>
-              <Text size="sm" fw={700} c="marino.6">Tu plan actual</Text>
+              <Text size="sm" fw={700} c="petroleo.6">Tu plan actual</Text>
               <Text c="gray.8">Plan del campo {nombreCampo}</Text>
               {/* El nombre del plan en grande: es LA respuesta de esta
                   pantalla, y en cuerpo de título se lee sin buscarla. */}
-              <Text fz="2rem" fw={800} lh={1.05} c="marino.7">
+              <Text fz="2rem" fw={800} lh={1.05} c="petroleo.7">
                 {suscripcion.plan_nombre}
               </Text>
             </Stack>
 
             {suscripcion.fecha_vencimiento && (
               <Group gap="sm" wrap="nowrap">
-                <ThemeIcon size={36} radius="md" color="marino" variant="light">
+                <ThemeIcon size={36} radius="md" color="petroleo" variant="light">
                   <IconCalendarEvent size={18} stroke={1.8} />
                 </ThemeIcon>
                 <Stack gap={0}>
@@ -390,7 +390,7 @@ function MiPlanView({
             <Stack gap="md">
               <TituloTarjeta
                 icono={<IconChartBar size={22} stroke={1.8} />}
-                color="marino"
+                color="petroleo"
                 texto="Uso de tu plan"
                 /* El límite de caballos es POR ESTABLECIMIENTO. Decirlo acá
                    evita la lectura de que el número es la suma entre campos. */
@@ -421,7 +421,7 @@ function MiPlanView({
               )}
             </Stack>
 
-            <Aviso color="dorado" icono={<IconInfoCircle size={18} />}>
+            <Aviso color="suela" icono={<IconInfoCircle size={18} />}>
               <Text size="sm" c="gray.7">
                 Los animales vendidos o muertos no ocupan lugar: son historial y
                 no se cuentan contra el cupo.
@@ -447,10 +447,10 @@ function MiPlanView({
               <Stack gap="md" align="center">
                 <TituloTarjeta
                   icono={<IconClipboardCheck size={22} stroke={1.8} />}
-                  color="dorado"
+                  color="suela"
                   texto="Planes a definir"
                 />
-                <ThemeIcon size={72} radius="xl" bg="dorado.0" c="dorado.5">
+                <ThemeIcon size={72} radius="xl" bg="suela.0" c="suela.6">
                   <IconClipboardCheck size={38} stroke={1.4} />
                 </ThemeIcon>
                 <Text size="sm" c="dimmed" maw={320}>
@@ -466,7 +466,7 @@ function MiPlanView({
                   target="_blank"
                   rel="noopener noreferrer"
                   leftSection={<IconBrandWhatsapp size={20} />}
-                  color={vencida ? 'red' : 'marino'}
+                  color={vencida ? 'red' : 'petroleo'}
                   size="md"
                   fullWidth
                 >
@@ -497,7 +497,7 @@ function MiPlanView({
               <Stack gap="md">
                 <TituloTarjeta
                   icono={<IconBuildingBank size={22} stroke={1.8} />}
-                  color="marino"
+                  color="petroleo"
                   texto="Datos para transferir"
                 />
                 <Stack gap={2}>
@@ -511,7 +511,7 @@ function MiPlanView({
                 </Stack>
               </Stack>
 
-              <Aviso color="marino" icono={<IconSend size={18} />}>
+              <Aviso color="petroleo" icono={<IconSend size={18} />}>
                 <Text size="sm" c="gray.7">
                   Después de transferir, mandanos el comprobante por WhatsApp y
                   activamos el plan.

@@ -54,7 +54,7 @@ function EvolucionCaja({ movimientos, mesActual }: Props) {
         { name: 'ingresos', label: 'Ingresos', color: 'verde.6' },
         { name: 'egresos', label: 'Egresos', color: 'red.6' },
       ]
-    : [{ name: 'balance', label: 'Balance', color: 'marino.6' }];
+    : [{ name: 'balance', label: 'Balance', color: 'petroleo.6' }];
 
   return (
     <Paper withBorder p="md" radius="md">

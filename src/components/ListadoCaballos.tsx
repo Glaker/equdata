@@ -908,7 +908,7 @@ function ListadoCaballos({
             ) : (
               <>
                 {vacio.icono && (
-                  <ThemeIcon size={72} radius="100%" variant="light" color="marino">
+                  <ThemeIcon size={72} radius="100%" variant="light" color="petroleo">
                     {vacio.icono}
                   </ThemeIcon>
                 )}

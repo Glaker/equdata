@@ -64,7 +64,7 @@ interface Props {
 
 const colorCategoria: Record<'ALTA' | 'EVENTO' | 'CAJA', string> = {
   ALTA: 'verde',
-  EVENTO: 'marino',
+  EVENTO: 'petroleo',
   CAJA: 'dorado',
 };
 
@@ -90,7 +90,7 @@ const montoDe = (i: ActividadItem): string | null => (i.monto != null
   : null);
 
 const colorMontoDe = (i: ActividadItem): string =>
-  (i.tipoCaja === 'EGRESO' ? 'red.7' : 'verde.7');
+  (i.tipoCaja === 'EGRESO' ? 'red.6' : 'verde.7');
 
 /**
  * El ícono de la categoría, en su color.
@@ -462,7 +462,7 @@ function ActividadView({ campoId, nombreCampo, onVerFicha }: Props) {
                         agregar una caja ni repetir la fecha en cada fila. */}
                     <Table.Tr className={planillaCss.banda}>
                       <Table.Td colSpan={5}>
-                        <Text fw={700} size="sm" c="marino.8">{grupo.etiqueta}</Text>
+                        <Text fw={700} size="sm" c="petroleo.8">{grupo.etiqueta}</Text>
                       </Table.Td>
                     </Table.Tr>
 

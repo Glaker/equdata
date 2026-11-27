@@ -79,12 +79,12 @@ export const CROQUIS_VACIO: Croquis = { version: 1, fotoUrl: null, trazos: [] };
  * Colores de dibujo. Pocos y con nombre: una paleta grande en una pantalla
  * que se usa con guantes en el campo es una lista para errar el dedo.
  *
- * El marino es el que se usa por defecto porque una reseña se lee como un
+ * El petróleo es el que se usa por defecto porque una reseña se lee como un
  * documento, no como un dibujo. El rojo queda para lo que hay que destacar
  * (una lesión, una cicatriz).
  */
 export const COLORES_CROQUIS = [
-  { valor: '#2C3E50', nombre: 'Marino' },
+  { valor: '#2C3E50', nombre: 'Petróleo' },
   { valor: '#C92A2A', nombre: 'Rojo' },
   { valor: '#0F766E', nombre: 'Verde' },
   { valor: '#B8860B', nombre: 'Dorado' },

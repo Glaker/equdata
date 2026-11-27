@@ -4,7 +4,7 @@ import clases from './Planilla.module.css';
 
 interface Props {
   /**
-   * Va DENTRO del cuadro, en la banda marino de arriba. Afuera —flotando
+   * Va DENTRO del cuadro, en la banda petróleo de arriba. Afuera —flotando
    * sobre el lienzo gris— el título se leía como un rótulo suelto y la
    * planilla arrancaba con una fila de rótulos blancos sobre fondo blanco:
    * la pantalla entera se veía sin bordes.
@@ -12,7 +12,7 @@ interface Props {
    * Opcional: la hacienda la usa SIN banda, porque el título ya es el de la
    * página y repetido adentro del cuadro ocupa un renglón para no decir nada.
    * Sin título, la tabla arranca directo en los rótulos de columna, que son
-   * del mismo marino y siguen marcando dónde empieza.
+   * del mismo petróleo y siguen marcando dónde empieza.
    */
   titulo?: string;
   /** Una línea de contexto: el período, cuántas filas, de qué son. */
@@ -62,17 +62,17 @@ function Planilla({
 }: Props) {
   return (
     <Paper withBorder radius="md" shadow="xs" style={{ overflow: 'hidden' }}>
-      {/* Banda marino: el mismo azul del header de la app, así el cuadro se
+      {/* Banda petróleo: el mismo color del header de la app, así el cuadro se
           reconoce como parte de la marca y no como una tabla suelta. Va UN
           tono más oscuro que los rótulos de columna y sin ninguna línea en el
           medio: título y rótulos son un solo bloque de encabezado pegado a la
           primera fila, no dos cajas separadas por aire.
 
           El texto va en blanco y el secundario en rgba(255,255,255,0.82) —
-          sobre marino `dimmed` queda por debajo del piso de contraste. */}
+          sobre petróleo `dimmed` queda por debajo del piso de contraste. */}
       {titulo && (
       <Group
-        bg="marino.7"
+        bg="petroleo.8"
         px="md"
         py={10}
         gap="sm"
@@ -81,7 +81,7 @@ function Planilla({
       >
         <Group gap="sm" wrap="nowrap" style={{ minWidth: 0 }}>
           {icono && (
-            <ThemeIcon size={34} radius="md" variant="filled" color="marino.5">
+            <ThemeIcon size={34} radius="md" variant="filled" color="petroleo.5">
               {icono}
             </ThemeIcon>
           )}

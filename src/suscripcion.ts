@@ -36,7 +36,7 @@ export type UrgenciaSuscripcion =
 export const colorUrgenciaSuscripcion: Record<UrgenciaSuscripcion, string> = {
   vencida: 'red',
   porVencer: 'orange',
-  vigente: 'teal',
+  vigente: 'verde',
   sinVencimiento: 'gray',
 };
 

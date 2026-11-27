@@ -115,8 +115,8 @@ function BottomNav({ vista, onNavegar, deshabilitadas = [] }: Props) {
         title="Secciones"
         padding="sm"
         styles={{
-          content: { backgroundColor: 'var(--mantine-color-marino-7)' },
-          header: { backgroundColor: 'var(--mantine-color-marino-7)' },
+          content: { backgroundColor: 'var(--mantine-color-petroleo-9)' },
+          header: { backgroundColor: 'var(--mantine-color-petroleo-9)' },
           title: { color: 'white', fontWeight: 700 },
           close: { color: 'white' },
         }}

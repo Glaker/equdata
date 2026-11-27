@@ -221,7 +221,7 @@ function LotesView({ campoId, onVerFicha, onLlevarAMasivos }: Props) {
             <Button variant="default" onClick={() => setABorrar(null)} disabled={guardando}>
               Cancelar
             </Button>
-            <Button color="red.9" loading={guardando} onClick={confirmarBorrado}>
+            <Button color="red.6" loading={guardando} onClick={confirmarBorrado}>
               Borrar lote
             </Button>
           </Group>

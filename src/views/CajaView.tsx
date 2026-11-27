@@ -183,11 +183,11 @@ function CajaView({ campoId, nombreCampo }: Props) {
           </Paper>
           <Paper withBorder p="md" radius="md">
             <Text size="sm" c="dimmed">Egresos · {etiquetaPeriodo}</Text>
-            <Title order={3} c="red.7">{formatoARS(totalEgresos)}</Title>
+            <Title order={3} c="red.6">{formatoARS(totalEgresos)}</Title>
           </Paper>
           <Paper withBorder p="md" radius="md">
             <Text size="sm" c="dimmed">Balance · {etiquetaPeriodo}</Text>
-            <Title order={3} c={balance >= 0 ? 'verde.7' : 'red.7'}>
+            <Title order={3} c={balance >= 0 ? 'verde.7' : 'red.6'}>
               {formatoARS(balance)}
             </Title>
           </Paper>
@@ -302,7 +302,7 @@ function CajaView({ campoId, nombreCampo }: Props) {
                   secundario={contexto}
                   terciario={m.detalle ?? undefined}
                   valor={`${m.tipo === 'INGRESO' ? '+' : '-'}${formatoARS(Number(m.monto))}`}
-                  colorValor={m.tipo === 'INGRESO' ? 'verde.7' : 'red.7'}
+                  colorValor={m.tipo === 'INGRESO' ? 'verde.7' : 'red.6'}
                 />
               );
             })}

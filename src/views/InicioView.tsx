@@ -155,19 +155,19 @@ const fechaCorta = (iso: string): string =>
  * Tono del número grande de cada indicador.
  *
  * No se deriva con un `${color}.7` para todos porque el contraste sobre blanco
- * no es parejo entre paletas: `red.7` y `blue.7` se quedan cortos del piso de
+ * no es parejo entre paletas: `red.6` y `blue.6` se quedan cortos del piso de
  * 4.5:1 y hay que bajar un escalón, mientras que `verde.7` es tan oscuro que
  * el verde se lee negro y hay que subirlo. El medallón puede usar el tono
  * clarito sin problema; el texto no.
  */
 const TONO_NUMERO: Record<string, string> = {
-  red: 'red.8',
-  orange: 'orange.8',
+  red: 'red.6',
+  orange: 'orange.6',
   verde: 'verde.6',
-  blue: 'blue.8',
-  grape: 'grape.8',
+  blue: 'blue.6',
+  grape: 'grape.6',
   teal: 'teal.8',
-  marino: 'marino.7',
+  petroleo: 'petroleo.6',
   gray: 'gray.7',
 };
 
@@ -366,7 +366,7 @@ function PiePanel({ texto, onClick }: { texto: string; onClick: () => void }) {
       <Divider />
       <Button
         variant="subtle"
-        color="blue"
+        color="petroleo"
         rightSection={<IconArrowRight size={18} />}
         onClick={onClick}
         mt={4}
@@ -458,7 +458,7 @@ function InicioView({
     ? Math.round(((conRegistro - animalesConVencida) / conRegistro) * 100)
     : 0;
 
-  const colorSanidad = !hayHistorial ? 'marino' : animalesConVencida > 0 ? 'orange' : 'verde';
+  const colorSanidad = !hayHistorial ? 'petroleo' : animalesConVencida > 0 ? 'orange' : 'verde';
   const pieSanidad = (() => {
     if (activos.length === 0) return 'No hay animales activos.';
     if (!hayHistorial) return 'Ningún animal tiene prácticas registradas.';
@@ -509,13 +509,13 @@ function InicioView({
   const botonNuevaTarea = (
     <Button
       variant="white"
-      color="marino"
+      color="petroleo"
       leftSection={<IconCalendarPlus size={20} />}
       onClick={onNuevaTarea}
       fullWidth={!esDesktop}
       size={esDesktop ? 'md' : 'lg'}
       // En el lienzo gris, un botón blanco sin borde se despega del fondo por
-      // muy poco. Sobre el marino del banner no hace falta, pero el borde
+      // muy poco. Sobre el petróleo del banner no hace falta, pero el borde
       // tampoco molesta ahí.
       style={{ border: '1px solid var(--mantine-color-gray-3)' }}
     >
@@ -598,7 +598,7 @@ function InicioView({
                     <Text
                       span
                       inherit
-                      c={urg === 'vencida' ? 'red.7' : undefined}
+                      c={urg === 'vencida' ? 'red.6' : undefined}
                       fw={urg === 'vencida' ? 600 : undefined}
                     >
                       {textoCountdown(t)}
@@ -614,7 +614,7 @@ function InicioView({
                         Pintarlo distinto según lo que se haya tipeado sería
                         un color sin significado. */}
                     {t.tipo && (
-                      <Badge color="marino" variant="light">{t.tipo}</Badge>
+                      <Badge color="petroleo" variant="light">{t.tipo}</Badge>
                     )}
                     <IconChevronRight size={18} stroke={2} aria-hidden />
                   </>
@@ -632,9 +632,9 @@ function InicioView({
     <Panel
       // El mismo ícono que "Registro de Actividad" en el navbar.
       icono={IconReportAnalytics}
-      // Verde azulado: no es ninguno de los colores de estado, así que no se
-      // lee como una alerta. Es el registro de lo que ya pasó.
-      color="teal"
+      // Petróleo, el de la marca: no es ninguno de los colores de estado, así
+      // que no se lee como una alerta. Es el registro de lo que ya pasó.
+      color="petroleo"
       titulo="Última actividad"
       // Nunca plegable: es el registro de lo que ya pasó, así que no hay nada
       // que "atender" y esconderlo no ahorra una decisión.
@@ -687,7 +687,7 @@ function InicioView({
               valor={i.monto != null
                 ? `${i.tipoCaja === 'EGRESO' ? '-' : ''}${formatoARS(Number(i.monto))}`
                 : undefined}
-              colorValor={i.tipoCaja === 'EGRESO' ? 'red.7' : 'verde.7'}
+              colorValor={i.tipoCaja === 'EGRESO' ? 'red.6' : 'verde.7'}
               onClick={i.caballoId ? () => onVerFicha(i.caballoId!) : undefined}
             />
           ))}
@@ -714,9 +714,9 @@ function InicioView({
     <Stack gap="md">
       {esDesktop ? (
         /*
-          Banner marino con las dos altas más repetidas adentro. Ancla la
+          Banner petróleo con las dos altas más repetidas adentro. Ancla la
           vista, repite el lenguaje del header y del nav, y evita que la
-          pantalla arranque en blanco. El gradiente va de marino 8 a 6 —los dos
+          pantalla arranque en blanco. El gradiente va de petróleo 8 a 6 —los dos
           tonos oscuros— para que el blanco encima quede muy por encima del
           piso de 4.5:1.
         */
@@ -724,13 +724,13 @@ function InicioView({
           radius="md" px="xl" py={44}
           style={{
             background:
-              'linear-gradient(135deg, var(--mantine-color-marino-8), var(--mantine-color-marino-7))',
+              'linear-gradient(135deg, var(--mantine-color-petroleo-8), var(--mantine-color-petroleo-7))',
           }}
         >
           <Group justify="space-between" align="center" wrap="nowrap">
             <Box style={{ minWidth: 0 }}>
               <Title order={1} fz="2.25rem" c="white">{saludo}</Title>
-              {/* Sobre marino nunca `dimmed`: el mínimo es blanco al 82%. */}
+              {/* Sobre petróleo nunca `dimmed`: el mínimo es blanco al 82%. */}
               <Text size="lg" mt={4} style={{ color: 'rgba(255,255,255,0.82)' }}>
                 {fechaLarga()}
               </Text>
@@ -749,7 +749,7 @@ function InicioView({
         /*
           En el celular el banner se come el alto de media pantalla antes de
           mostrar un solo dato, así que el saludo va sobre el lienzo con un
-          filo dorado —la misma señal de marca, a un cuarto del costo.
+          filo suela —la misma señal de marca, a un cuarto del costo.
         */
         <Box style={{ borderLeft: `4px solid ${NAV_ACENTO}`, paddingLeft: 12 }}>
           <Title order={2}>{saludo}</Title>

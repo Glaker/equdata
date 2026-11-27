@@ -66,7 +66,7 @@ interface Props {
   fin?: ReactNode;
   /** Valor final destacado (ej. monto). */
   valor?: ReactNode;
-  /** Color semántico del valor (ej. 'verde.7' / 'red.7'). */
+  /** Color semántico del valor (ej. 'verde.7' / 'red.6'). */
   colorValor?: string;
   /** Toda la fila es clickeable cuando se pasa. */
   onClick?: () => void;

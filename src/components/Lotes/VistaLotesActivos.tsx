@@ -112,7 +112,7 @@ function VistaLotesActivos({
       <EncabezadoVista
         titulo="Lotes / Grupos"
         cifra={lotes.length}
-        colorCifra="grape.7"
+        colorCifra="grape.6"
         subtitulo="Grupos de manejo. Un lote puede estar repartido en varios potreros."
         acciones={<Group visibleFrom="sm">{botonNuevo()}</Group>}
       />
@@ -197,7 +197,7 @@ function VistaLotesActivos({
                           </Text>
                         </Group>
                         {/* La flecha anuncia que la tarjeta entera abre algo. */}
-                        <IconChevronRight size={24} color="var(--mantine-color-grape-7)" style={{ flexShrink: 0 }} />
+                        <IconChevronRight size={24} color="var(--mantine-color-grape-6)" style={{ flexShrink: 0 }} />
                       </Group>
 
                       {lote.descripcion && (
@@ -238,8 +238,8 @@ function VistaLotesActivos({
                           <Text size="sm" c="gray.7">Todavía no se armó: agregale animales desde su ficha.</Text>
                         ) : sinActividad ? (
                           <Group gap={6} wrap="nowrap">
-                            <IconAlertTriangle size={18} color="var(--mantine-color-orange-7)" style={{ flexShrink: 0 }} />
-                            <Text size="sm" fw={700} c="orange.9">
+                            <IconAlertTriangle size={18} color="var(--mantine-color-orange-6)" style={{ flexShrink: 0 }} />
+                            <Text size="sm" fw={700} c="orange.6">
                               {dias === null
                                 ? 'Nunca se registró un evento en este lote'
                                 : `Sin eventos ${haceCuanto(dias)}`}
@@ -281,7 +281,7 @@ function VistaLotesActivos({
                     <ThemeIcon color="grape" radius="xl" size={56}>
                       <IconPlus size={32} />
                     </ThemeIcon>
-                    <Text fw={700} c="grape.8">Nuevo lote</Text>
+                    <Text fw={700} c="grape.6">Nuevo lote</Text>
                   </Stack>
                 </Card>
               </UnstyledButton>

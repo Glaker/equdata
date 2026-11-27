@@ -798,8 +798,8 @@ export const colorCalificacion = (calificacion: Calificacion): string =>
 // o borrar el campo), veterinario y cuidador se leen como participantes.
 export const colorRol = (rol: RolCampo): string =>
   ({
-    DUENO: 'marino',
-    VETERINARIO: 'verde',
+    DUENO: 'petroleo',
+    VETERINARIO: 'suela',
     CUIDADOR: 'gray',
   })[rol];
 
@@ -1131,7 +1131,7 @@ export interface Notificacion {
 export const colorSeveridad: Record<SeveridadNotificacion, string> = {
   alta: 'red',
   media: 'orange',
-  baja: 'marino',
+  baja: 'petroleo',
 };
 
 // ---------------------------------------------------------------------------
@@ -1146,7 +1146,7 @@ export type UrgenciaTarea = 'vencida' | 'proxima' | 'futura';
 export const colorUrgencia: Record<UrgenciaTarea, string> = {
   vencida: 'red',
   proxima: 'orange',
-  futura: 'marino',
+  futura: 'petroleo',
 };
 
 export const labelUrgencia: Record<UrgenciaTarea, string> = {

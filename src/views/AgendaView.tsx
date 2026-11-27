@@ -66,7 +66,7 @@ const HECHAS_POR_TANDA = 20;
 const ANTICIPACION_POR_DEFECTO = 3;
 
 const COLOR_TONO: Record<TonoFecha, string> = {
-  atrasada: 'red.7', hoy: 'orange.8', normal: 'gray.7',
+  atrasada: 'red.6', hoy: 'orange.6', normal: 'gray.7',
 };
 const ICONO_TONO: Record<TonoFecha, typeof IconClock> = {
   atrasada: IconAlertTriangle, hoy: IconClock, normal: IconCalendar,
@@ -403,7 +403,7 @@ function AgendaView({ campoId, abrirNuevaTarea, onVerFicha }: Props) {
             {/* Las tareas viejas pueden traer un tipo escrito a mano: se
                 muestra para no perderlo, pero el formulario ya no lo pide. */}
             {t.tipo && (
-              <Badge color="marino" variant="outline" style={{ textTransform: 'none', alignSelf: 'flex-start' }}>
+              <Badge color="petroleo" variant="outline" style={{ textTransform: 'none', alignSelf: 'flex-start' }}>
                 {t.tipo}
               </Badge>
             )}
@@ -478,12 +478,12 @@ function AgendaView({ campoId, abrirNuevaTarea, onVerFicha }: Props) {
               <Group justify="space-between" wrap="nowrap">
                 <Group gap="xs" wrap="nowrap">
                   <Badge color="red" circle>{vencidasSanidad.length}</Badge>
-                  <Text fw={700} c="red.8">
+                  <Text fw={700} c="red.6">
                     {vencidasSanidad.length === 1 ? 'Práctica sanitaria vencida' : 'Prácticas sanitarias vencidas'}
                   </Text>
                 </Group>
                 <Group gap={4} wrap="nowrap" style={{ flexShrink: 0 }}>
-                  <Text size="sm" fw={500} c="red.8">{sanidadAbierta ? 'Ocultar' : 'Ver detalle'}</Text>
+                  <Text size="sm" fw={500} c="red.6">{sanidadAbierta ? 'Ocultar' : 'Ver detalle'}</Text>
                   <IconChevronDown
                     size={18}
                     aria-hidden
@@ -509,7 +509,7 @@ function AgendaView({ campoId, abrirNuevaTarea, onVerFicha }: Props) {
                   >
                     <Group justify="space-between" wrap="nowrap" gap="sm">
                       <Box style={{ minWidth: 0 }}>
-                        <Text fw={700} c="marino.6" truncate>{v.caballoNombre}</Text>
+                        <Text fw={700} c="petroleo.6" truncate>{v.caballoNombre}</Text>
                         <Text size="sm" c="gray.7">
                           {LABEL_SANIDAD[v.tipo]} vencida {textoAtraso(v.diasDesde ?? 0)}
                         </Text>
@@ -560,8 +560,8 @@ function AgendaView({ campoId, abrirNuevaTarea, onVerFicha }: Props) {
           <Stack gap="sm">
             {seccion('Atrasadas', grupos.atrasadas, 'red', <IconAlertTriangle size={18} />)}
             {seccion('Hoy', grupos.hoy, 'orange', <IconClock size={18} />)}
-            {seccion('Mañana', grupos.manana, 'marino', <IconCalendar size={18} />)}
-            {seccion('Esta semana', grupos.semana, 'marino', <IconCalendar size={18} />)}
+            {seccion('Mañana', grupos.manana, 'petroleo', <IconCalendar size={18} />)}
+            {seccion('Esta semana', grupos.semana, 'petroleo', <IconCalendar size={18} />)}
             {seccion('Más adelante', grupos.masAdelante, 'gray', <IconCalendar size={18} />)}
             {ningunaCoincide && (
               <Paper withBorder radius="md" p="md">
@@ -653,7 +653,7 @@ function AgendaView({ campoId, abrirNuevaTarea, onVerFicha }: Props) {
             {/* "Sí, borrar" (regla 1.2 de la skill de diseño): el título ya dice
                 qué se borra, y "Borrar la tarea" no entraba en media ventana de
                 360px. */}
-            <Button color="red.9" loading={borrando} onClick={() => void confirmarBorrado()}>
+            <Button color="red.6" loading={borrando} onClick={() => void confirmarBorrado()}>
               Sí, borrar
             </Button>
           </Group>

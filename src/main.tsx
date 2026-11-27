@@ -18,11 +18,11 @@ import '@mantine/charts/styles.css'
 import './index.css'
 import App from './App.tsx'
 import LimiteDeError from './components/LimiteDeError'
-import { theme } from './theme'
+import { resolverVariables, theme } from './theme'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <MantineProvider theme={theme}>
+    <MantineProvider theme={theme} cssVariablesResolver={resolverVariables}>
       {/*
         Adentro del provider y no afuera: la pantalla de error usa componentes
         de Mantine, así que necesita el theme para dibujarse. Si algún día se

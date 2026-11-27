@@ -601,7 +601,7 @@ function PotrerosView({ campoId, onVerFicha }: Props) {
             <Button variant="default" onClick={() => setConfirmacion(null)} disabled={confirmando}>
               Cancelar
             </Button>
-            <Button color="red.9" loading={confirmando} onClick={confirmar}>
+            <Button color="red.6" loading={confirmando} onClick={confirmar}>
               Sí, borrar
             </Button>
           </Group>

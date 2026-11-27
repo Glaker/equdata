@@ -16,7 +16,7 @@ interface TituloProps {
  * El título de una vista con su cifra al lado. Suelto para las vistas que
  * arman su propio encabezado (Hacienda, que cambia de forma a 62em).
  */
-export function TituloVista({ titulo, cifra, colorCifra = 'marino.6' }: TituloProps) {
+export function TituloVista({ titulo, cifra, colorCifra = 'petroleo.6' }: TituloProps) {
   return (
     <Group gap="xs" align="baseline" wrap="wrap" style={{ rowGap: 4, minWidth: 0 }}>
       <Title order={2} fz={FZ_TITULO} lh={1.1} style={{ overflowWrap: 'anywhere' }}>{titulo}</Title>

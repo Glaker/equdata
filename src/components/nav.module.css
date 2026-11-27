@@ -4,19 +4,19 @@
  *
  * Por qué existe este archivo: el NavLink de Mantine hardcodea el hover del
  * ítem inactivo a `var(--mantine-color-gray-0)` — un fondo casi blanco. Sobre
- * el marino del navbar, con texto blanco, eso queda ilegible. La variable
+ * el petróleo del navbar, con texto blanco, eso queda ilegible. La variable
  * --nl-hover que expone Mantine NO alcanza: solo pisa el hover del ítem
  * activo, no el del inactivo. Por eso hay que ganarle por especificidad.
  *
  * `.item.item` (0,4,0) duplica la clase a propósito para superar la regla de
  * Mantine (0,2,0) sin depender del orden en que el bundler concatene el CSS.
  *
- * Contorno dorado con `outline` en vez de `border`: no empuja el layout ni se
+ * Contorno suela con `outline` en vez de `border`: no empuja el layout ni se
  * pelea con el borde izquierdo de acento del estado activo, y el offset
  * negativo lo dibuja por dentro siguiendo el border-radius.
  *
  * El @media (hover: hover) replica el guard de Mantine: en touch el :hover
- * queda pegado después de tocar, y no queremos ítems con contorno dorado
+ * queda pegado después de tocar, y no queremos ítems con contorno suela
  * fantasma en el panel de mobile.
  *
  * Los valores vienen de las constantes de src/navegacion.ts, inyectadas como

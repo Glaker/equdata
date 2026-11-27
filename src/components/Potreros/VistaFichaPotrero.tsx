@@ -316,9 +316,9 @@ function VistaFichaPotrero({
       {potrero.cultivo_actual && (
         <Badge color="dorado" variant="light">{potrero.cultivo_actual}</Badge>
       )}
-      <Badge color="marino" variant="light">{tropa.length} animales</Badge>
+      <Badge color="petroleo" variant="light">{tropa.length} animales</Badge>
       {/* La carga sólo si se puede calcular: sin hectáreas no se inventa. */}
-      {carga != null && <Badge color="marino" variant="light">{textoCarga(carga)}</Badge>}
+      {carga != null && <Badge color="petroleo" variant="light">{textoCarga(carga)}</Badge>}
     </>
   );
 
@@ -393,7 +393,7 @@ function VistaFichaPotrero({
      fácil de cometer tipeando en un teléfono. Se avisa en vez de dejar la
      pantalla en blanco. */
   const avisoInvertidas = invertidas && (
-    <Text size="sm" c="red.8" fw={600}>
+    <Text size="sm" c="red.6" fw={600}>
       La fecha "Desde" es posterior a la de "Hasta": así no va a aparecer ninguna labor.
     </Text>
   );
@@ -767,7 +767,7 @@ function VistaFichaPotrero({
                 <Box visibleFrom="sm">
                   {/* Scrollea de costado ADENTRO de su tarjeta: la página nunca
                       se mueve, misma regla que el Registro de actividad. El
-                      título va DENTRO del cuadro, en la banda marino: afuera
+                      título va DENTRO del cuadro, en la banda petróleo: afuera
                       quedaba un rótulo suelto sobre el lienzo gris y la
                       planilla arrancaba en blanco sobre blanco. */}
                   <Planilla
@@ -851,7 +851,7 @@ function VistaFichaPotrero({
                           {conFiltro ? 'Gastado en lo filtrado' : 'Gastado en este potrero'}
                         </Table.Td>
                         <Table.Td ta="right">
-                          <Text fw={800} size="lg" c="marino.8">{formatoARS(gastoMostrado)}</Text>
+                          <Text fw={800} size="lg" c="petroleo.8">{formatoARS(gastoMostrado)}</Text>
                         </Table.Td>
                         <Table.Td />
                       </Table.Tr>
@@ -940,7 +940,7 @@ function VistaFichaPotrero({
                         </Group>
                         <Group justify="space-between" wrap="nowrap" mt="xs">
                           <Text size="sm" c="dimmed">Animales adentro</Text>
-                          <Badge color="marino" variant="light">{adentro}</Badge>
+                          <Badge color="petroleo" variant="light">{adentro}</Badge>
                         </Group>
                         <Group gap="xs" wrap="nowrap" mt="sm">
                           <Button
@@ -998,7 +998,7 @@ function VistaFichaPotrero({
                               )}
                             </Table.Td>
                             <Table.Td>
-                              <Badge color="marino" variant="light">{adentro}</Badge>
+                              <Badge color="petroleo" variant="light">{adentro}</Badge>
                             </Table.Td>
                             <Table.Td>
                               <Group gap="xs" wrap="nowrap">

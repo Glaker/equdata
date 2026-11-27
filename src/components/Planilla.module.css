@@ -14,38 +14,38 @@
 */
 
 /* ── El bloque del encabezado ─────────────────────────────────────────────
-   El título (banda marino 7) y los rótulos de columna (marino 6) van PEGADOS
+   El título (banda petróleo 8) y los rótulos de columna (petróleo 7) van PEGADOS
    y sin línea dorada en el medio: es un solo bloque de encabezado, no un
    título flotando arriba de una tabla. */
 .tabla thead th {
-  background: var(--mantine-color-marino-6);
+  background: var(--mantine-color-petroleo-7);
   color: #fff;
   font-size: var(--mantine-font-size-xs);
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
   white-space: nowrap;
-  /* Las líneas entre columnas del encabezado van en marino claro: en gris
+  /* Las líneas entre columnas del encabezado van en petróleo claro: en gris
      cortaban el bloque oscuro en cinco pedazos. */
-  border-color: var(--mantine-color-marino-5);
-  border-bottom: 2px solid var(--mantine-color-dorado-4);
+  border-color: var(--mantine-color-petroleo-5);
+  border-bottom: 2px solid var(--mantine-color-suela-4);
 }
 
 /* ── Filas alternadas ────────────────────────────────────────────────────
-   El tinte es marino 0 (#f0f4f7) y no un gris: el gris sobre lienzo gris no
+   El tinte es petróleo 0 (#eef5f6) y no un gris: el gris sobre lienzo gris no
    se distingue, y era justo lo que hacía que la pantalla se viera toda
    blanca. Va en el CSS y no con el `striped` de Mantine porque hay planillas
    —el Registro de actividad— con bandas de día en el medio: contarlas como
    fila descoloca el alternado, así que la paridad la marca quien dibuja. */
 .tabla:not(.manual) tbody tr:nth-of-type(even),
 .tabla tbody tr[data-par='true'] {
-  background: var(--mantine-color-marino-0);
+  background: var(--mantine-color-petroleo-0);
 }
 
 /* El hover gana en las dos: un tercer color, para que "esta es la fila que
    estoy tocando" no se confunda con "esta fila es par". */
 .tabla tbody tr:hover {
-  background: var(--mantine-color-dorado-0);
+  background: var(--mantine-color-suela-0);
 }
 
 /* Sólo las filas que llevan a algún lado muestran la manito. */
@@ -60,11 +60,11 @@
    alternado y al hover. */
 .tabla tbody tr.banda,
 .tabla tbody tr.banda:hover {
-  background: var(--mantine-color-marino-1);
+  background: var(--mantine-color-petroleo-1);
 }
 
 .banda td {
-  border-top: 2px solid var(--mantine-color-marino-3);
+  border-top: 2px solid var(--mantine-color-petroleo-3);
   padding-top: 6px;
   padding-bottom: 6px;
 }
@@ -79,8 +79,8 @@
    Un TOTAL no es la última fila de datos: va teñido, en negrita y con una
    línea gruesa que lo despega del cuerpo. */
 .tabla tfoot td {
-  background: var(--mantine-color-marino-1);
-  color: var(--mantine-color-marino-8);
+  background: var(--mantine-color-petroleo-1);
+  color: var(--mantine-color-petroleo-8);
   font-weight: 700;
-  border-top: 2px solid var(--mantine-color-marino-3);
+  border-top: 2px solid var(--mantine-color-petroleo-3);
 }

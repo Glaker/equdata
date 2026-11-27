@@ -1,7 +1,7 @@
 /*
  * Pantalla partida del login.
  *
- * Por qué un CSS module y no props de Mantine: el filo dorado cambia de LADO
+ * Por qué un CSS module y no props de Mantine: el filo suela cambia de LADO
  * según el tamaño de pantalla — abajo del panel cuando está apilado en mobile,
  * a la derecha cuando está al costado en desktop. Las props de borde de Mantine
  * no aceptan valores responsive, y resolverlo renderizando dos elementos
@@ -15,7 +15,7 @@
  * nav.module.css — la constante vive en navegacion.ts y no se hardcodea acá.
  */
 .panel {
-  border-bottom: 3px solid var(--dorado-filo);
+  border-bottom: 3px solid var(--filo);
 }
 
 /*
@@ -48,6 +48,6 @@
     /* Mitad y mitad: la divisoria cae en el centro exacto de la pantalla. */
     flex: 0 0 50%;
     border-bottom: none;
-    border-right: 3px solid var(--dorado-filo);
+    border-right: 3px solid var(--filo);
   }
 }

@@ -40,6 +40,7 @@ import CampanaNotificaciones from './components/CampanaNotificaciones';
 import LogoCabalData from './components/LogoCabalData';
 import AvatarUsuario from './components/AvatarUsuario';
 import { nombreParaMostrar, tituloPestana } from './formato';
+import { LIENZO } from './theme';
 // Estado de UI puro: qué vista está activa. Los datos viven en hooks.
 // El catálogo de destinos vive en ./navegacion (fuente única para sidebar
 // de desktop y bottom nav de mobile).
@@ -274,7 +275,7 @@ function App() {
       footer={{ height: { base: 76, sm: 0 } }}
       padding="md"
     >
-      <AppShell.Header bg="marino.6">
+      <AppShell.Header bg="petroleo.8">
         <Group h="100%" px="md" justify="space-between" wrap="nowrap" gap="sm">
           {/* Desktop: marca | campo actual.
               La marca ocupa exactamente el ancho del sidebar menos el padding
@@ -405,7 +406,7 @@ function App() {
           hueco vacío, que se lee como un ítem más de la lista. */}
       <AppShell.Navbar
         p="sm"
-        bg="marino.7"
+        bg="petroleo.9"
         style={{ display: 'flex', flexDirection: 'column' }}
       >
         <ScrollArea style={{ flex: 1 }} offsetScrollbars>
@@ -452,7 +453,7 @@ function App() {
         )}
       </AppShell.Navbar>
 
-      <AppShell.Footer hiddenFrom="sm" bg="marino.7" withBorder={false}>
+      <AppShell.Footer hiddenFrom="sm" bg="petroleo.9" withBorder={false}>
         <BottomNav
           vista={vistaEfectiva}
           onNavegar={navegar}
@@ -464,7 +465,7 @@ function App() {
           qué recortarse y todo se lee como una sola hoja. Afecta a todas las
           vistas a propósito — el contraste tarjeta/fondo tiene que ser igual
           en toda la app. */}
-      <AppShell.Main bg="gray.0">
+      <AppShell.Main bg={LIENZO}>
         {vistaEfectiva === 'fichaCaballo' && caballoId ? (
           <FichaCaballoView
             caballoId={caballoId}

@@ -79,7 +79,7 @@ function SelectorPeriodo({ valor, onChange, opciones, calendario }: Props) {
           onChange={(v) => onChange({ ...valor, tipo: v as TipoPeriodo })}
           data={opciones.map((o) => ({ value: o, label: ETIQUETA_TIPO[o] }))}
           aria-label="Período"
-          color="marino"
+          color="petroleo"
           classNames={{
             root: classes.root, indicator: classes.indicator,
             label: classes.label, control: classes.control,
@@ -211,7 +211,7 @@ function SelectorPeriodo({ valor, onChange, opciones, calendario }: Props) {
               onChange={(v) => onChange(cambiarTipoDePeriodo(valor, v as TipoPeriodo))}
               data={granularidades.map((o) => ({ value: o, label: ETIQUETA_TIPO[o] }))}
               aria-label="Ver por día, semana o mes"
-              color="marino"
+              color="petroleo"
               classNames={{
                 root: classes.root, indicator: classes.indicator,
                 label: classes.label, control: classes.control,

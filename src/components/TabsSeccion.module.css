@@ -6,7 +6,7 @@
    El color va por la variable `--tab-activo`, que cada vista setea en el `style` de su
    `<Tabs>`. Es una variable y no una hoja de estilo por sección porque lo que hay que
    mantener igual entre secciones es la FORMA del tab; lo único que cambia es el color. El
-   respaldo es el marino de la app: si alguien monta los tabs sin setear la variable, el
+   respaldo es el petróleo de la app: si alguien monta los tabs sin setear la variable, el
    tab activo se ve con el color primario en vez de quedar transparente e ilegible.
 
    Los selectores van duplicados (`.tab.tab`) a propósito: suben la especificidad a 0-2-0
@@ -25,12 +25,12 @@
 }
 
 .tab.tab[data-active] {
-    background-color: var(--tab-activo, var(--mantine-color-marino-6));
-    border-color: var(--tab-activo, var(--mantine-color-marino-6));
+    background-color: var(--tab-activo, var(--mantine-color-petroleo-6));
+    border-color: var(--tab-activo, var(--mantine-color-petroleo-6));
     color: var(--mantine-color-white);
 }
 
 .tab.tab[data-active]:hover {
-    background-color: var(--tab-activo-hover, var(--mantine-color-marino-7));
-    border-color: var(--tab-activo-hover, var(--mantine-color-marino-7));
+    background-color: var(--tab-activo-hover, var(--mantine-color-petroleo-7));
+    border-color: var(--tab-activo-hover, var(--mantine-color-petroleo-7));
 }

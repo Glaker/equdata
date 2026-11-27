@@ -11,7 +11,7 @@ interface Props {
    */
   size?: number;
   /**
-   * `true` cuando el logo va sobre el marino (header, panel del login).
+   * `true` cuando el logo va sobre el petróleo (header, panel del login).
    * Ver abajo por qué cambia el color y no sólo el fondo.
    */
   sobreOscuro?: boolean;
@@ -30,18 +30,18 @@ const RUTA_LOGO = '/logo-cabaldata.png';
 /**
  * Pasa el PNG a blanco puro, conservando la transparencia.
  *
- * NO ES DECORACIÓN: el logo es turquesa oscuro (~#1D5C6B) y el header es
- * marino `#2C3E50`. Eso da **1.4:1** — el caballo se pierde adentro del fondo.
- * En blanco da 10.8:1.
+ * NO ES DECORACIÓN: el logo es petróleo (#22515a) y el header es petróleo 8
+ * (#1a3f46): es el mismo color un poco más oscuro, y el caballo se pierde
+ * adentro del fondo. En blanco pasa holgado.
  *
  * `brightness(0)` lleva todo píxel opaco a negro (descarta el color de
  * origen), e `invert(1)` lo sube a blanco. El canal alfa no se toca, así que
  * el fondo transparente sigue transparente y no aparece un cuadrado.
  *
- * Se eligió blanco y no el dorado de la marca por dos razones: el dorado da
- * 5.3:1 contra 10.8:1, y el nombre "CabalData" que va al lado ya se dibuja en
- * blanco — el logo dorado y el texto blanco se leían como dos piezas sueltas.
- * El dorado sigue siendo el filo y la separadora, que es su lugar.
+ * Se eligió blanco y no la suela del acento por dos razones: da menos
+ * contraste, y el nombre "CabalData" que va al lado ya se dibuja en blanco —
+ * logo de color y texto blanco se leían como dos piezas sueltas. La suela es
+ * el filo y la separadora, que es su lugar.
  */
 const A_BLANCO = 'brightness(0) invert(1)';
 
@@ -67,8 +67,8 @@ function LogoCabalData({ size = 30, sobreOscuro = false }: Props) {
       <IconHorse
         size={size}
         stroke={1.8}
-        // Sobre blanco el dorado da 2.0:1 y no se ve; ahí va el marino.
-        color={sobreOscuro ? NAV_ACENTO : '#2C3E50'}
+        // Sobre blanco el acento no alcanza; ahí va el petróleo del logo.
+        color={sobreOscuro ? NAV_ACENTO : '#22515a'}
         aria-hidden
         style={{ flexShrink: 0 }}
       />

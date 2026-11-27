@@ -49,15 +49,15 @@ import { LABEL_CATEGORIA } from '../formato';
 import { ALTO_HEADER } from '../navegacion';
 
 /*
-  El filo dorado de la marca (`dorado.4`, el mismo #D4AF37 de la separadora del
+  El filo suela de la marca (`suela.4`, el mismo #c08a4a de la separadora del
   header y del pie de las planillas) alrededor de los botones del encabezado.
   Va como borde y NUNCA como relleno, igual que en el resto de la app: el
-  dorado sobre blanco no llega al piso de contraste de un fondo de botón.
+  suela sobre blanco no llega al piso de contraste de un fondo de botón.
 
   Se declara una vez porque son cuatro botones —tres en escritorio, el menú y
   el alta en celular— que tienen que verse como un mismo juego.
 */
-const BORDE_DORADO = '1px solid var(--mantine-color-dorado-4)';
+const BORDE_SUELA = '1px solid var(--mantine-color-suela-4)';
 
 interface Props {
   campoId: string;
@@ -304,7 +304,7 @@ function HaciendaView({
     <TituloVista
       titulo={archivo ? 'Archivados' : 'Hacienda Activa'}
       cifra={`${base.length} ${base.length === 1 ? 'animal' : 'animales'}`}
-      colorCifra="verde.7"
+      colorCifra="petroleo.6"
     />
   );
 
@@ -329,7 +329,7 @@ function HaciendaView({
       variant="default"
       leftSection={<IconArchive size={18} />}
       onClick={() => onCambiarModo(true)}
-      style={{ border: BORDE_DORADO }}
+      style={{ border: BORDE_SUELA }}
       fullWidth={compacto}
       px={compacto ? 'xs' : undefined}
     >
@@ -343,7 +343,7 @@ function HaciendaView({
       leftSection={<IconChecklist size={18} />}
       onClick={() => setSeleccionando(true)}
       disabled={activos.length === 0}
-      style={{ border: BORDE_DORADO }}
+      style={{ border: BORDE_SUELA }}
     >
       Seleccionar
     </Button>
@@ -356,7 +356,7 @@ function HaciendaView({
       loading={generando}
       disabled={visibles.length === 0}
       onClick={handleDescargar}
-      style={{ border: BORDE_DORADO }}
+      style={{ border: BORDE_SUELA }}
       fullWidth={compacto}
     >
       {compacto ? 'Excel' : 'Generar Excel'}
@@ -369,7 +369,7 @@ function HaciendaView({
       onClick={onNuevo}
       size={compacto ? 'lg' : undefined}
       fullWidth={compacto}
-      style={{ border: BORDE_DORADO }}
+      style={{ border: BORDE_SUELA }}
     >
       Nuevo animal
     </Button>
@@ -384,7 +384,7 @@ function HaciendaView({
           fullWidth
           px="xs"
           leftSection={<IconDotsVertical size={18} />}
-          style={{ border: BORDE_DORADO }}
+          style={{ border: BORDE_SUELA }}
         >
           Opciones
         </Button>
@@ -457,17 +457,17 @@ function HaciendaView({
             withBorder
             radius="md"
             p="sm"
-            bg="marino.0"
+            bg="petroleo.0"
             style={{
               position: 'sticky',
               top: ALTO_HEADER,
               zIndex: 2,
-              borderColor: 'var(--mantine-color-marino-2)',
+              borderColor: 'var(--mantine-color-petroleo-2)',
             }}
           >
             <Group justify="space-between" wrap="wrap" gap="sm">
               <Group gap="sm" wrap="nowrap">
-                <Text fw={700} c="marino.7" style={{ whiteSpace: 'nowrap' }}>
+                <Text fw={700} c="petroleo.7" style={{ whiteSpace: 'nowrap' }}>
                   {seleccion.length === 0
                     ? 'Ninguno seleccionado'
                     : `${seleccion.length} seleccionado${seleccion.length === 1 ? '' : 's'}`}

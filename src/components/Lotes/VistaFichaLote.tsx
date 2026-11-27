@@ -255,7 +255,7 @@ function VistaFichaLote({
                     Cancelar
                   </Button>
                   <Button
-                    color="red.9"
+                    color="red.6"
                     style={{ flex: 2 }}
                     leftSection={<IconUnlink size={18} />}
                     disabled={marcados.length === 0}
@@ -312,7 +312,7 @@ function VistaFichaLote({
           </Text>
 
           <Group justify="space-between">
-            <Text fw={700} c="marino.7">
+            <Text fw={700} c="petroleo.7">
               {aSumar.length === 0
                 ? 'Ninguno marcado'
                 : `${aSumar.length} para agregar`}

@@ -48,7 +48,7 @@ function CrearEstablecimientoView({ userId, onCreado }: Props) {
     <Center h="100vh">
       <Paper withBorder p="xl" radius="md" w={400}>
         <Stack gap="sm">
-          <Title order={3} c="marino.6">Crear tu primer campo</Title>
+          <Title order={3} c="petroleo.6">Crear tu primer campo</Title>
           <Text c="dimmed" size="sm">
             Ingresá los datos de tu establecimiento para comenzar.
           </Text>
