@@ -740,7 +740,7 @@ export const colorEstadoReproductivo = (estado: EstadoReproductivo): string =>
  * cambia de color entre dos campos —o entre dos días— y el gráfico deja de
  * poder leerse de memoria.
  *
- * Los OCHO pasan el validador de daltonismo (separación ΔE ≥ 8 en protan,
+ * Los DIEZ pasan el validador de daltonismo (separación ΔE ≥ 8 en protan,
  * deuteran y tritan). Se exporta para que el validador pueda leerlos:
  *
  *   npx esbuild scripts/verificar-colores.ts --bundle --platform=node \
@@ -749,10 +749,15 @@ export const colorEstadoReproductivo = (estado: EstadoReproductivo): string =>
  * Si se agrega una categoría hay que volver a correrlo: no alcanza con elegir
  * "otro color que se vea distinto".
  *
- * Las cuatro de cría van en la familia fría y las cuatro de adulto en la
+ * Las cuatro de cría van en la familia fría y las seis de adulto en la
  * cálida, así el gráfico se lee en dos bloques antes de leer la referencia.
- * DESCANSO va en gris a propósito: es la única categoría que significa "no está
- * haciendo nada", y el gris lo dice sin competir por la atención.
+ * DESCANSO va en el petróleo más oscuro a propósito: es la única categoría que
+ * significa "no está haciendo nada", y un tono casi neutro lo dice sin competir
+ * por la atención.
+ *
+ * El naranja de TRABAJO es el 6 de la escala, un ladrillo y no un rojo; la
+ * combinación salió de una búsqueda entre los tonos de theme.ts que maximiza
+ * la peor separación (ΔE 14,5, contra el mínimo de 8).
  *
  * **Ningún ROJO en esta lista, a propósito.** En CabalData el rojo significa
  * "esto requiere atención" —plan vencido, sanidad vencida, egresos—: gastarlo
@@ -760,18 +765,20 @@ export const colorEstadoReproductivo = (estado: EstadoReproductivo): string =>
  * urgente. La búsqueda de la paleta lo excluyó por eso y no por estética.
  */
 export const COLOR_CATEGORIA: Record<CategoriaCaballo, string> = {
-  // Cría: la familia fría, de más claro a más saturado según crecen.
-  AL_PIE: '#748ffc',
-  DESTETE: '#7048e8',
-  RECRIA: '#9c36b5',
-  EN_DOMA: '#3bc9db',
+  // Todos salen de las escalas de theme.ts (paleta B, 27/11/2026): el gráfico
+  // tiene que verse de la misma familia que el resto de la app.
+  // Cría: la familia fría, de más claro a más oscuro según crecen.
+  AL_PIE: '#4b86bd',       // azul.5
+  DESTETE: '#1864ab',      // azul.6
+  RECRIA: '#66307a',       // uva.7
+  EN_DOMA: '#7fb1b9',      // petroleo.3
   // Adultos: la familia cálida.
-  NUEVO: '#099268',
-  TRAINING: '#ffd43b',
-  TRABAJO: '#f76707',
-  REPRODUCCION: '#a9663d',
-  PASEO: '#66a80f',
-  DESCANSO: '#343a40',
+  NUEVO: '#2b7a43',        // verde.6
+  TRAINING: '#e5c75c',     // dorado.3
+  TRABAJO: '#b93c0b',      // naranja.6
+  REPRODUCCION: '#c08a4a', // suela.4
+  PASEO: '#a9d8b5',        // verde.2
+  DESCANSO: '#1a3f46',     // petroleo.8
 };
 
 
