@@ -39,6 +39,8 @@ import type { ErroresCampo } from '../validaciones';
 interface Props {
   campoId: string;
   onVerFicha?: (id: string) => void;
+  /** Llegada desde la guía de Inicio ("Crear un potrero"): el formulario ya abierto. */
+  abrirNuevo?: boolean;
 }
 
 /** En qué pantalla de la sección está parado el usuario. */
@@ -56,7 +58,7 @@ type Pantalla = 'lista' | 'ficha' | 'mapa';
  * fetch por pantalla se desincronizan — se registra una labor en la ficha y la
  * lista sigue mostrando "sin labores hace 40 días" al volver.
  */
-function PotrerosView({ campoId, onVerFicha }: Props) {
+function PotrerosView({ campoId, onVerFicha, abrirNuevo }: Props) {
   const {
     potreros,
     loading,
@@ -201,9 +203,12 @@ function PotrerosView({ campoId, onVerFicha }: Props) {
   // -------------------------------------------------------------------------
   // Alta y edición del potrero
   // -------------------------------------------------------------------------
-  const [modalOpened, { open: openModal, close: closeModal }] = useDisclosure();
+  // Llegando desde la guía de Inicio el alta arranca ya abierta. Como estado
+  // inicial y no con un efecto. El color sugerido es el del primero: la guía
+  // sólo ofrece crear un potrero cuando el campo no tiene ninguno.
+  const [modalOpened, { open: openModal, close: closeModal }] = useDisclosure(abrirNuevo ?? false);
   const [editando, setEditando] = useState<Potrero | null>(null);
-  const [pForm, setPForm] = useState({ nombre: '', hectareas: '', color: '' });
+  const [pForm, setPForm] = useState({ nombre: '', hectareas: '', color: abrirNuevo ? colorSugerido(0) : '' });
   const [errores, setErrores] = useState<ErroresCampo>({});
   const [pSaving, setPSaving] = useState(false);
 

@@ -21,7 +21,7 @@ import { estaVencida } from './suscripcion';
 import LoginView from './views/LoginView';
 import NuevaPasswordView from './views/NuevaPasswordView';
 import MiCuentaView from './views/MiCuentaView';
-import CrearEstablecimientoView from './views/CrearEstablecimientoView';
+import BienvenidaView from './views/BienvenidaView';
 import InicioView from './views/InicioView';
 import HaciendaView from './views/HaciendaView';
 import LotesView from './views/LotesView';
@@ -54,6 +54,7 @@ import {
   VISTAS_SIN_SUSCRIPCION,
 } from './navegacion';
 import type { Vista, VistaKey } from './navegacion';
+import type { AccionGuia } from './bienvenida';
 
 /**
  * El `px="md"` del header, en píxeles (Mantine: md = 1rem = 16px).
@@ -90,9 +91,10 @@ function App() {
   // no está. Es `VistaKey` y no `Vista` justamente por los Archivados, que no
   // son un destino del navbar.
   const [origenFicha, setOrigenFicha] = useState<VistaKey>('hacienda');
-  // Atajo "Nueva tarea" de Inicio: la agenda se monta con el modal abierto.
-  // Se limpia al navegar por la barra para que no reaparezca solo.
-  const [agendaConModal, setAgendaConModal] = useState(false);
+  // Atajos de Inicio ("Nueva tarea" y la guía "¿Qué querés hacer?"): la vista
+  // de destino —Agenda, Potreros o Lotes— se monta con el formulario de alta
+  // abierto. Se limpia al navegar por la barra para que no reaparezca solo.
+  const [abrirFormAlEntrar, setAbrirFormAlEntrar] = useState(false);
   /*
     Los animales que Hacienda o Lotes le PASAN a Masivos ya marcados.
 
@@ -107,7 +109,7 @@ function App() {
   const [sesionMasivos, setSesionMasivos] = useState(0);
 
   const navegar = (v: Vista) => {
-    setAgendaConModal(false);
+    setAbrirFormAlEntrar(false);
     setVista(v);
   };
 
@@ -117,7 +119,7 @@ function App() {
    * su tipo son los destinos de la navegación.
    */
   const irAMiCuenta = () => {
-    setAgendaConModal(false);
+    setAbrirFormAlEntrar(false);
     setVista('miCuenta');
   };
 
@@ -132,8 +134,24 @@ function App() {
   const llevarAMasivos = (ids: string[]) => {
     setSeleccionMasivos(ids);
     setSesionMasivos((n) => n + 1);
-    setAgendaConModal(false);
+    setAbrirFormAlEntrar(false);
     setVista('masivos');
+  };
+
+  /**
+   * Lo que se elige en la guía "¿Qué querés hacer?" de Inicio. Un solo lugar
+   * que lo ejecuta, igual que `elegirAccionBienvenida` en RodeoControl: la
+   * guía dice QUÉ, App sabe CÓMO se llega.
+   */
+  const elegirAccionGuia = (accion: AccionGuia) => {
+    switch (accion) {
+      case 'animal': setAbrirFormAlEntrar(false); setVista('altaCaballo'); break;
+      case 'tarea': setAbrirFormAlEntrar(true); setVista('agenda'); break;
+      case 'potrero': setAbrirFormAlEntrar(true); setVista('potreros'); break;
+      case 'lote': setAbrirFormAlEntrar(true); setVista('lotes'); break;
+      case 'masivos': navegar('masivos'); break;
+      case 'plan': navegar('miPlan'); break;
+    }
   };
 
   /** Abre la ficha recordando desde qué listado se entró. */
@@ -230,9 +248,12 @@ function App() {
 
   if (establecimientos.length === 0) {
     return (
-      <CrearEstablecimientoView
+      <BienvenidaView
         userId={user!.id}
-        onCreado={() => void loadEstablecimientos(user!.id)}
+        perfil={perfil}
+        actualizarPerfil={actualizarPerfil}
+        signOut={signOut}
+        onTerminar={() => void loadEstablecimientos(user!.id)}
       />
     );
   }
@@ -501,9 +522,11 @@ function App() {
               key={`${campoId}-${refreshKey}`}
               campoId={campoId}
               nombreUsuario={perfil.nombre}
+              esDueno={rolesPorCampo[campoId] === 'DUENO'}
+              onElegirGuia={elegirAccionGuia}
               onNavegar={navegar}
               onNuevoAnimal={() => setVista('altaCaballo')}
-              onNuevaTarea={() => { setAgendaConModal(true); setVista('agenda'); }}
+              onNuevaTarea={() => { setAbrirFormAlEntrar(true); setVista('agenda'); }}
               onVerFicha={(id) => abrirFicha(id)}
             />
           ) : (
@@ -550,6 +573,7 @@ function App() {
               campoId={campoId}
               onVerFicha={(id) => abrirFicha(id)}
               onLlevarAMasivos={llevarAMasivos}
+              abrirNuevo={abrirFormAlEntrar}
             />
           ) : (
             <Center py="xl"><Text c="dimmed">Seleccioná un campo.</Text></Center>
@@ -559,6 +583,7 @@ function App() {
             <PotrerosView
               campoId={campoId}
               onVerFicha={(id) => abrirFicha(id)}
+              abrirNuevo={abrirFormAlEntrar}
             />
           ) : (
             <Center py="xl"><Text c="dimmed">Seleccioná un campo.</Text></Center>
@@ -573,7 +598,7 @@ function App() {
           campoId ? (
             <AgendaView
               campoId={campoId}
-              abrirNuevaTarea={agendaConModal}
+              abrirNuevaTarea={abrirFormAlEntrar}
               onVerFicha={(id) => abrirFicha(id, 'agenda')}
             />
           ) : (
@@ -582,7 +607,7 @@ function App() {
         ) : vistaEfectiva === 'misEstablecimientos' ? (
           // No depende de campoId: administra los campos, no lo que hay
           // adentro de uno. Si se borra el último, la recarga deja la lista
-          // vacía y App vuelve solo a CrearEstablecimientoView.
+          // vacía y App vuelve solo a BienvenidaView.
           <MisEstablecimientosView
             userId={user!.id}
             establecimientos={establecimientos}

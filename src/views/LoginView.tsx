@@ -245,13 +245,16 @@ function LoginView({ signIn, signUp, enviarResetPassword }: Props) {
                 error={errores.email}
               />
 
-              {/* Sin placeholder a propósito: los "••••••••" de antes se leían
-                  como una contraseña ya escrita, y alguien la daba por cargada.
-                  En el registro, la regla se dice ANTES de equivocarse. */}
+              {/* Placeholder con PALABRAS y nunca con puntos: los "••••••••" de
+                  antes se leían como una contraseña ya escrita, y alguien la
+                  daba por cargada. Vacío del todo, en cambio, el campo parecía
+                  roto al lado del email. En el registro, la regla se dice
+                  ANTES de equivocarse. */}
               <PasswordInput
                 size="lg"
                 autoComplete={modo === 'login' ? 'current-password' : 'new-password'}
                 label="Contraseña"
+                placeholder={modo === 'login' ? 'Tu contraseña' : 'Elegí una contraseña'}
                 description={modo === 'registro' ? `Al menos ${PASSWORD_MIN} caracteres.` : undefined}
                 inputWrapperOrder={['label', 'input', 'description', 'error']}
                 leftSection={<IconLock size={20} stroke={1.6} />}

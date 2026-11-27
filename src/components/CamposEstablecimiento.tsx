@@ -15,6 +15,8 @@ interface Props {
   setValores: (f: (prev: FormEstablecimiento) => FormEstablecimiento) => void;
   errores: ErroresCampo;
   setErrores: (f: (prev: ErroresCampo) => ErroresCampo) => void;
+  /** `lg` en la bienvenida, igual que el login: es la primera pantalla. */
+  size?: 'sm' | 'md' | 'lg';
 }
 
 /**
@@ -26,10 +28,11 @@ interface Props {
  * `imagen_mapa_url` NO va acá: depende de tener Storage configurado y se carga
  * por otro flujo.
  */
-function CamposEstablecimiento({ valores, setValores, errores, setErrores }: Props) {
+function CamposEstablecimiento({ valores, setValores, errores, setErrores, size }: Props) {
   return (
     <>
       <TextInput
+        size={size}
         label="Nombre del campo"
         placeholder="Haras El Ombú"
         value={valores.nombre}
@@ -52,6 +55,7 @@ function CamposEstablecimiento({ valores, setValores, errores, setErrores }: Pro
           verse igual. `inputMode="numeric"` levanta el teclado numérico del
           celular, que es donde más se equivoca. */}
       <TextInput
+        size={size}
         label="RENSPA"
         placeholder="01.118.0.01327/00"
         description="Opcional — podés completarlo después. Los puntos y la barra se ponen solos."

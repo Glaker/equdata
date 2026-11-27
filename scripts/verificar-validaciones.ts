@@ -10,6 +10,7 @@ import {
   erroresDuplicados,
   esquemaCaballo,
   esquemaCredenciales,
+  esquemaDatosBienvenida,
   esquemaEmailNuevo,
   esquemaEstablecimiento,
   esquemaEvento,
@@ -578,6 +579,27 @@ console.log('\nMi cuenta — datos personales');
   chequear('el nombre se recorta', (() => {
     const r = validar(esquemaPerfil, { ...base, nombre: '  Tomás  ' });
     return r.ok && r.datos.nombre === 'Tomás';
+  })());
+}
+
+console.log('\nBienvenida — datos personales (los tres obligatorios)');
+{
+  const base = { nombre: 'Tomás', apellido: 'Terruli', telefono: '11 5555-5555' };
+  chequear('completo pasa', validar(esquemaDatosBienvenida, base).ok);
+  chequear('sin apellido se rechaza (en Mi cuenta pasa)', (() => {
+    const r = validar(esquemaDatosBienvenida, { ...base, apellido: ' ' });
+    return !r.ok && r.errores.apellido === 'Tu apellido es obligatorio.';
+  })());
+  chequear('sin teléfono se rechaza con "obligatorio", no con el de los dígitos', (() => {
+    const r = validar(esquemaDatosBienvenida, { ...base, telefono: '' });
+    return !r.ok && r.errores.telefono === 'El teléfono es obligatorio.';
+  })());
+  chequear('teléfono corto: la MISMA regla de dígitos que Mi cuenta',
+    !validar(esquemaDatosBienvenida, { ...base, telefono: '1234567' }).ok
+    && !validar(esquemaPerfil, { ...base, telefono: '1234567' }).ok);
+  chequear('el teléfono se guarda tal cual se tipeó', (() => {
+    const r = validar(esquemaDatosBienvenida, base);
+    return r.ok && r.datos.telefono === '11 5555-5555';
   })());
 }
 

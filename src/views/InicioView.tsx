@@ -34,6 +34,11 @@ import { useAgenda } from '../hooks/useAgenda';
 import { useCaballos } from '../hooks/useCaballos';
 import { useActividad } from '../hooks/useActividad';
 import { useSanidad } from '../hooks/useSanidad';
+import { usePotreros } from '../hooks/usePotreros';
+import { useLotes } from '../hooks/useLotes';
+import GuiaPrimerosPasos from '../components/GuiaPrimerosPasos';
+import { mostrarGuia, pasosPendientes } from '../bienvenida';
+import type { AccionGuia, DatosGuia, PasoGuia } from '../bienvenida';
 import ItemLista, { Lista } from '../components/ItemLista';
 /**
  * El gráfico arrastra `@mantine/charts` y con él recharts (~100 KB gzip).
@@ -63,6 +68,13 @@ interface Props {
    * tomas@ejemplo.com" se lee peor que un "Buen día" a secas.
    */
   nombreUsuario: string | null;
+  /**
+   * La guía "¿Qué querés hacer?" es sólo del dueño: armar el campo es tarea
+   * del que lo creó, no del veterinario o el cuidador invitados.
+   */
+  esDueno: boolean;
+  /** Ejecuta lo elegido en la guía. Lo resuelve App, que sabe cómo se llega. */
+  onElegirGuia: (accion: AccionGuia) => void;
   onNavegar: (v: Vista) => void;
   onNuevoAnimal: () => void;
   onNuevaTarea: () => void;
@@ -93,6 +105,17 @@ const MAX_ACTIVIDAD = 3;
  * paneles pasan a dos columnas.
  */
 const CONSULTA_DESKTOP = '(min-width: 62em)';
+
+/**
+ * Marca de "ya miré mi plan", por dispositivo. Es el único paso de la guía sin
+ * un dato detrás; `pasosPendientes()` lo apaga igual cuando el campo ya está
+ * armado, así que la marca perdida en otro aparato no hace reaparecer la guía.
+ */
+const CLAVE_PLAN_VISTO = 'cd_guia_plan_visto';
+
+function leerPlanVisto(): boolean {
+  try { return localStorage.getItem(CLAVE_PLAN_VISTO) === '1'; } catch { return false; }
+}
 
 /** Título de la tarjeta del gráfico y alto reservado mientras carga. */
 const TITULO_DISTRIBUCION = 'Distribución de potrillos';
@@ -385,12 +408,16 @@ function PiePanel({ texto, onClick }: { texto: string; onClick: () => void }) {
  * Hacienda, Caja y Actividad.
  */
 function InicioView({
-  campoId, nombreUsuario, onNavegar, onNuevoAnimal, onNuevaTarea, onVerFicha,
+  campoId, nombreUsuario, esDueno, onElegirGuia, onNavegar, onNuevoAnimal, onNuevaTarea, onVerFicha,
 }: Props) {
   const { tareas, fetchAgenda } = useAgenda();
   const { caballos, fetchCaballos } = useCaballos();
   const { items, fetchActividad } = useActividad();
   const { eventosSanidad, fetchSanidad } = useSanidad();
+  // Sólo para la guía de primeros pasos: cuántos potreros y lotes hay.
+  const { potreros, fetchPotreros } = usePotreros();
+  const { lotes, fetchLotes } = useLotes();
+  const [vioPlan, setVioPlan] = useState(leerPlanVisto);
 
   // `true` como valor inicial: mientras el navegador todavía no contestó la
   // media query conviene asumir la variante sin plegar. Al revés, el panel
@@ -410,6 +437,11 @@ function InicioView({
       fetchCaballos(campoId),
       fetchActividad(campoId),
       fetchSanidad(campoId),
+      // La guía se decide con el dato entero: si potreros y lotes llegaran
+      // después, un campo armado se evaluaría vacío y la tarjeta aparecería
+      // un instante para irse sola. Por eso entran en el MISMO gate.
+      fetchPotreros(campoId),
+      fetchLotes(campoId),
     ]).then(() => {
       if (!cancelado) setListo(true);
     });
@@ -492,6 +524,36 @@ function InicioView({
   })();
 
   const recientes = items.slice(0, MAX_ACTIVIDAD);
+
+  // Todo sale de lo que esta pantalla ya trajo. Los animales se cuentan TODOS,
+  // también los dados de baja: un campo que vendió su único animal ya sabe
+  // cargar uno. Las tareas, hechas o no: lo que se aprende es a anotarlas.
+  const datosGuia: DatosGuia = {
+    animales: caballos.length,
+    potreros: potreros.length,
+    tareas: tareas.length,
+    eventos: items.filter((i) => i.categoria === 'EVENTO').length,
+    lotes: lotes.length,
+    vioPlan,
+  };
+  const verGuia = mostrarGuia(datosGuia, esDueno);
+
+  const elegirGuia = (paso: PasoGuia, accion: AccionGuia) => {
+    if (paso === 'plan') {
+      try { localStorage.setItem(CLAVE_PLAN_VISTO, '1'); } catch { /* modo privado: vale por esta vez */ }
+      setVioPlan(true);
+    }
+    onElegirGuia(accion);
+  };
+
+  const guia = verGuia ? (
+    <GuiaPrimerosPasos
+      pasos={pasosPendientes(datosGuia)}
+      hayAnimales={caballos.length > 0}
+      onElegir={elegirGuia}
+      columnas={esDesktop ? 2 : 1}
+    />
+  ) : null;
 
   const saludo = `¡${saludoSegunHora()}${nombreUsuario ? `, ${nombreUsuario}` : ''}!`;
 
@@ -768,6 +830,11 @@ function InicioView({
           {botonNuevaTarea}
         </Stack>
       )}
+
+      {/* Arriba de todo lo demás: mientras el campo se está armando, los
+          indicadores están en cero y lo único útil de la pantalla es qué hacer
+          ahora. A todo el ancho en escritorio, antes de las dos columnas. */}
+      {guia}
 
       {esDesktop ? (
         /*

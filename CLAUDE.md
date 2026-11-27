@@ -66,6 +66,7 @@ scripts/
   verificar-lotes.ts         # ejercita src/lotes.ts (ver Comandos)
   verificar-agenda.ts        # ejercita src/agenda.ts (ver Comandos)
   verificar-errores.ts       # ejercita src/errores.ts (ver Comandos)
+  verificar-bienvenida.ts    # ejercita src/bienvenida.ts (ver Comandos)
   verificar-contraste.ts     # contraste WCAG de la paleta de src/theme.ts
   auditar-ui.mjs             # localizador de candidatos de UI (M1-M13), copiado de RC
 src/
@@ -150,6 +151,9 @@ src/
   potrero.ts         # potreros, labores y parcelas — PURO. Días en el potrero,
                      # ocupación, carga animal, filtro del historial de labores y
                      # qué labor cambia el estado del potrero
+  bienvenida.ts      # guía del usuario NUEVO — PURO. Qué renglones lleva el
+                     # "¿Qué querés hacer?" de Inicio, cuándo se apaga y si
+                     # al paso 1 de la bienvenida le falta algo que pedir
   pago.ts            # CBU, alias, WhatsApp y mail de soporte — fuente única
   validaciones.ts    # esquemas Zod de TODOS los formularios + validar()
   supabase.ts        # cliente único de Supabase — NO TOCAR
@@ -159,7 +163,8 @@ src/
 ```
 
 `InicioView` es el dashboard (vista por defecto). No trae datos propios: compone
-`useAgenda`, `useCaballos`, `useActividad` y `useSanidad` con un único
+`useAgenda`, `useCaballos`, `useActividad`, `useSanidad`, `usePotreros` y
+`useLotes` (estos dos sólo para la guía de primeros pasos) con un único
 `Promise.all` y un solo gate de carga. Su forma en desktop son **dos columnas**:
 a la izquierda lo que ya pasó (última actividad + gráfico de distribución), a la
 derecha lo que viene (indicadores de sanidad y próxima tarea + tareas que
@@ -362,6 +367,17 @@ establecimiento sino del usuario y sobrevive a propósito.
 - **Cambiar el email no es inmediato y hay que decirlo.** `updateUser({ email })` manda confirmación a la casilla nueva y **hasta que no se abre, se sigue entrando con la vieja**. `MiCuentaView` muestra un aviso naranja diciendo con cuál se entra mientras tanto: sin eso el usuario cierra sesión, prueba con el email nuevo y queda afuera.
 - **Notificaciones:** hoy **no hay tabla** `notificaciones`. Los avisos de la campana se derivan de datos que ya existen (agenda pendiente, sanidad vencida, límite del plan), por eso el `id` es determinístico y **el estado de leído vive en `localStorage`, por dispositivo y no por cuenta**. El id de un aviso de agenda incluye la urgencia (`agenda-{id}-vencida`): cuando una tarea próxima pasa a vencida cambia de id y vuelve a aparecer sin leer, a propósito. Sanidad entra como **un aviso agregado**, no uno por animal, para no tapar las tareas del día. Si algún día hacen falta avisos que el servidor empuje (miembro nuevo, pago rechazado), ahí sí hace falta la tabla y cambia sólo `useNotificaciones`.
 
+## Bienvenida y guía del usuario nuevo (adaptado de RodeoControl, 27/11/2026)
+
+- **Sin ningún campo, App muestra `BienvenidaView`**: tres pantallas —**tus datos** (nombre, apellido, teléfono) → **tu campo** (nombre y RENSPA) → **qué tiene la app**—. Reemplazó a `CrearEstablecimientoView`. **El gate es el dato** (`establecimientos.length === 0`), nunca un flag: no se puede saltear ni reaparece en otro aparato.
+- **Los datos personales siguen en `user_metadata`** (`actualizarPerfil`), no en una tabla: no hizo falta migración. En la bienvenida **los tres son obligatorios** (`esquemaDatosBienvenida`): quien crea la cuenta es el dueño, el que paga y al que hay que poder contactar. En Mi cuenta siguen opcionales salvo el nombre — ahí se corrige, no se da de alta. El teléfono usa la MISMA regla de dígitos en los dos esquemas.
+- **Quien ya cargó sus datos arranca en el paso del campo** (`faltanDatosPersonales()`); "Volver a mis datos" sigue a mano. Los pasos 1 y 2 tienen **"Cerrar sesión"**: sin campo no hay app, y quedar trabado con la cuenta equivocada es peor que no tener guía.
+- **El campo se crea al terminar el paso 2, pero App se entera recién al salir del 3** (`onTerminar`): es lo que mantiene montada la pantalla 3. El 3 no elige nada: es un pantallazo con los nombres EXACTOS del menú.
+- **Lo que se hace primero vive en Inicio: la tarjeta "¿Qué querés hacer?"** (`GuiaPrimerosPasos` + `src/bienvenida.ts`). Renglones: cargar un animal · crear un potrero · anotar una tarea · registrar un evento a varios · armar un lote · mirar mi plan. **Sólo los pendientes**, cada uno se va cuando el dato existe. **Sólo al dueño.** Se apaga sola con el campo armado o a los **20 eventos** (`ACTIVIDAD_PARA_OCULTAR`). "Mirar mi plan" es el único con marca por dispositivo (`cd_guia_plan_visto`), y con el campo armado se ignora — si no, quedaría una guía de un solo renglón en el aparato nuevo.
+- **"Registrar un evento" sin animales lleva al ALTA y lo dice**: mandarlo a Masivos vacío es un callejón sin salida.
+- **Potrero, lote y tarea abren su formulario ya abierto** (`abrirFormAlEntrar` en App, ex `agendaConModal`; prop `abrirNuevo` de `PotrerosView`/`LotesView`). En Potreros y Lotes va como **estado inicial** del `useDisclosure`, no con un efecto (el lint rechaza el setState síncrono adentro de un efecto).
+- **No hay "Invitar a alguien"** como en RodeoControl: CabalData todavía no tiene pantalla de invitaciones. Cuando exista, entra como un renglón más.
+
 ## Patrones de código
 
 - Mantine v7 siempre antes que HTML nativo (`Button`, `TextInput`, `Select`, `Table`, …).
@@ -445,7 +461,7 @@ establecimiento sino del usuario y sobrevive a propósito.
 - **El logo va en BLANCO sobre petróleo** (prop `sobreOscuro` de `LogoCabalData`, filtro `brightness(0) invert(1)`). El PNG es petróleo (`#22515a`, de donde sale la marca) y el header es `petroleo.8`: en su color original el caballo se pierde adentro del fondo. Sobre tarjeta blanca (la pantalla de contraseña nueva) va en su color, sin filtro. **No es una preferencia estética**: si algún día entra un logo claro, lo que cambia es el filtro, no la regla de que tiene que contrastar. Se eligió blanco y no la suela del acento porque el nombre que va al lado ya se dibuja en blanco — color + blanco se leían como dos piezas sueltas.
 - **La pestaña del navegador dice `CabalData | <campo activo>`** (`tituloPestana()` en `formato.ts`, escrito desde un efecto en `App.tsx`). La app se usa con varias pestañas abiertas —un veterinario mirando un campo y el dueño otro—, y con "CabalData" a secas en todas la única forma de saber cuál es cuál es abrirlas de a una. **La marca va primero** porque la pestaña se recorta por la derecha, así que lo que sobrevive tiene que identificar a la app. Sin campo elegido queda sólo la marca: un separador colgando sin nada después se lee como un error.
 - **El título lo escribe SÓLO `App.tsx`, nunca una vista.** Es el título de la ventana, no de la pantalla: si lo tocara cada vista, cambiar de sección lo pisaría y se volvería a perder de cuál pestaña es cada una. Y el efecto va con los demás hooks, **antes de cualquier `return` temprano** — después de un return, React lo rechaza porque deja de correr siempre en el mismo orden.
-- **Login partido:** panel petróleo al 50% con la marca centrada + lienzo gris con la tarjeta del formulario. En mobile se apila y el filo suela pasa de vertical a horizontal — eso vive en `views/login.module.css` porque las props de borde de Mantine no aceptan valores responsive, y el breakpoint es el mismo `48em` (`sm`) que usa el AppShell. Es el **único lugar de la app donde se le explica a alguien qué es CabalData**: adentro ya se asume que sabe. Por eso el panel no lleva una frase suelta sino **cuatro renglones con ícono** (Hacienda · Sanidad · Agenda · Caja, `QUE_HACE` en `LoginView.tsx`), que se recorren de un vistazo; en el celular se esconden para no empujar el formulario. El formulario es un **`<form>` de verdad** (Enter manda desde cualquier campo y el gestor de contraseñas reconoce la pantalla), con campos en `lg` y `autoComplete`, y **la contraseña va sin placeholder**: los "••••••••" se leían como una clave ya escrita. Registrarse es un **botón** con todas las letras, no un link chico al pie, y en el registro el largo mínimo se dice antes de equivocarse.
+- **Login partido:** panel petróleo al 50% con la marca centrada + lienzo gris con la tarjeta del formulario. En mobile se apila y el filo suela pasa de vertical a horizontal — eso vive en `views/login.module.css` porque las props de borde de Mantine no aceptan valores responsive, y el breakpoint es el mismo `48em` (`sm`) que usa el AppShell. Es el **único lugar de la app donde se le explica a alguien qué es CabalData**: adentro ya se asume que sabe. Por eso el panel no lleva una frase suelta sino **cuatro renglones con ícono** (Hacienda · Sanidad · Agenda · Caja, `QUE_HACE` en `LoginView.tsx`), que se recorren de un vistazo; en el celular se esconden para no empujar el formulario. El formulario es un **`<form>` de verdad** (Enter manda desde cualquier campo y el gestor de contraseñas reconoce la pantalla), con campos en `lg` y `autoComplete`, y **el placeholder de la contraseña va con palabras** ("Tu contraseña" / "Elegí una contraseña"), nunca con puntos: los "••••••••" se leían como una clave ya escrita, y vacío el campo parecía roto. Registrarse es un **botón** con todas las letras, no un link chico al pie, y en el registro el largo mínimo se dice antes de equivocarse.
 - Header de desktop: logo + `CabalData` + barra separadora suela + nombre del campo en negrita al 82% de blanco. **El selector de campo NO va en el header de desktop: vive en el pie del sidebar, abajo a la izquierda** (igual que RodeoControl). El header dice *en qué* campo estás —dato que se lee todo el tiempo— y el pie sirve para *cambiarlo* —acción de una vez por sesión—: con el selector arriba, el dato más consultado de la pantalla vivía adentro de un desplegable. El pie **sólo se monta si hay más de un establecimiento** (con uno solo es un desplegable que no despliega nada) y **no va dentro de `SidebarNav`**, que el panel "Más" de mobile reusa tal cual — ahí el selector ya está en el header y quedaría duplicado. En mobile no cambia nada: sigue en el header, ocupando el lugar del título de la vista. La suela se usa como filo o separador, nunca como fondo de botón. La separadora se alinea con el borde derecho del sidebar usando `ANCHO_NAVBAR` de `navegacion.ts` — ese número no se escribe suelto en ningún lado.
 - Modales con `useDisclosure()` de `@mantine/hooks`.
 - Feedback con `notifications` de `@mantine/notifications`, nunca `alert()`.
@@ -542,6 +558,7 @@ estructuralmente imposible, no "improbable". Si alguna vez hace falta, va con
   npx esbuild scripts/verificar-lotes.ts        --bundle --platform=node --format=esm --outfile=tmp.mjs && node tmp.mjs
   npx esbuild scripts/verificar-agenda.ts       --bundle --platform=node --format=esm --outfile=tmp.mjs && node tmp.mjs
   npx esbuild scripts/verificar-errores.ts      --bundle --platform=node --format=esm --outfile=tmp.mjs && node tmp.mjs
+  npx esbuild scripts/verificar-bienvenida.ts   --bundle --platform=node --format=esm --outfile=tmp.mjs && node tmp.mjs
   npx esbuild scripts/verificar-contraste.ts    --bundle --platform=node --format=esm --outfile=tmp.mjs && node tmp.mjs
   ```
 - `node scripts/auditar-ui.mjs` — candidatos de UI de toda la app (ícono sin texto, toque chico, error crudo, espera sin texto, botón que no dice qué hace…), resumidos por archivo; con un archivo de argumento da el detalle. **No da veredictos**: cada candidato se confirma leyendo el código, y un comentario que explique el porqué lo cancela. Correrlo al terminar un cambio de UI y mirar que no suban M11 ni M12, que hoy están en cero.

@@ -22,6 +22,8 @@ interface Props {
   onVerFicha: (id: string) => void;
   /** Lleva un grupo entero a Eventos Masivos, ya marcado. */
   onLlevarAMasivos: (ids: string[]) => void;
+  /** Llegada desde la guía de Inicio ("Crear un lote"): el formulario ya abierto. */
+  abrirNuevo?: boolean;
 }
 
 /**
@@ -36,7 +38,7 @@ interface Props {
  * objeto en el estado: con una copia guardada, editarle el nombre deja la ficha
  * mostrando el viejo hasta salir y volver a entrar.
  */
-function LotesView({ campoId, onVerFicha, onLlevarAMasivos }: Props) {
+function LotesView({ campoId, onVerFicha, onLlevarAMasivos, abrirNuevo }: Props) {
   const {
     lotes, loading, fetchLotes, addLote, updateLote, deleteLote, asignarLote,
   } = useLotes();
@@ -52,7 +54,9 @@ function LotesView({ campoId, onVerFicha, onLlevarAMasivos }: Props) {
   const [form, setForm] = useState(FORM_VACIO);
   const [errores, setErrores] = useState<ErroresCampo>({});
   const [guardando, setGuardando] = useState(false);
-  const [formAbierto, { open: abrirForm, close: cerrarForm }] = useDisclosure();
+  // Llegando desde la guía de Inicio arranca ya abierto. Como estado inicial
+  // y no con un efecto: el formulario vacío ya es el de un alta.
+  const [formAbierto, { open: abrirForm, close: cerrarForm }] = useDisclosure(abrirNuevo ?? false);
 
   useEffect(() => {
     void fetchLotes(campoId);

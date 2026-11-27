@@ -614,7 +614,7 @@ export const esquemaCredenciales = z.object({
  * guiones son lo que lo hace legible de un vistazo, y acá no hay control de
  * duplicados que dependa de que dos números se escriban igual.
  */
-const TELEFONO_MIN_DIGITOS = 8;
+export const TELEFONO_MIN_DIGITOS = 8;
 const TELEFONO_MAX_DIGITOS = 15;
 
 const telefonoOpcional = z.string().trim()
@@ -641,6 +641,23 @@ export const esquemaPerfil = z.object({
   nombre: textoObligatorio('El nombre es obligatorio.', 60),
   apellido: textoOpcional(60),
   telefono: telefonoOpcional,
+});
+
+/**
+ * Datos personales del PRIMER ingreso (paso 1 de la bienvenida).
+ *
+ * Mismos tres campos que `esquemaPerfil`, pero acá los tres son obligatorios:
+ * quien crea una cuenta es el DUEÑO, el que paga y al que hay que poder
+ * contactar por el plan o por soporte, y es el único momento en que se le
+ * puede pedir sin interrumpirlo en el medio de un trabajo. Mi cuenta sigue
+ * aflojándolos a propósito: ahí se corrige un dato, no se da de alta a nadie.
+ * El teléfono pasa por la MISMA regla de dígitos que en Mi cuenta: con dos
+ * reglas, un número aceptado al entrar podía rebotar al editarlo.
+ */
+export const esquemaDatosBienvenida = z.object({
+  nombre: textoObligatorio('Tu nombre es obligatorio.', 60),
+  apellido: textoObligatorio('Tu apellido es obligatorio.', 60),
+  telefono: z.string().trim().min(1, 'El teléfono es obligatorio.').pipe(telefonoOpcional),
 });
 
 /**
