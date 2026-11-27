@@ -82,6 +82,7 @@ import {
   RESULTADO_PRENADA,
   RESULTADO_VACIA,
   ordenarCondiciones,
+  colorActividad,
   colorCalificacion,
   colorEstadoReproductivo,
   efectoEnCategoria,
@@ -147,17 +148,10 @@ const ESTADOS_REPRODUCTIVOS_MANUALES: EstadoReproductivo[] = [
 // las mismas etiquetas: con una copia por vista, el mismo evento terminaba
 // llamándose distinto según dónde se lo mirara.
 
-function colorEvento(tipo: TipoEvento): string {
-  if (['VACUNACION', 'DESPARASITACION', 'TRATAMIENTO', 'ALTA_MEDICA'].includes(tipo)) return 'verde';
-  if (['PREÑEZ', 'PARTO', 'DESTETE'].includes(tipo)) return 'dorado';
-  // Enfermedad y lesión se pintan como lo que son —el hecho que hay que ver al
-  // recorrer el historial—, con los mismos colores que el badge de condición.
-  if (tipo === 'ENFERMEDAD') return 'red';
-  if (tipo === 'LESION') return 'orange';
-  if (['BAJA', 'OTRO'].includes(tipo)) return 'red';
-  if (tipo === 'VENTA') return 'orange';
-  return 'petroleo';
-}
+// El color de cada tipo de evento sale de `colorActividad()` de types.ts, el
+// mismo que usa el Registro de actividad. Acá había un mapa propio que decía
+// otra cosa (la vacunación en verde, la preñez en dorado): el mismo evento se
+// pintaba distinto según la pantalla.
 
 interface TileResumen {
   color: string;
@@ -1148,7 +1142,7 @@ function FichaCaballoView({
                                 w={12}
                                 h={12}
                                 mt={6}
-                                bg={`${colorEvento(ev.tipo)}.6`}
+                                bg={`${colorActividad(ev.tipo)}.6`}
                                 style={{ borderRadius: '50%', position: 'relative', zIndex: 1 }}
                               />
                               {!ultimo && (
@@ -1175,7 +1169,7 @@ function FichaCaballoView({
                                   <Text size="sm" fw={600}>
                                     {fechaCorta(ev.fecha_evento)}
                                   </Text>
-                                  <Badge color={colorEvento(ev.tipo)} variant="light" size="sm">
+                                  <Badge color={colorActividad(ev.tipo)} variant="light" size="sm">
                                     {LABEL_EVENTO[ev.tipo]}
                                   </Badge>
                                 </Group>
@@ -1197,7 +1191,7 @@ function FichaCaballoView({
                               <Text size="sm" fw={600}>{fechaCorta(ev.fecha_evento)}</Text>
                             </Box>
                             <Box w={132} style={{ flexShrink: 0 }}>
-                              <Badge color={colorEvento(ev.tipo)} variant="light">
+                              <Badge color={colorActividad(ev.tipo)} variant="light">
                                 {LABEL_EVENTO[ev.tipo]}
                               </Badge>
                             </Box>
