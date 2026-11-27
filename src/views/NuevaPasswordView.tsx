@@ -1,4 +1,5 @@
 import { mensajeDeError } from '../errores';
+import { LIENZO } from '../theme';
 import { useState } from 'react';
 import {
   Button,
@@ -57,7 +58,7 @@ function NuevaPasswordView({ email, cambiarPassword }: Props) {
   };
 
   return (
-    <Flex mih="100dvh" align="center" justify="center" bg="gray.0" p="md">
+    <Flex mih="100dvh" align="center" justify="center" bg={LIENZO} p="md">
       <Paper withBorder radius="md" p="xl" w="100%" maw={420}>
         <Stack gap="sm" align="center">
           <LogoCabalData size={56} />

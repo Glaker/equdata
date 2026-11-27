@@ -1,4 +1,5 @@
 import { mensajeDeError } from '../errores';
+import { LIENZO } from '../theme';
 import { useState } from 'react';
 import type { CSSProperties } from 'react';
 import {
@@ -160,7 +161,7 @@ function LoginView({ signIn, signUp, enviarResetPassword }: Props) {
       {/* Lado del formulario: lienzo gris con la tarjeta blanca encima, la
           misma regla que usa el resto de la app. Blanco liso dejaba el
           formulario flotando sin nada contra qué recortarse. */}
-      <Flex flex={1} align="center" justify="center" bg="gray.0" p="xl">
+      <Flex flex={1} align="center" justify="center" bg={LIENZO} p="xl">
         <Paper withBorder radius="md" p="xl" w="100%" maw={420}>
           <Stack gap="sm">
             <Title order={2} fz="1.5rem">

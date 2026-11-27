@@ -57,8 +57,9 @@ soporte porque el usuario entiende qué pasó en vez de asumir que la app está 
 Cualquier color que comunique estado (activo / vendido / muerto / eliminado, ganancia /
 pérdida, etc.) sale de una única función central (ej. `colorEstado()`, ya existe en
 `FichaCaballoView.tsx` — reusarla o moverla a un lugar compartido si otra vista la
-necesita, no reimplementarla). El dorado (`#D4AF37`) es decorativo y nunca fondo de
-botón, por contraste.
+necesita, no reimplementarla). La suela (`#c08a4a`, `suela.4`) es el acento decorativo y
+nunca fondo de botón, por contraste. Roles de cada color: ver CLAUDE.md ("Cada color
+tiene UN papel").
 
 ### 1.6 Layout responsive compartido — extraer solo ante la segunda repetición real
 Criterio general para filtros y controles repetidos entre vistas: apilado en mobile, en
@@ -86,7 +87,7 @@ Los `Badge` de Mantine arrancan en ~10px: el theme los fuerza a 14px vía
 `--badge-fz` (ojo, `fz`, no `fs`) y 28px de alto. **No pasar `size="xs"`/`size="sm"` a
 un Badge**, ya no hace falta. Los `Title` van por `headings.sizes` del theme.
 
-**Contraste.** Mínimo 4.5:1 siempre. Sobre el fondo marino del navbar el texto inactivo
+**Contraste.** Mínimo 4.5:1 siempre. Sobre el fondo petróleo del navbar el texto inactivo
 va a `rgba(255,255,255,0.82)` como mínimo. **Prohibido diferenciar estados por opacidad
 reducida** (activo/inactivo, pendiente/completado): baja el contraste justo donde hay que
 subirlo. Para un ítem "completado" usar color `dimmed` + tachado, no `opacity`.
@@ -108,7 +109,7 @@ duplicar la lista de destinos.
   escondido detrás de un ícono: la tasa de descubrimiento del burger en este perfil es
   mala.
 - Estado activo, igual en los dos: fondo pill `rgba(255,255,255,0.16)`, barra de acento
-  dorada `#D4AF37` de 3px (izquierda en sidebar, arriba en bottom nav) y peso bold.
+  suela `#c08a4a` (`NAV_ACENTO`) de 3px (izquierda en sidebar, arriba en bottom nav) y peso bold.
 - Header de mobile: título de la vista actual + ícono de cuenta. Si hay más de un
   establecimiento, el selector de campo ocupa el lugar del título (la vista actual ya se
   ve marcada en el bottom nav).

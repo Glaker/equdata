@@ -1,6 +1,6 @@
 # Plan: paleta petróleo + pendientes del repaso de UI
 
-**Fecha:** 26/11/2026 · **Pedido de:** Gero · **Estado:** listo para ejecutar, nada empezado
+**Fecha:** 26/11/2026 · **Pedido de:** Gero · **Estado:** fases 1 a 5 ejecutadas el 27/11/2026 (falta el recorrido en el navegador con sesión); fase 6 sin empezar
 
 Gero eligió la **propuesta B** de la paleta: "me parece mejor color que el azul
 apagado". El diagnóstico y la comparación están en
@@ -243,4 +243,12 @@ y "Registrar evento al lote".
 
 ## Diferencias encontradas al ejecutar
 
-(Anotar acá lo que no coincidió con el plan y qué se hizo.)
+- **Fases 2, 3 y 4 en un solo commit.** Con la 2 sola, `marino` desaparece del theme y la app queda sin color de marca: no hay commit intermedio que se pueda mirar.
+- **`teal` no pasaba** con el `{ light: 'teal.7' }` de RC (2,8:1): en RC `teal` es la escala de marca, acá sigue siendo el de Mantine. Se usa sólo en la calificación A; todas sus variantes van a `teal.9` (5,0:1).
+- **`grape` no lleva entrada en `TONOS_VARIANTE`**: acá se reemplaza por `UVA`, cuyo 6 ya pasa.
+- **`lime` va a `verde.7`** (en RC iba a su `agro.7`). Lo usa la calificación B.
+- **Fase 4, por significado:** el pie de los paneles de Inicio (`blue`) y el panel "Última actividad" (`teal`) pasaron a `petroleo`, porque no tenían significado; "Próxima tarea" en el resumen de la ficha (`violet`) pasó a `blue`, que es información; el `vigente` de la suscripción pasó de `teal` a `verde` (al día).
+- **Fase 5.3:** todos los `red/orange/grape/blue` de 7 a 9 escritos a mano pasaron al 6, incluido `TONO_NUMERO` de Inicio. Los `verde.7/9` quedan: la escala nueva tiene los oscuros parecidos a la anterior. El `BORDO` de Actividad ya no existía.
+- **El lienzo también va en el login y en la contraseña nueva**, que usaban `gray.0` como lienzo.
+- **5.2 (recorrido en el navegador) quedó a medias:** se vio el login (panel petróleo, filo suela, botón primario). El resto pide una sesión iniciada.
+- La variable CSS `--dorado-filo` del login pasó a llamarse `--filo`.

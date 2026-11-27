@@ -89,7 +89,8 @@ export const TONOS_VARIANTE: Record<string, TonosVariante> = {
   gray: { filled: 'gray.7', hover: 'gray.8', light: 'gray.7', outline: 'gray.7', text: 'gray.7' },
   yellow: { filled: 'ambar.6', hover: 'ambar.7', light: 'ambar.6', outline: 'ambar.6', text: 'ambar.6' },
   dorado: { light: 'dorado.7', text: 'dorado.7' },
-  teal: { light: 'teal.7', text: 'teal.7' },
+  /* Sólo la calificación A. `teal.9` (5,0:1) es el único tono de Mantine que pasa. */
+  teal: { filled: 'teal.9', hover: 'teal.9', light: 'teal.9', outline: 'teal.9', text: 'teal.9' },
   pink: { filled: 'pink.8', hover: 'pink.9', light: 'pink.8', outline: 'pink.8', text: 'pink.8' },
   indigo: { filled: 'indigo.7', hover: 'indigo.8', light: 'indigo.8', outline: 'indigo.7', text: 'indigo.7' },
   violet: { light: 'violet.7' },

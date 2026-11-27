@@ -166,7 +166,7 @@ const TONO_NUMERO: Record<string, string> = {
   verde: 'verde.6',
   blue: 'blue.6',
   grape: 'grape.6',
-  teal: 'teal.8',
+  teal: 'teal.9',
   petroleo: 'petroleo.6',
   gray: 'gray.7',
 };
