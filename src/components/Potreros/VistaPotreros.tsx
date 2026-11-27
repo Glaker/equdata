@@ -148,11 +148,14 @@ function VistaPotreros({
    * tiene el campo.
    */
   const indicador = (rotulo: string, valor: string, fuerte = false) => (
-    <Paper withBorder radius="md" px="sm" py={6} bg={fuerte ? 'verde.1' : 'verde.0'}>
-      <Group gap="sm" wrap="nowrap" align="baseline" justify="center">
-        <Text size="md" fw={600} c="verde.9">{rotulo}</Text>
-        <Text fw={800} c="verde.9" style={{ fontSize: 26, lineHeight: 1.1 }}>{valor}</Text>
-      </Group>
+    <Paper withBorder radius="md" px="xs" py={6} bg={fuerte ? 'verde.1' : 'verde.0'} style={{ minWidth: 0 }}>
+      {/* Rótulo arriba y cifra abajo: así las tres entran en una fila también
+          en el celular. Apiladas de a una, se comían media pantalla antes del
+          primer potrero. */}
+      <Stack gap={0} align="center">
+        <Text size="sm" fw={600} c="verde.9">{rotulo}</Text>
+        <Text fw={800} c="verde.9" style={{ fontSize: 24, lineHeight: 1.15, whiteSpace: 'nowrap' }}>{valor}</Text>
+      </Stack>
     </Paper>
   );
 
@@ -177,9 +180,9 @@ function VistaPotreros({
         {btnMapa(true)}
       </Stack>
 
-      {/* El del medio va un tono más oscuro: apiladas en mobile, tres tarjetas
-          del mismo color se leen como un solo bloque. */}
-      <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="xs">
+      {/* El del medio va un tono más oscuro: tres tarjetas pegadas del mismo
+          color se leen como un solo bloque. */}
+      <SimpleGrid cols={3} spacing="xs">
         {indicador('Hectáreas', totalHectareas > 0 ? String(totalHectareas) : '—')}
         {indicador('Sembrados', `${sembrados} de ${potreros.length}`, true)}
         {indicador('Animales', String(totalCabezas))}

@@ -385,6 +385,9 @@ function CroquisCaballo({ campoId, caballoId, inicial, puedeEditar, onGuardado }
                 <Button
                   {...props}
                   variant="default"
+                  // Padding chico: a la mitad de una tarjeta de celular, con
+                  // el padding normal "Cambiar foto" se cortaba en "Cambiar fo".
+                  px="xs"
                   leftSection={<IconCamera size={18} />}
                   // También mientras GUARDA: subir y guardar son un solo gesto
                   // desde acá, y un botón que vuelve a estar disponible en el
@@ -397,6 +400,7 @@ function CroquisCaballo({ campoId, caballoId, inicial, puedeEditar, onGuardado }
             </FileButton>
             <Button
               variant="default"
+              px="xs"
               leftSection={<IconPencil size={18} />}
               onClick={() => setDibujando(true)}
             >

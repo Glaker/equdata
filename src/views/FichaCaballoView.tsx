@@ -18,6 +18,7 @@ import {
   Select,
   SimpleGrid,
   Stack,
+  Tabs,
   Text,
   TextInput,
   Textarea,
@@ -31,6 +32,7 @@ import {
   IconCalendarEvent,
   IconChartBar,
   IconCheck,
+  IconDotsVertical,
   IconClock,
   IconClockHour4,
   IconDownload,
@@ -56,6 +58,7 @@ import {
   camposDeOrigenVisibles, vinculoParaMostrar, vinculosVisibles,
 } from '../genealogia';
 import CroquisCaballo from '../components/CroquisCaballo';
+import tabsCss from '../components/TabsSeccion.module.css';
 import {
   textoCategoria,
   LABEL_CONDICION,
@@ -84,6 +87,7 @@ import {
   ordenarCondiciones,
   colorActividad,
   colorCalificacion,
+  colorCondicion,
   colorEstadoReproductivo,
   efectoEnCategoria,
   efectoEnCondicion,
@@ -121,6 +125,9 @@ const TIPOS_EVENTO: TipoEvento[] = [
  * de preñez: si acá se agrega un tipo y allá no (o al revés), el formulario
  * pregunta algo que después no tiene ningún efecto.
  */
+/** Con hasta esta cantidad de eventos el historial se lee entero sin buscar. */
+const MIN_EVENTOS_PARA_FILTRAR = 4;
+
 const EVENTOS_QUE_PREGUNTAN_PRENEZ: TipoEvento[] = ['TACTO', 'PREÑEZ'];
 
 /**
@@ -229,6 +236,9 @@ function FichaCaballoView({
   // terminaban uno debajo del otro. Es el mismo 62em con el que Inicio y
   // Masivos deciden que no entran dos cosas lado a lado.
   const encabezadoApilado = useMediaQuery('(max-width: 62em)', false, { getInitialValueInEffect: false });
+  // Pestaña abierta en el celular. Arranca en Datos: parado en el campo, lo
+  // primero que se busca es qué animal es y en qué anda.
+  const [pestana, setPestana] = useState<string | null>('datos');
 
   useEffect(() => {
     void fetchCaballos(campoId);
@@ -632,11 +642,13 @@ function FichaCaballoView({
   // Corrección a mano de la condición. Sólo para animales que siguen en el
   // campo: en uno vendido o muerto el badge dice el motivo de la baja y
   // marcarlo enfermo no significa nada.
-  const menuCondicion = activo ? (
+  //
+  // Los tres menús reciben el BOTÓN que los abre: en escritorio es el botón
+  // con nombre al lado del título, en el celular es el "Cambiar" de cada
+  // renglón de la tarjeta "Cambiar estado". Las opciones son las mismas.
+  const menuCondicion = (target: ReactNode) => (activo ? (
     <Menu shadow="md" width={240} position="bottom-start">
-      <Menu.Target>
-        {botonCorreccion(<IconVaccine size={16} />, 'Condición')}
-      </Menu.Target>
+      <Menu.Target>{target}</Menu.Target>
       <Menu.Dropdown>
         {/* Lo dice sin vueltas: esto NO deja rastro. Lo que se lee dentro de
             seis meses es el historial de eventos. */}
@@ -667,21 +679,14 @@ function FichaCaballoView({
         </Menu.Item>
       </Menu.Dropdown>
     </Menu>
-  ) : null;
+  ) : null);
 
   // Estado reproductivo: sólo hembras y sólo si sigue en el campo. En un macho
   // el menú no existe, no aparece deshabilitado — un control apagado invita a
   // preguntarse qué falta para encenderlo, y acá no falta nada: no aplica.
-  const menuReproductivo = activo && caballo.sexo === 'HEMBRA' ? (
+  const menuReproductivo = (target: ReactNode) => (activo && caballo.sexo === 'HEMBRA' ? (
     <Menu shadow="md" width={260} position="bottom-start">
-      <Menu.Target>
-        {/* "Reproductivo" a secas en el celular: "Estado reproductivo" no entra
-            en media pantalla y se cortaba en "Estado repr…". */}
-        {botonCorreccion(
-          <IconHeartbeat size={16} />,
-          encabezadoApilado ? 'Reproductivo' : 'Estado reproductivo',
-        )}
-      </Menu.Target>
+      <Menu.Target>{target}</Menu.Target>
       <Menu.Dropdown>
         <Menu.Label>Corrección manual (no queda en el historial)</Menu.Label>
         {/* EXCLUYENTES, a diferencia de las condiciones: una yegua no puede
@@ -709,15 +714,13 @@ function FichaCaballoView({
         </Menu.Item>
       </Menu.Dropdown>
     </Menu>
-  ) : null;
+  ) : null);
 
   // Categoría. Para las de adulto éste es el camino NORMAL; para las de cría,
   // una corrección. El menú los separa y lo dice.
-  const menuCategoria = activo ? (
+  const menuCategoria = (target: ReactNode) => (activo ? (
     <Menu shadow="md" width={280} position="bottom-start">
-      <Menu.Target>
-        {botonCorreccion(<IconArrowsExchange size={16} />, 'Categoría')}
-      </Menu.Target>
+      <Menu.Target>{target}</Menu.Target>
       <Menu.Dropdown>
         <Menu.Label>Adultos</Menu.Label>
         {CATEGORIAS_ADULTO.map((c) => (
@@ -745,7 +748,7 @@ function FichaCaballoView({
         ))}
       </Menu.Dropdown>
     </Menu>
-  ) : null;
+  ) : null);
 
   // Disponible también para animales dados de baja: corregir un microchip mal
   // cargado sigue siendo válido después de la venta.
@@ -766,6 +769,709 @@ function FichaCaballoView({
     { tipo: 'VACUNACION' as const, estado: vacunacion },
     { tipo: 'DESPARASITACION' as const, estado: desparasitacion },
   ];
+
+
+  // -------------------------------------------------------------------------
+  // Tarjetas de la ficha. Se escriben UNA vez y se acomodan de dos formas:
+  // en dos columnas (escritorio) o en pestañas (celular). Con dos copias, el
+  // mismo dato terminaría viéndose distinto según el aparato.
+  // -------------------------------------------------------------------------
+  const tarjetaDatos = (
+    <Paper withBorder p="md" radius="md">
+      <TituloTarjeta
+        icono={<IconFileDescription size={18} />}
+        texto="Datos principales"
+      />
+      <Stack gap={0} mt="sm">
+        <SimpleGrid cols={{ base: 2, sm: 3 }} spacing="sm">
+          <Dato rotulo="Categoría">
+            <Text>{textoCategoria(caballo.categoria)}</Text>
+          </Dato>
+          <Dato rotulo="Sexo">
+            <Text>{caballo.sexo === 'MACHO' ? 'Macho' : 'Hembra'}</Text>
+          </Dato>
+          {/* Qué ES el animal, que es una pregunta distinta de en qué
+              etapa está. Va acá arriba, al lado de la categoría y el
+              sexo: los tres se leen juntos. */}
+          <Dato rotulo="Tipo">
+            <Text>{caballo.tipo ? LABEL_TIPO[caballo.tipo] : '—'}</Text>
+          </Dato>
+        </SimpleGrid>
+        <Divider my="sm" />
+        <SimpleGrid cols={{ base: 2, sm: 3 }} spacing="sm">
+          <Dato rotulo="Generación">
+            <Text>{caballo.generacion ?? '—'}</Text>
+          </Dato>
+          {/* El color NUNCA va solo: la letra se lee igual con
+              cualquier visión del color. */}
+          <Dato rotulo="Calificación">
+            {caballo.calificacion
+              ? (
+                <Badge color={colorCalificacion(caballo.calificacion)} variant="light">
+                  {LABEL_CALIFICACION[caballo.calificacion]}
+                </Badge>
+              )
+              : <Text c="dimmed">Sin calificar</Text>}
+          </Dato>
+          {/* Sólo hembras: en un macho la fila no existe, y no va un
+              guión — un guión se lee como "falta cargar esto". */}
+          {caballo.sexo === 'HEMBRA' && (
+            <Dato rotulo="Estado reproductivo">
+              {caballo.estado_reproductivo
+                ? (
+                  <Badge
+                    color={colorEstadoReproductivo(caballo.estado_reproductivo)}
+                    variant="light"
+                  >
+                    {LABEL_ESTADO_REPRODUCTIVO[caballo.estado_reproductivo]}
+                  </Badge>
+                )
+                : <Text c="dimmed">Sin registro</Text>}
+            </Dato>
+          )}
+        </SimpleGrid>
+        <Divider my="sm" />
+        <SimpleGrid cols={{ base: 2, sm: 3 }} spacing="sm">
+          <Dato rotulo="Fecha de nacimiento">
+            <Text>{fechaCorta(caballo.fecha_nacimiento)}</Text>
+          </Dato>
+          <Dato rotulo="Edad">
+            <Text>{edadDe(caballo.fecha_nacimiento) ?? '—'}</Text>
+          </Dato>
+          <Dato rotulo="Pelaje">
+            <Text>{textoPelaje(caballo.pelaje)}</Text>
+          </Dato>
+        </SimpleGrid>
+        <Divider my="sm" />
+        <SimpleGrid cols={{ base: 2, sm: 3 }} spacing="sm">
+          <Dato rotulo="Raza"><Text>{caballo.raza ?? '—'}</Text></Dato>
+          <Dato rotulo="Tipo de origen">
+            <Text>{textoOrigen(caballo.tipo_origen)}</Text>
+          </Dato>
+          <Dato rotulo="Potrero">
+            <Text>{caballo.potrero?.nombre ?? '—'}</Text>
+          </Dato>
+        </SimpleGrid>
+        <Divider my="sm" />
+        <SimpleGrid cols={{ base: 2, sm: 3 }} spacing="sm">
+          <Dato rotulo="Microchip">
+            {/* Quince dígitos sin espacios no se parten solos: en media
+                columna de celular se salían de la tarjeta. */}
+            <Text style={{ overflowWrap: 'anywhere' }}>{caballo.microchip ?? '—'}</Text>
+          </Dato>
+          {/* Es la fecha en que se CARGÓ en la app, que no
+              necesariamente es cuando entró al campo. Se dice así de
+              claro y no como "ingreso a la hacienda" a secas. */}
+          <Dato rotulo="Alta en el sistema">
+            <Text>{fechaCorta(caballo.created_at)}</Text>
+          </Dato>
+          {caballo.notas && (
+            <Dato rotulo="Observaciones"><Text>{caballo.notas}</Text></Dato>
+          )}
+        </SimpleGrid>
+      </Stack>
+    </Paper>
+  );
+
+  const tarjetaOrigen = (
+    <Paper withBorder p="md" radius="md">
+      {/* "Origen y genealogía" y no "Genealogía" a secas: en un
+          embrión o en un clon esta tarjeta no muestra padres sino la
+          receptora y el centro, y un título que prometa genealogía
+          arriba de un centro embrionario se lee como un error. Es el
+          mismo título que la tarjeta del formulario. */}
+      <TituloTarjeta
+        icono={<IconSitemap size={18} />}
+        texto="Origen y genealogía"
+      />
+      {/* Los mismos vínculos que muestra el formulario, y salen de
+          la misma función: con dos listas, la ficha podría no mostrar
+          un vínculo que sí se puede cargar. */}
+      <SimpleGrid cols={{ base: 2, sm: 4 }} spacing="sm" mt="sm">
+        {vinculosVisibles(caballo.tipo_origen).map(({ clave, rotulo }) => {
+          const v = vinculoParaMostrar(
+            {
+              id: caballo[`${clave}_id`] ?? null,
+              nombre: caballo[`${clave}_nombre`] ?? null,
+            },
+            caballos,
+          );
+          return (
+            <Dato key={clave} rotulo={rotulo}>
+              {v === null
+                ? <Text>—</Text>
+                : (
+                  <Group gap={6} wrap="nowrap" align="center">
+                    <Text truncate title={v.texto}>{v.texto}</Text>
+                    {/* Un animal de OTRO campo se marca: si no, se
+                        lee igual que uno de acá y alguien lo va a
+                        buscar a la hacienda sin encontrarlo nunca. */}
+                    {v.deAfuera && (
+                      <Badge size="sm" variant="light" color="gray">
+                        Otro campo
+                      </Badge>
+                    )}
+                  </Group>
+                )}
+            </Dato>
+          );
+        })}
+      </SimpleGrid>
+
+      {/* Lo propio del ORIGEN —de qué centro salió, el pelaje de la
+          receptora, las observaciones—. Va en esta tarjeta y no en la
+          de datos porque contesta la misma pregunta que los vínculos:
+          de dónde viene el animal. Sólo aparece cuando el origen lo
+          pide: en un animal natural la sección no existe, y no van
+          guiones — un guión se lee como "falta cargar esto". */}
+      {camposDeOrigenVisibles(caballo.tipo_origen).length > 0 && (
+        <>
+          <Divider my="sm" />
+          <SimpleGrid cols={{ base: 2, sm: 4 }} spacing="sm">
+            {camposDeOrigenVisibles(caballo.tipo_origen)
+              .filter(({ forma }) => forma !== 'notas')
+              .map(({ clave, rotulo, forma }) => {
+                const valor = forma === 'pelaje'
+                  ? textoPelaje(caballo.receptora_pelaje)
+                  : (caballo.centro_transferencia ?? '—');
+                return (
+                  <Dato key={clave} rotulo={rotulo}>
+                    {/* El nombre de un centro no entra en una
+                        columna de un cuarto de pantalla: se corta y
+                        el completo queda en el title, igual que el
+                        microchip en la lista de la hacienda. */}
+                    <Text truncate title={valor}>{valor}</Text>
+                  </Dato>
+                );
+              })}
+          </SimpleGrid>
+          {/* Las observaciones del origen sólo si hay algo escrito:
+              un rótulo con un guión debajo ocupa el mismo lugar que
+              un dato y no dice nada. */}
+          {caballo.origen_notas && (
+            <Box mt="sm">
+              <Dato rotulo="Observaciones del origen">
+                <Text>{caballo.origen_notas}</Text>
+              </Dato>
+            </Box>
+          )}
+        </>
+      )}
+    </Paper>
+  );
+
+  const tarjetaSalud = (
+    <>
+      {/* Salud y manejo: TODO derivado del historial de eventos, igual
+          que el bloque de sanidad del dashboard. "Sin registro" NO se
+          pinta como vencido: un animal recién cargado no tiene
+          historial, y decirle que está vencido es sencillamente falso. */}
+      <Paper withBorder p="md" radius="md">
+        <TituloTarjeta icono={<IconHeartbeat size={18} />} texto="Salud y manejo" />
+        <SimpleGrid cols={{ base: 2, xs: 3 }} spacing="md" mt="sm">
+          {practicas.map(({ tipo, estado }) => (
+            <Box key={tipo}>
+              <Text size="sm" c="dimmed">
+                Última {LABEL_SANIDAD[tipo].toLowerCase()}
+              </Text>
+              {/* Sin historial va "Sin registro" y no un guión: el
+                  guión se lee como "acá falta cargar un dato", cuando
+                  lo cierto es que esa práctica nunca se le hizo, o
+                  nunca se anotó. Y NO se pinta de rojo: un animal
+                  recién cargado no tiene nada vencido. */}
+              <Text fw={600} c={estado.ultima ? undefined : 'dimmed'}>
+                {estado.ultima ? fechaCorta(estado.ultima) : 'Sin registro'}
+              </Text>
+              {estado.vencida !== null && (
+                <Badge
+                  size="sm"
+                  mt={6}
+                  variant="light"
+                  color={estado.vencida ? 'red' : 'verde'}
+                >
+                  {estado.vencida ? 'Vencida' : 'Al día'}
+                </Badge>
+              )}
+            </Box>
+          ))}
+          <Box>
+            <Text size="sm" c="dimmed">Eventos registrados</Text>
+            <Text fw={600}>{eventos.length}</Text>
+          </Box>
+        </SimpleGrid>
+      </Paper>
+    </>
+  );
+
+  const tarjetaHistorial = (
+    <Paper withBorder p="md" radius="md">
+      <Group justify="space-between" mb="sm" wrap="wrap" gap="sm">
+        <TituloTarjeta
+          icono={<IconCalendarEvent size={18} />}
+          texto="Historial de eventos"
+        />
+        {/* En el celular no: ya está arriba de todo, en el encabezado. */}
+        {activo && !enCelular && (
+          <Button leftSection={<IconPlus size={18} />} onClick={openModal}>
+            Nuevo evento
+          </Button>
+        )}
+      </Group>
+
+      {/* Buscador y filtros recién con más de cuatro eventos: con uno o dos,
+          tres controles arriba de la lista ocupan más que la lista. */}
+      {eventos.length > MIN_EVENTOS_PARA_FILTRAR && (
+        /* En el celular el buscador va a lo ancho y los dos desplegables de a
+           par abajo: los tres apilados eran tres renglones antes del primer
+           evento. */
+        <SimpleGrid cols={{ base: 2, sm: 3 }} spacing="sm" mb="sm">
+          <TextInput
+            style={enCelular ? { gridColumn: '1 / -1' } : undefined}
+            placeholder="Buscar evento..."
+            aria-label="Buscar evento"
+            leftSection={<IconSearch size={16} />}
+            value={buscado}
+            onChange={(e) => setBuscado(e.currentTarget.value)}
+          />
+          <Select
+            placeholder="Todos"
+            aria-label="Filtrar por tipo"
+            clearable
+            data={TIPOS_EVENTO.map((t) => ({ value: t, label: LABEL_EVENTO[t] }))}
+            value={filtroTipo || null}
+            onChange={(v) => setFiltroTipo((v ?? '') as TipoEvento | '')}
+          />
+          <Select
+            aria-label="Ordenar por"
+            data={[
+              { value: 'recientes', label: 'Más recientes' },
+              { value: 'antiguos', label: 'Más antiguos' },
+            ]}
+            value={orden}
+            onChange={(v) => setOrden((v ?? 'recientes') as 'recientes' | 'antiguos')}
+            allowDeselect={false}
+          />
+        </SimpleGrid>
+      )}
+
+      {loadingEventos ? (
+        <Cargando que="el historial" chico py="md" />
+      ) : eventos.length === 0 ? (
+        <Text c="dimmed" py="sm">Sin eventos registrados.</Text>
+      ) : eventosVisibles.length === 0 ? (
+        <Text c="dimmed" py="sm">Ningún evento coincide con la búsqueda.</Text>
+      ) : (
+        <Stack gap={0}>
+          {eventosVisibles.map((ev, i) => {
+            // El importe se pinta con el mismo criterio que el
+            // movimiento que generó: una venta entra en verde y con
+            // "+", no en rojo como si fuera un gasto más.
+            const entra = tipoMovimientoDeEvento(ev.tipo) === 'INGRESO';
+            const ultimo = i === eventosVisibles.length - 1;
+            return (
+              <Box key={ev.id}>
+                {/* Más aire entre eventos en el celular: ahí cada
+                    uno ocupa varias líneas, y con la separación de
+                    escritorio el final de uno se pega al comienzo del
+                    siguiente y la línea de tiempo deja de leerse. */}
+                <Group
+                  gap="sm"
+                  wrap="nowrap"
+                  py={enCelular ? 'md' : 'sm'}
+                  align="stretch"
+                >
+                  {/* Punto UNIDO por una línea. Los puntos sueltos se
+                      leían como viñetas de una lista cualquiera;
+                      unidos, la columna se lee como lo que es, una
+                      línea de tiempo. El color repite al margen la
+                      señal del badge para no tener que ir leyendo
+                      cada etiqueta.
+
+                      La línea NO baja del último punto: colgando
+                      hacia la nada sugiere que hay más eventos abajo
+                      cuando en realidad se terminaron. */}
+                  <Box style={{ position: 'relative', width: 12, flexShrink: 0 }}>
+                    <Box
+                      w={12}
+                      h={12}
+                      mt={6}
+                      bg={`${colorActividad(ev.tipo)}.6`}
+                      style={{ borderRadius: '50%', position: 'relative', zIndex: 1 }}
+                    />
+                    {!ultimo && (
+                      <Box
+                        style={{
+                          position: 'absolute',
+                          left: 5,
+                          top: 18,
+                          bottom: enCelular ? -32 : -16,
+                          width: 2,
+                          backgroundColor: 'var(--mantine-color-gray-3)',
+                        }}
+                      />
+                    )}
+                  </Box>
+                  {/* EN CELULAR el evento se apila: fecha y tipo
+                      arriba, y debajo la descripción, el resultado y
+                      el importe. En una sola línea no entran —eran
+                      seis columnas en 360px— y el monto terminaba
+                      montado encima de la descripción. */}
+                  {enCelular ? (
+                    <Stack gap={4} style={{ flex: 1, minWidth: 0 }}>
+                      <Group gap="xs" wrap="wrap">
+                        <Text size="sm" fw={600}>
+                          {fechaCorta(ev.fecha_evento)}
+                        </Text>
+                        <Badge color={colorActividad(ev.tipo)} variant="light" size="sm">
+                          {LABEL_EVENTO[ev.tipo]}
+                        </Badge>
+                      </Group>
+                      {ev.descripcion && (
+                        <Text size="sm">{ev.descripcion}</Text>
+                      )}
+                      {ev.resultado && (
+                        <Text size="sm" c="dimmed">Resultado: {ev.resultado}</Text>
+                      )}
+                      {ev.costo && (
+                        <Text size="sm" fw={700} c={entra ? 'verde.7' : 'red.6'}>
+                          {entra ? '+' : '-'}{formatoARS(Number(ev.costo))}
+                        </Text>
+                      )}
+                    </Stack>
+                  ) : (
+                    <>
+                  <Box w={86} style={{ flexShrink: 0 }}>
+                    <Text size="sm" fw={600}>{fechaCorta(ev.fecha_evento)}</Text>
+                  </Box>
+                  <Box w={132} style={{ flexShrink: 0 }}>
+                    <Badge color={colorActividad(ev.tipo)} variant="light">
+                      {LABEL_EVENTO[ev.tipo]}
+                    </Badge>
+                  </Box>
+                  <Box style={{ flex: 1, minWidth: 0 }}>
+                    <Text size="sm">{ev.descripcion ?? '—'}</Text>
+                    {ev.resultado && (
+                      <Text size="sm" c="dimmed">Resultado: {ev.resultado}</Text>
+                    )}
+                  </Box>
+                  {ev.costo && (
+                    <Text
+                      size="sm"
+                      fw={700}
+                      c={entra ? 'verde.7' : 'red.6'}
+                      style={{ whiteSpace: 'nowrap', flexShrink: 0 }}
+                    >
+                      {entra ? '+' : '-'}{formatoARS(Number(ev.costo))}
+                    </Text>
+                  )}
+                    </>
+                  )}
+                  {/* Sin flecha al final: la fila no abre nada, y
+                      una flecha promete un destino. En el Registro
+                      de actividad la flecha marca justamente las
+                      filas que SÍ llevan a algún lado. */}
+                </Group>
+              </Box>
+            );
+          })}
+        </Stack>
+      )}
+    </Paper>
+  );
+
+  const tarjetaCroquis = (
+    <CroquisCaballo
+      campoId={campoId}
+      caballoId={caballo.id}
+      inicial={croquisDe(caballo.croquis)}
+      puedeEditar={activo}
+      onGuardado={() => { void fetchCaballos(campoId); }}
+    />
+  );
+
+  const tarjetaResumen = (
+    <Paper withBorder p="md" radius="md">
+      <TituloTarjeta icono={<IconChartBar size={18} />} texto="Resumen" />
+      {/* Fondo teñido = significado, no decoración: cada tarjeta toma
+          el color de su familia (verde = actividad, dorado = tiempo,
+          violeta = lo que viene). El texto va en el tono 8 del mismo
+          color porque sobre un fondo teñido `dimmed` cae por debajo
+          del piso de contraste de 4.5:1. */}
+      {enCelular ? (
+        /* En el celular las tres van APILADAS, una por renglón:
+           ícono, rótulo y cifra a la derecha. En tres columnas cada
+           tarjeta quedaba en ~95px y la fecha de la próxima tarea
+           —que no se parte a propósito— se salía de la caja. */
+        <Stack gap="xs" mt="sm">
+          {TILES_RESUMEN(resumen).map((t) => (
+            <Group
+              key={t.rotulo}
+              bg={`${t.color}.0`}
+              px="sm"
+              py="xs"
+              gap="sm"
+              wrap="nowrap"
+              style={{
+                border: `1px solid var(--mantine-color-${t.color}-2)`,
+                borderRadius: 'var(--mantine-radius-lg)',
+              }}
+            >
+              <ThemeIcon variant="filled" color={`${t.color}.6`} size={36} radius="md">
+                {t.icono}
+              </ThemeIcon>
+              <Text size="sm" fw={500} c={`${t.color}.8`} style={{ flex: 1, minWidth: 0 }}>
+                {t.rotulo}
+              </Text>
+              <Text
+                fz={t.chico ? '1rem' : '1.5rem'}
+                fw={700}
+                lh={1.15}
+                c={`${t.color}.8`}
+                style={{ whiteSpace: 'nowrap' }}
+              >
+                {t.valor}
+              </Text>
+            </Group>
+          ))}
+        </Stack>
+      ) : (
+      <SimpleGrid cols={3} spacing="sm" mt="sm">
+        {TILES_RESUMEN(resumen).map((t) => (
+          <Paper
+            key={t.rotulo}
+            bg={`${t.color}.0`}
+            // Padding chico y no "md": con tres tarjetas dentro de
+            // una columna de ~400px, cada una queda en ~110px y el
+            // padding grande dejaba menos de 80px de texto útil —
+            // ahí la fecha "03/09/2026" se salía de la caja.
+            px="xs"
+            py="sm"
+            radius="lg"
+            ta="center"
+            style={{
+              border: `1px solid var(--mantine-color-${t.color}-2)`,
+              minWidth: 0,
+            }}
+          >
+            <ThemeIcon
+              variant="filled"
+              color={`${t.color}.6`}
+              size={40}
+              radius="md"
+              mb={6}
+            >
+              {t.icono}
+            </ThemeIcon>
+            <Text
+              fz={t.chico ? '0.95rem' : '1.9rem'}
+              fw={700}
+              lh={1.15}
+              c={`${t.color}.8`}
+              // La fecha no se parte al medio: "03/09/" en una línea
+              // y "2026" en la otra no se lee como una fecha.
+              style={{ whiteSpace: 'nowrap' }}
+            >
+              {t.valor}
+            </Text>
+            <Text size="xs" c={`${t.color}.8`} mt={4} lh={1.3}>
+              {t.rotulo}
+            </Text>
+          </Paper>
+        ))}
+      </SimpleGrid>
+      )}
+    </Paper>
+  );
+
+  const botonExportar = (
+    <>
+      {/* Exporta la ficha ENTERA de este animal, no lo que se ve
+          filtrado en pantalla: es el documento del caballo, no un
+          informe de la vista. */}
+      <Button
+        size="md"
+        leftSection={<IconDownload size={20} />}
+        loading={exportando}
+        onClick={handleExportar}
+        fullWidth
+      >
+        Exportar caballo
+      </Button>
+    </>
+  );
+
+  // -------------------------------------------------------------------------
+  // CELULAR (hasta 48em). Rediseño del 27/11/2026: la ficha apilada medía
+  // siete tarjetas, el historial —lo que más se usa a campo— quedaba a cuatro
+  // pantallas de scroll, y arriba de todo había cuatro botones de corrección
+  // antes del primer dato. Ahora: un encabezado con lo justo y dos acciones,
+  // y el resto repartido en tres pestañas, igual que la ficha del potrero.
+  // -------------------------------------------------------------------------
+
+  /** "Recría · Padrillo · 2 años": lo que se pregunta primero de un animal. */
+  const resumenIdentidad = [
+    textoCategoria(caballo.categoria),
+    caballo.tipo ? LABEL_TIPO[caballo.tipo] : null,
+    edadDe(caballo.fecha_nacimiento),
+  ].filter(Boolean).join(' · ');
+
+  const menuOpciones = (
+    <Menu shadow="md" width={240} position="bottom-end">
+      <Menu.Target>
+        {/* Ancho propio y no media pantalla: así "Nuevo evento" se lleva el
+            resto y entra entero (a la mitad de 360px se cortaba en "Nuevo
+            event"). Con el animal dado de baja va solo y a lo ancho. */}
+        <Button
+          variant="default"
+          fullWidth={!activo}
+          leftSection={<IconDotsVertical size={18} />}
+          style={{ flexShrink: 0 }}
+        >
+          Opciones
+        </Button>
+      </Menu.Target>
+      <Menu.Dropdown>
+        {/* Editar también en un animal dado de baja: corregir un microchip
+            mal cargado sigue valiendo después de la venta. */}
+        <Menu.Item leftSection={<IconPencil size={18} />} onClick={() => setEditando(true)}>
+          Editar datos
+        </Menu.Item>
+        <Menu.Item
+          leftSection={<IconDownload size={18} />}
+          onClick={() => void handleExportar()}
+          disabled={exportando}
+        >
+          {exportando ? 'Generando el PDF…' : 'Exportar ficha (PDF)'}
+        </Menu.Item>
+      </Menu.Dropdown>
+    </Menu>
+  );
+
+  const encabezadoCelular = (
+    <Stack gap="sm">
+      <Box>
+        <Title order={1} fz="1.6rem" lh={1.15} style={{ overflowWrap: 'anywhere' }}>
+          {caballo.nombre}
+        </Title>
+        <Text c="dimmed" mt={2}>{resumenIdentidad}</Text>
+      </Box>
+      <Group gap="xs" wrap="wrap">{badgesNodo}</Group>
+      {/* Dos acciones y no cinco: registrar un evento es lo que se hace a
+          campo; lo demás vive en "Opciones" o en la tarjeta "Cambiar estado".
+          En un animal dado de baja no se registran eventos y "Opciones" va a
+          lo ancho. */}
+      <Group gap="xs" wrap="nowrap">
+        {activo && (
+          <Button leftSection={<IconPlus size={18} />} onClick={openModal} style={{ flex: 1 }}>
+            Nuevo evento
+          </Button>
+        )}
+        {menuOpciones}
+      </Group>
+    </Stack>
+  );
+
+  /** Un renglón de "Cambiar estado": qué es, cómo está y el botón. */
+  const renglonEstado = (
+    rotulo: string,
+    valor: ReactNode,
+    menu: (target: ReactNode) => ReactNode,
+  ) => (
+    <Group justify="space-between" wrap="nowrap" gap="sm" py={6}>
+      <Box style={{ minWidth: 0 }}>
+        <Text size="sm" c="dimmed">{rotulo}</Text>
+        <Box mt={2}>{valor}</Box>
+      </Box>
+      {menu(
+        <Button variant="default" leftSection={<IconArrowsExchange size={16} />} style={{ flexShrink: 0 }}>
+          Cambiar
+        </Button>,
+      )}
+    </Group>
+  );
+
+  /*
+    Las correcciones a mano, que en escritorio van como botones al lado del
+    nombre. En el celular eran cuatro botones de 44px ARRIBA del primer dato;
+    acá van con su valor actual al lado, que es lo que se quiere ver antes de
+    cambiarlo. Sólo para animales que siguen en el campo, igual que los menús.
+  */
+  const tarjetaCambiarEstado = activo ? (
+    <Paper withBorder p="md" radius="md">
+      <TituloTarjeta icono={<IconArrowsExchange size={18} />} texto="Cambiar estado" />
+      <Text size="sm" c="dimmed" mt={4}>
+        Para lo que no se registra con un evento. Lo que se cambia acá no queda en el historial.
+      </Text>
+      <Stack gap={0} mt="xs">
+        {renglonEstado(
+          'Condición',
+          condicionesActuales.length > 0
+            ? (
+              <Group gap={6} wrap="wrap">
+                {/* Sólo las condiciones: los badges del encabezado suman el
+                    estado reproductivo, que tiene su propio renglón abajo. */}
+                {condicionesActuales.map((c) => (
+                  <Badge key={c} variant="light" color={colorCondicion(c)}>{LABEL_CONDICION[c]}</Badge>
+                ))}
+              </Group>
+            )
+            : <Text>Sin novedad</Text>,
+          menuCondicion,
+        )}
+        <Divider />
+        {renglonEstado('Categoría', <Text>{textoCategoria(caballo.categoria)}</Text>, menuCategoria)}
+        {caballo.sexo === 'HEMBRA' && (
+          <>
+            <Divider />
+            {renglonEstado(
+              'Estado reproductivo',
+              caballo.estado_reproductivo
+                ? (
+                  <Badge color={colorEstadoReproductivo(caballo.estado_reproductivo)} variant="light">
+                    {LABEL_ESTADO_REPRODUCTIVO[caballo.estado_reproductivo]}
+                  </Badge>
+                )
+                : <Text c="dimmed">Sin registro</Text>,
+              menuReproductivo,
+            )}
+          </>
+        )}
+      </Stack>
+    </Paper>
+  ) : null;
+
+  const fichaEnPestanas = (
+    <Tabs
+      value={pestana}
+      onChange={setPestana}
+      variant="pills"
+      keepMounted={false}
+      classNames={{ tab: tabsCss.tab }}
+    >
+      {/* Etiquetas cortas: son tres y en 360px se reparten ~110px cada una. El
+          historial lleva cuántos eventos tiene, así se sabe si vale la pena
+          entrar sin tener que abrirlo. */}
+      <Tabs.List grow mb="md">
+        <Tabs.Tab value="datos">Datos</Tabs.Tab>
+        <Tabs.Tab value="historial">Historial ({eventos.length})</Tabs.Tab>
+        <Tabs.Tab value="resena">Reseña</Tabs.Tab>
+      </Tabs.List>
+
+      {/* En Datos, primero lo que se cambia y las cifras al golpe; la ficha
+          completa y el origen, que son consulta, después. */}
+      <Tabs.Panel value="datos">
+        <Stack gap="md">
+          {tarjetaCambiarEstado}
+          {tarjetaResumen}
+          {tarjetaDatos}
+          {tarjetaSalud}
+          {tarjetaOrigen}
+        </Stack>
+      </Tabs.Panel>
+      <Tabs.Panel value="historial">{tarjetaHistorial}</Tabs.Panel>
+      <Tabs.Panel value="resena">{tarjetaCroquis}</Tabs.Panel>
+    </Tabs>
+  );
 
   return (
     <>
@@ -794,7 +1500,7 @@ function FichaCaballoView({
           los badges abajo, y las acciones en una grilla de dos columnas con
           botones de 44px. En escritorio van en una fila, del tamaño normal.
         */}
-        {encabezadoApilado ? (
+        {enCelular ? encabezadoCelular : encabezadoApilado ? (
           <Stack gap="sm">
             <Title
               order={1}
@@ -810,9 +1516,11 @@ function FichaCaballoView({
             {/* De a dos; en un animal dado de baja sólo queda "Editar" y va a
                 lo ancho, no en media columna con un hueco al lado. */}
             <SimpleGrid cols={activo ? 2 : 1} spacing="xs">
-              {menuCondicion}
-              {menuCategoria}
-              {menuReproductivo}
+              {menuCondicion(botonCorreccion(<IconVaccine size={16} />, 'Condición'))}
+              {menuCategoria(botonCorreccion(<IconArrowsExchange size={16} />, 'Categoría'))}
+              {/* "Reproductivo" a secas: "Estado reproductivo" no entra en
+                  media columna y se cortaba en "Estado repr…". */}
+              {menuReproductivo(botonCorreccion(<IconHeartbeat size={16} />, 'Reproductivo'))}
               {botonEditar}
             </SimpleGrid>
           </Stack>
@@ -826,524 +1534,35 @@ function FichaCaballoView({
                 {caballo.nombre}
               </Title>
               {badgesNodo}
-              {menuCondicion}
-              {menuReproductivo}
-              {menuCategoria}
+              {menuCondicion(botonCorreccion(<IconVaccine size={16} />, 'Condición'))}
+              {menuReproductivo(botonCorreccion(<IconHeartbeat size={16} />, 'Estado reproductivo'))}
+              {menuCategoria(botonCorreccion(<IconArrowsExchange size={16} />, 'Categoría'))}
             </Group>
             {botonEditar}
           </Group>
         )}
 
-        {/* Dos columnas en escritorio: a la izquierda lo que se lee en detalle,
-            a la derecha la identidad visual y las cifras al golpe. En mobile se
-            apila y el croquis queda abajo — parado en el campo lo primero que
-            se busca son los datos, no el dibujo. */}
-        <Grid gutter="md">
-          <Grid.Col span={{ base: 12, lg: 8 }}>
-            <Stack gap="md">
-              <Paper withBorder p="md" radius="md">
-                <TituloTarjeta
-                  icono={<IconFileDescription size={18} />}
-                  texto="Datos principales"
-                />
-                <Stack gap={0} mt="sm">
-                  <SimpleGrid cols={{ base: 2, sm: 3 }} spacing="sm">
-                    <Dato rotulo="Categoría">
-                      <Text>{textoCategoria(caballo.categoria)}</Text>
-                    </Dato>
-                    <Dato rotulo="Sexo">
-                      <Text>{caballo.sexo === 'MACHO' ? 'Macho' : 'Hembra'}</Text>
-                    </Dato>
-                    {/* Qué ES el animal, que es una pregunta distinta de en qué
-                        etapa está. Va acá arriba, al lado de la categoría y el
-                        sexo: los tres se leen juntos. */}
-                    <Dato rotulo="Tipo">
-                      <Text>{caballo.tipo ? LABEL_TIPO[caballo.tipo] : '—'}</Text>
-                    </Dato>
-                  </SimpleGrid>
-                  <Divider my="sm" />
-                  <SimpleGrid cols={{ base: 2, sm: 3 }} spacing="sm">
-                    <Dato rotulo="Generación">
-                      <Text>{caballo.generacion ?? '—'}</Text>
-                    </Dato>
-                    {/* El color NUNCA va solo: la letra se lee igual con
-                        cualquier visión del color. */}
-                    <Dato rotulo="Calificación">
-                      {caballo.calificacion
-                        ? (
-                          <Badge color={colorCalificacion(caballo.calificacion)} variant="light">
-                            {LABEL_CALIFICACION[caballo.calificacion]}
-                          </Badge>
-                        )
-                        : <Text c="dimmed">Sin calificar</Text>}
-                    </Dato>
-                    {/* Sólo hembras: en un macho la fila no existe, y no va un
-                        guión — un guión se lee como "falta cargar esto". */}
-                    {caballo.sexo === 'HEMBRA' && (
-                      <Dato rotulo="Estado reproductivo">
-                        {caballo.estado_reproductivo
-                          ? (
-                            <Badge
-                              color={colorEstadoReproductivo(caballo.estado_reproductivo)}
-                              variant="light"
-                            >
-                              {LABEL_ESTADO_REPRODUCTIVO[caballo.estado_reproductivo]}
-                            </Badge>
-                          )
-                          : <Text c="dimmed">Sin registro</Text>}
-                      </Dato>
-                    )}
-                  </SimpleGrid>
-                  <Divider my="sm" />
-                  <SimpleGrid cols={{ base: 2, sm: 3 }} spacing="sm">
-                    <Dato rotulo="Fecha de nacimiento">
-                      <Text>{fechaCorta(caballo.fecha_nacimiento)}</Text>
-                    </Dato>
-                    <Dato rotulo="Edad">
-                      <Text>{edadDe(caballo.fecha_nacimiento) ?? '—'}</Text>
-                    </Dato>
-                    <Dato rotulo="Pelaje">
-                      <Text>{textoPelaje(caballo.pelaje)}</Text>
-                    </Dato>
-                  </SimpleGrid>
-                  <Divider my="sm" />
-                  <SimpleGrid cols={{ base: 2, sm: 3 }} spacing="sm">
-                    <Dato rotulo="Raza"><Text>{caballo.raza ?? '—'}</Text></Dato>
-                    <Dato rotulo="Tipo de origen">
-                      <Text>{textoOrigen(caballo.tipo_origen)}</Text>
-                    </Dato>
-                    <Dato rotulo="Potrero">
-                      <Text>{caballo.potrero?.nombre ?? '—'}</Text>
-                    </Dato>
-                  </SimpleGrid>
-                  <Divider my="sm" />
-                  <SimpleGrid cols={{ base: 2, sm: 3 }} spacing="sm">
-                    <Dato rotulo="Microchip">
-                      <Text>{caballo.microchip ?? '—'}</Text>
-                    </Dato>
-                    {/* Es la fecha en que se CARGÓ en la app, que no
-                        necesariamente es cuando entró al campo. Se dice así de
-                        claro y no como "ingreso a la hacienda" a secas. */}
-                    <Dato rotulo="Alta en el sistema">
-                      <Text>{fechaCorta(caballo.created_at)}</Text>
-                    </Dato>
-                    {caballo.notas && (
-                      <Dato rotulo="Observaciones"><Text>{caballo.notas}</Text></Dato>
-                    )}
-                  </SimpleGrid>
-                </Stack>
-              </Paper>
-
-              <Paper withBorder p="md" radius="md">
-                {/* "Origen y genealogía" y no "Genealogía" a secas: en un
-                    embrión o en un clon esta tarjeta no muestra padres sino la
-                    receptora y el centro, y un título que prometa genealogía
-                    arriba de un centro embrionario se lee como un error. Es el
-                    mismo título que la tarjeta del formulario. */}
-                <TituloTarjeta
-                  icono={<IconSitemap size={18} />}
-                  texto="Origen y genealogía"
-                />
-                {/* Los mismos vínculos que muestra el formulario, y salen de
-                    la misma función: con dos listas, la ficha podría no mostrar
-                    un vínculo que sí se puede cargar. */}
-                <SimpleGrid cols={{ base: 2, sm: 4 }} spacing="sm" mt="sm">
-                  {vinculosVisibles(caballo.tipo_origen).map(({ clave, rotulo }) => {
-                    const v = vinculoParaMostrar(
-                      {
-                        id: caballo[`${clave}_id`] ?? null,
-                        nombre: caballo[`${clave}_nombre`] ?? null,
-                      },
-                      caballos,
-                    );
-                    return (
-                      <Dato key={clave} rotulo={rotulo}>
-                        {v === null
-                          ? <Text>—</Text>
-                          : (
-                            <Group gap={6} wrap="nowrap" align="center">
-                              <Text truncate title={v.texto}>{v.texto}</Text>
-                              {/* Un animal de OTRO campo se marca: si no, se
-                                  lee igual que uno de acá y alguien lo va a
-                                  buscar a la hacienda sin encontrarlo nunca. */}
-                              {v.deAfuera && (
-                                <Badge size="sm" variant="light" color="gray">
-                                  Otro campo
-                                </Badge>
-                              )}
-                            </Group>
-                          )}
-                      </Dato>
-                    );
-                  })}
-                </SimpleGrid>
-
-                {/* Lo propio del ORIGEN —de qué centro salió, el pelaje de la
-                    receptora, las observaciones—. Va en esta tarjeta y no en la
-                    de datos porque contesta la misma pregunta que los vínculos:
-                    de dónde viene el animal. Sólo aparece cuando el origen lo
-                    pide: en un animal natural la sección no existe, y no van
-                    guiones — un guión se lee como "falta cargar esto". */}
-                {camposDeOrigenVisibles(caballo.tipo_origen).length > 0 && (
-                  <>
-                    <Divider my="sm" />
-                    <SimpleGrid cols={{ base: 2, sm: 4 }} spacing="sm">
-                      {camposDeOrigenVisibles(caballo.tipo_origen)
-                        .filter(({ forma }) => forma !== 'notas')
-                        .map(({ clave, rotulo, forma }) => {
-                          const valor = forma === 'pelaje'
-                            ? textoPelaje(caballo.receptora_pelaje)
-                            : (caballo.centro_transferencia ?? '—');
-                          return (
-                            <Dato key={clave} rotulo={rotulo}>
-                              {/* El nombre de un centro no entra en una
-                                  columna de un cuarto de pantalla: se corta y
-                                  el completo queda en el title, igual que el
-                                  microchip en la lista de la hacienda. */}
-                              <Text truncate title={valor}>{valor}</Text>
-                            </Dato>
-                          );
-                        })}
-                    </SimpleGrid>
-                    {/* Las observaciones del origen sólo si hay algo escrito:
-                        un rótulo con un guión debajo ocupa el mismo lugar que
-                        un dato y no dice nada. */}
-                    {caballo.origen_notas && (
-                      <Box mt="sm">
-                        <Dato rotulo="Observaciones del origen">
-                          <Text>{caballo.origen_notas}</Text>
-                        </Dato>
-                      </Box>
-                    )}
-                  </>
-                )}
-              </Paper>
-
-              {/* Salud y manejo: TODO derivado del historial de eventos, igual
-                  que el bloque de sanidad del dashboard. "Sin registro" NO se
-                  pinta como vencido: un animal recién cargado no tiene
-                  historial, y decirle que está vencido es sencillamente falso. */}
-              <Paper withBorder p="md" radius="md">
-                <TituloTarjeta icono={<IconHeartbeat size={18} />} texto="Salud y manejo" />
-                <SimpleGrid cols={{ base: 1, xs: 3 }} spacing="md" mt="sm">
-                  {practicas.map(({ tipo, estado }) => (
-                    <Box key={tipo}>
-                      <Text size="sm" c="dimmed">
-                        Última {LABEL_SANIDAD[tipo].toLowerCase()}
-                      </Text>
-                      {/* Sin historial va "Sin registro" y no un guión: el
-                          guión se lee como "acá falta cargar un dato", cuando
-                          lo cierto es que esa práctica nunca se le hizo, o
-                          nunca se anotó. Y NO se pinta de rojo: un animal
-                          recién cargado no tiene nada vencido. */}
-                      <Text fw={600} c={estado.ultima ? undefined : 'dimmed'}>
-                        {estado.ultima ? fechaCorta(estado.ultima) : 'Sin registro'}
-                      </Text>
-                      {estado.vencida !== null && (
-                        <Badge
-                          size="sm"
-                          mt={6}
-                          variant="light"
-                          color={estado.vencida ? 'red' : 'verde'}
-                        >
-                          {estado.vencida ? 'Vencida' : 'Al día'}
-                        </Badge>
-                      )}
-                    </Box>
-                  ))}
-                  <Box>
-                    <Text size="sm" c="dimmed">Eventos registrados</Text>
-                    <Text fw={600}>{eventos.length}</Text>
-                  </Box>
-                </SimpleGrid>
-              </Paper>
-
-              <Paper withBorder p="md" radius="md">
-                <Group justify="space-between" mb="sm" wrap="wrap" gap="sm">
-                  <TituloTarjeta
-                    icono={<IconCalendarEvent size={18} />}
-                    texto="Historial de eventos"
-                  />
-                  {activo && (
-                    <Button leftSection={<IconPlus size={18} />} onClick={openModal}>
-                      Nuevo evento
-                    </Button>
-                  )}
-                </Group>
-
-                {eventos.length > 0 && (
-                  <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="sm" mb="sm">
-                    <TextInput
-                      placeholder="Buscar evento..."
-                      aria-label="Buscar evento"
-                      leftSection={<IconSearch size={16} />}
-                      value={buscado}
-                      onChange={(e) => setBuscado(e.currentTarget.value)}
-                    />
-                    <Select
-                      placeholder="Todos"
-                      aria-label="Filtrar por tipo"
-                      clearable
-                      data={TIPOS_EVENTO.map((t) => ({ value: t, label: LABEL_EVENTO[t] }))}
-                      value={filtroTipo || null}
-                      onChange={(v) => setFiltroTipo((v ?? '') as TipoEvento | '')}
-                    />
-                    <Select
-                      aria-label="Ordenar por"
-                      data={[
-                        { value: 'recientes', label: 'Más recientes' },
-                        { value: 'antiguos', label: 'Más antiguos' },
-                      ]}
-                      value={orden}
-                      onChange={(v) => setOrden((v ?? 'recientes') as 'recientes' | 'antiguos')}
-                      allowDeselect={false}
-                    />
-                  </SimpleGrid>
-                )}
-
-                {loadingEventos ? (
-                  <Cargando que="el historial" chico py="md" />
-                ) : eventos.length === 0 ? (
-                  <Text c="dimmed" py="sm">Sin eventos registrados.</Text>
-                ) : eventosVisibles.length === 0 ? (
-                  <Text c="dimmed" py="sm">Ningún evento coincide con la búsqueda.</Text>
-                ) : (
-                  <Stack gap={0}>
-                    {eventosVisibles.map((ev, i) => {
-                      // El importe se pinta con el mismo criterio que el
-                      // movimiento que generó: una venta entra en verde y con
-                      // "+", no en rojo como si fuera un gasto más.
-                      const entra = tipoMovimientoDeEvento(ev.tipo) === 'INGRESO';
-                      const ultimo = i === eventosVisibles.length - 1;
-                      return (
-                        <Box key={ev.id}>
-                          {/* Más aire entre eventos en el celular: ahí cada
-                              uno ocupa varias líneas, y con la separación de
-                              escritorio el final de uno se pega al comienzo del
-                              siguiente y la línea de tiempo deja de leerse. */}
-                          <Group
-                            gap="sm"
-                            wrap="nowrap"
-                            py={enCelular ? 'md' : 'sm'}
-                            align="stretch"
-                          >
-                            {/* Punto UNIDO por una línea. Los puntos sueltos se
-                                leían como viñetas de una lista cualquiera;
-                                unidos, la columna se lee como lo que es, una
-                                línea de tiempo. El color repite al margen la
-                                señal del badge para no tener que ir leyendo
-                                cada etiqueta.
-
-                                La línea NO baja del último punto: colgando
-                                hacia la nada sugiere que hay más eventos abajo
-                                cuando en realidad se terminaron. */}
-                            <Box style={{ position: 'relative', width: 12, flexShrink: 0 }}>
-                              <Box
-                                w={12}
-                                h={12}
-                                mt={6}
-                                bg={`${colorActividad(ev.tipo)}.6`}
-                                style={{ borderRadius: '50%', position: 'relative', zIndex: 1 }}
-                              />
-                              {!ultimo && (
-                                <Box
-                                  style={{
-                                    position: 'absolute',
-                                    left: 5,
-                                    top: 18,
-                                    bottom: enCelular ? -32 : -16,
-                                    width: 2,
-                                    backgroundColor: 'var(--mantine-color-gray-3)',
-                                  }}
-                                />
-                              )}
-                            </Box>
-                            {/* EN CELULAR el evento se apila: fecha y tipo
-                                arriba, y debajo la descripción, el resultado y
-                                el importe. En una sola línea no entran —eran
-                                seis columnas en 360px— y el monto terminaba
-                                montado encima de la descripción. */}
-                            {enCelular ? (
-                              <Stack gap={4} style={{ flex: 1, minWidth: 0 }}>
-                                <Group gap="xs" wrap="wrap">
-                                  <Text size="sm" fw={600}>
-                                    {fechaCorta(ev.fecha_evento)}
-                                  </Text>
-                                  <Badge color={colorActividad(ev.tipo)} variant="light" size="sm">
-                                    {LABEL_EVENTO[ev.tipo]}
-                                  </Badge>
-                                </Group>
-                                {ev.descripcion && (
-                                  <Text size="sm">{ev.descripcion}</Text>
-                                )}
-                                {ev.resultado && (
-                                  <Text size="sm" c="dimmed">Resultado: {ev.resultado}</Text>
-                                )}
-                                {ev.costo && (
-                                  <Text size="sm" fw={700} c={entra ? 'verde.7' : 'red.6'}>
-                                    {entra ? '+' : '-'}{formatoARS(Number(ev.costo))}
-                                  </Text>
-                                )}
-                              </Stack>
-                            ) : (
-                              <>
-                            <Box w={86} style={{ flexShrink: 0 }}>
-                              <Text size="sm" fw={600}>{fechaCorta(ev.fecha_evento)}</Text>
-                            </Box>
-                            <Box w={132} style={{ flexShrink: 0 }}>
-                              <Badge color={colorActividad(ev.tipo)} variant="light">
-                                {LABEL_EVENTO[ev.tipo]}
-                              </Badge>
-                            </Box>
-                            <Box style={{ flex: 1, minWidth: 0 }}>
-                              <Text size="sm">{ev.descripcion ?? '—'}</Text>
-                              {ev.resultado && (
-                                <Text size="sm" c="dimmed">Resultado: {ev.resultado}</Text>
-                              )}
-                            </Box>
-                            {ev.costo && (
-                              <Text
-                                size="sm"
-                                fw={700}
-                                c={entra ? 'verde.7' : 'red.6'}
-                                style={{ whiteSpace: 'nowrap', flexShrink: 0 }}
-                              >
-                                {entra ? '+' : '-'}{formatoARS(Number(ev.costo))}
-                              </Text>
-                            )}
-                              </>
-                            )}
-                            {/* Sin flecha al final: la fila no abre nada, y
-                                una flecha promete un destino. En el Registro
-                                de actividad la flecha marca justamente las
-                                filas que SÍ llevan a algún lado. */}
-                          </Group>
-                        </Box>
-                      );
-                    })}
-                  </Stack>
-                )}
-              </Paper>
-            </Stack>
-          </Grid.Col>
-
-          <Grid.Col span={{ base: 12, lg: 4 }}>
-            <Stack gap="md">
-              <CroquisCaballo
-                campoId={campoId}
-                caballoId={caballo.id}
-                inicial={croquisDe(caballo.croquis)}
-                puedeEditar={activo}
-                onGuardado={() => { void fetchCaballos(campoId); }}
-              />
-
-              <Paper withBorder p="md" radius="md">
-                <TituloTarjeta icono={<IconChartBar size={18} />} texto="Resumen" />
-                {/* Fondo teñido = significado, no decoración: cada tarjeta toma
-                    el color de su familia (verde = actividad, dorado = tiempo,
-                    violeta = lo que viene). El texto va en el tono 8 del mismo
-                    color porque sobre un fondo teñido `dimmed` cae por debajo
-                    del piso de contraste de 4.5:1. */}
-                {enCelular ? (
-                  /* En el celular las tres van APILADAS, una por renglón:
-                     ícono, rótulo y cifra a la derecha. En tres columnas cada
-                     tarjeta quedaba en ~95px y la fecha de la próxima tarea
-                     —que no se parte a propósito— se salía de la caja. */
-                  <Stack gap="xs" mt="sm">
-                    {TILES_RESUMEN(resumen).map((t) => (
-                      <Group
-                        key={t.rotulo}
-                        bg={`${t.color}.0`}
-                        px="sm"
-                        py="xs"
-                        gap="sm"
-                        wrap="nowrap"
-                        style={{
-                          border: `1px solid var(--mantine-color-${t.color}-2)`,
-                          borderRadius: 'var(--mantine-radius-lg)',
-                        }}
-                      >
-                        <ThemeIcon variant="filled" color={`${t.color}.6`} size={36} radius="md">
-                          {t.icono}
-                        </ThemeIcon>
-                        <Text size="sm" fw={500} c={`${t.color}.8`} style={{ flex: 1, minWidth: 0 }}>
-                          {t.rotulo}
-                        </Text>
-                        <Text
-                          fz={t.chico ? '1rem' : '1.5rem'}
-                          fw={700}
-                          lh={1.15}
-                          c={`${t.color}.8`}
-                          style={{ whiteSpace: 'nowrap' }}
-                        >
-                          {t.valor}
-                        </Text>
-                      </Group>
-                    ))}
-                  </Stack>
-                ) : (
-                <SimpleGrid cols={3} spacing="sm" mt="sm">
-                  {TILES_RESUMEN(resumen).map((t) => (
-                    <Paper
-                      key={t.rotulo}
-                      bg={`${t.color}.0`}
-                      // Padding chico y no "md": con tres tarjetas dentro de
-                      // una columna de ~400px, cada una queda en ~110px y el
-                      // padding grande dejaba menos de 80px de texto útil —
-                      // ahí la fecha "03/09/2026" se salía de la caja.
-                      px="xs"
-                      py="sm"
-                      radius="lg"
-                      ta="center"
-                      style={{
-                        border: `1px solid var(--mantine-color-${t.color}-2)`,
-                        minWidth: 0,
-                      }}
-                    >
-                      <ThemeIcon
-                        variant="filled"
-                        color={`${t.color}.6`}
-                        size={40}
-                        radius="md"
-                        mb={6}
-                      >
-                        {t.icono}
-                      </ThemeIcon>
-                      <Text
-                        fz={t.chico ? '0.95rem' : '1.9rem'}
-                        fw={700}
-                        lh={1.15}
-                        c={`${t.color}.8`}
-                        // La fecha no se parte al medio: "03/09/" en una línea
-                        // y "2026" en la otra no se lee como una fecha.
-                        style={{ whiteSpace: 'nowrap' }}
-                      >
-                        {t.valor}
-                      </Text>
-                      <Text size="xs" c={`${t.color}.8`} mt={4} lh={1.3}>
-                        {t.rotulo}
-                      </Text>
-                    </Paper>
-                  ))}
-                </SimpleGrid>
-                )}
-              </Paper>
-
-              {/* Exporta la ficha ENTERA de este animal, no lo que se ve
-                  filtrado en pantalla: es el documento del caballo, no un
-                  informe de la vista. */}
-              <Button
-                size="md"
-                leftSection={<IconDownload size={20} />}
-                loading={exportando}
-                onClick={handleExportar}
-                fullWidth
-              >
-                Exportar caballo
-              </Button>
-            </Stack>
-          </Grid.Col>
-        </Grid>
+        {enCelular ? fichaEnPestanas : (
+          /* Dos columnas en escritorio: a la izquierda lo que se lee en
+             detalle, a la derecha la identidad visual y las cifras al golpe. */
+          <Grid gutter="md">
+            <Grid.Col span={{ base: 12, lg: 8 }}>
+              <Stack gap="md">
+                {tarjetaDatos}
+                {tarjetaOrigen}
+                {tarjetaSalud}
+                {tarjetaHistorial}
+              </Stack>
+            </Grid.Col>
+            <Grid.Col span={{ base: 12, lg: 4 }}>
+              <Stack gap="md">
+                {tarjetaCroquis}
+                {tarjetaResumen}
+                {botonExportar}
+              </Stack>
+            </Grid.Col>
+          </Grid>
+        )}
       </Stack>
 
       <ModalFormulario

@@ -109,6 +109,12 @@ function EvolucionCaja({ movimientos, mesActual }: Props) {
               // El valor arriba de cada barra, no sólo en el globito: los
               // tooltips son hover y en un celular el hover no existe.
               withBarValueLabel
+              // Sin rótulo en las barras en cero: con seis meses y dos series,
+              // doce "$0" en fila se encimaban ("$0$0$100…") y tapaban el
+              // único monto que importaba. El cero ya lo dice la barra vacía.
+              valueLabelProps={{
+                formatter: (v: unknown) => (Number(v) ? formatoARS(Number(v)) : ''),
+              }}
               valueFormatter={formatoARS}
               withLegend={modo === 'movimientos'}
               gridAxis="y"

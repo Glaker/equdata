@@ -18,7 +18,7 @@ import {
   Textarea,
   Title,
 } from '@mantine/core';
-import { useDisclosure } from '@mantine/hooks';
+import { useDisclosure, useMediaQuery } from '@mantine/hooks';
 import { notifications } from '@mantine/notifications';
 import dayjs from 'dayjs';
 import { IconFileTypePdf, IconPlus, IconSearch, IconX } from '@tabler/icons-react';
@@ -102,6 +102,9 @@ function CajaView({ campoId, nombreCampo }: Props) {
   const [mSaving, setMSaving] = useState(false);
   const [mErrores, setMErrores] = useState<ErroresCampo>({});
   const [generando, setGenerando] = useState(false);
+  // Mismo corte que el AppShell, medido en el primer render para que los
+  // totales no se dibujen en columnas y salten a la forma del celular.
+  const enCelular = useMediaQuery('(max-width: 48em)', false, { getInitialValueInEffect: false });
 
   const handleDescargar = async () => {
     setGenerando(true);
@@ -174,6 +177,33 @@ function CajaView({ campoId, nombreCampo }: Props) {
           )}
         />
 
+        {enCelular ? (
+          /* En el celular los tres totales van en UNA tarjeta, de a renglón,
+             con el período dicho una sola vez arriba. Eran tres tarjetas
+             apiladas que repetían "· Noviembre 2026" y se comían media
+             pantalla antes del gráfico. */
+          <Paper withBorder p="md" radius="md">
+            <Text size="sm" c="dimmed" mb={6}>{etiquetaPeriodo}</Text>
+            <Stack gap={4}>
+              {[
+                { rotulo: 'Ingresos', monto: totalIngresos, color: 'verde.7' },
+                { rotulo: 'Egresos', monto: totalEgresos, color: 'red.6' },
+                { rotulo: 'Balance', monto: balance, color: balance >= 0 ? 'verde.7' : 'red.6' },
+              ].map((t, i) => (
+                <Group
+                  key={t.rotulo}
+                  justify="space-between"
+                  wrap="nowrap"
+                  pt={i === 2 ? 6 : 0}
+                  style={i === 2 ? { borderTop: '1px solid var(--mantine-color-gray-3)' } : undefined}
+                >
+                  <Text fw={i === 2 ? 700 : 500}>{t.rotulo}</Text>
+                  <Text fw={700} fz="1.25rem" c={t.color}>{formatoARS(t.monto)}</Text>
+                </Group>
+              ))}
+            </Stack>
+          </Paper>
+        ) : (
         <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="sm">
           {/* Las etiquetas dicen el período elegido y no "del mes" fijo: con
               el período en "Hoy", "Ingresos del mes" sería mentira. */}
@@ -192,6 +222,7 @@ function CajaView({ campoId, nombreCampo }: Props) {
             </Title>
           </Paper>
         </SimpleGrid>
+        )}
 
         {/* Va entre los totales del mes y los filtros: primero cómo cerró el
             mes que estás mirando, después dónde cae ese mes en la tendencia,
@@ -245,12 +276,15 @@ function CajaView({ campoId, nombreCampo }: Props) {
             ]}
             value={filtroTipo}
             onChange={(v) => v && setFiltroTipo(v as typeof filtroTipo)}
-            w={180}
+            // A lo ancho en el celular: con 180px fijos quedaba un tercio de
+            // fila suelto y el botón de informe flotando a su lado.
+            w={enCelular ? '100%' : 180}
             allowDeselect={false}
           />
           <Button
             variant="default"
-            ml="auto"
+            ml={enCelular ? 0 : 'auto'}
+            fullWidth={enCelular}
             leftSection={<IconFileTypePdf size={18} />}
             loading={generando}
             disabled={filtrados.length === 0}

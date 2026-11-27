@@ -95,7 +95,9 @@ function SelectorPeriodo({ valor, onChange, opciones, calendario }: Props) {
           <TextInput
             type="month"
             aria-label="Mes"
-            w={170}
+            // A lo ancho en el celular: con 170px el navegador cortaba el
+            // nombre del mes ("noviembre de 202").
+            w={enCelular ? '100%' : 170}
             value={valor.mes}
             onChange={(e) => onChange({ ...valor, mes: e.currentTarget.value })}
           />
@@ -104,9 +106,10 @@ function SelectorPeriodo({ valor, onChange, opciones, calendario }: Props) {
         {opciones.includes('dia') && valor.tipo === 'dia' && (
           <TextInput
             type="date"
-            label="Ver tareas de este día"
-            aria-label="Elegir un día para ver sus tareas"
-            w={200}
+            // "Día" a secas: lo usa Caja, y el rótulo viejo hablaba de
+            // tareas, de cuando la Agenda tenía este selector.
+            aria-label="Día"
+            w={enCelular ? '100%' : 200}
             value={valor.dia}
             onChange={(e) => onChange({ ...valor, dia: e.currentTarget.value })}
           />

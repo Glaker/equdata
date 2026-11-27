@@ -316,7 +316,7 @@ function VistaFichaPotrero({
       {potrero.cultivo_actual && (
         <Badge color="dorado" variant="light">{potrero.cultivo_actual}</Badge>
       )}
-      <Badge color="petroleo" variant="light">{tropa.length} animales</Badge>
+      <Badge color="petroleo" variant="light">{tropa.length} {tropa.length === 1 ? 'animal' : 'animales'}</Badge>
       {/* La carga sólo si se puede calcular: sin hectáreas no se inventa. */}
       {carga != null && <Badge color="petroleo" variant="light">{textoCarga(carga)}</Badge>}
     </>
