@@ -561,8 +561,8 @@ function VistaFichaPotrero({
   const selectorParcela = (c: Caballo) => (
     <Select
       aria-label={`Parcela de ${c.nombre}`}
-      size="xs"
-      w={170}
+      size="sm"
+      w={190}
       comboboxProps={{ withinPortal: true }}
       data={[
         { value: '', label: 'Suelto en el potrero' },
@@ -822,9 +822,14 @@ function VistaFichaPotrero({
                             </Text>
                           </Table.Td>
                           <Table.Td>
+                            {/* "Editar · Borrar" a secas: van en la fila del
+                                objeto, que ya dice cuál es. En `sm` (36px) y
+                                no en compacto: era un toque chico pegado al
+                                siguiente botón, y borrar pide confirmación
+                                pero errarle igual abre una ventana de más. */}
                             <Group gap="xs" wrap="nowrap">
                               <Button
-                                size="compact-sm"
+                                size="sm"
                                 variant="light"
                                 leftSection={<IconEdit size={16} />}
                                 onClick={() => abrirEditarLabor(labor)}
@@ -832,7 +837,7 @@ function VistaFichaPotrero({
                                 Editar
                               </Button>
                               <Button
-                                size="compact-sm"
+                                size="sm"
                                 variant="light"
                                 color="red"
                                 leftSection={<IconTrash size={16} />}
@@ -942,6 +947,7 @@ function VistaFichaPotrero({
                           <Text size="sm" c="dimmed">Animales adentro</Text>
                           <Badge color="petroleo" variant="light">{adentro}</Badge>
                         </Group>
+                        {/* En la tarjeta de la parcela: el objeto ya está nombrado arriba. */}
                         <Group gap="xs" wrap="nowrap" mt="sm">
                           <Button
                             variant="light"
@@ -1003,7 +1009,7 @@ function VistaFichaPotrero({
                             <Table.Td>
                               <Group gap="xs" wrap="nowrap">
                                 <Button
-                                  size="compact-sm"
+                                  size="sm"
                                   variant="light"
                                   leftSection={<IconEdit size={16} />}
                                   onClick={() => abrirEditarParcela(parcela)}
@@ -1011,7 +1017,7 @@ function VistaFichaPotrero({
                                   Editar
                                 </Button>
                                 <Button
-                                  size="compact-sm"
+                                  size="sm"
                                   variant="light"
                                   color="red"
                                   leftSection={<IconTrash size={16} />}
