@@ -5,6 +5,7 @@
 // Correr:
 //   npx esbuild scripts/verificar-agenda.ts --bundle --platform=node \
 //     --format=esm --outfile=tmp.mjs && node tmp.mjs
+import { textoTipoTarea } from '../src/formato';
 import {
   agruparTareas,
   describirFecha,
@@ -92,6 +93,11 @@ console.log('\nPasar a mañana');
 chequear('una atrasada pasa a mañana', pasarUnDia('2026-11-10', HOY) === '2026-11-27');
 chequear('una de hoy pasa a mañana', pasarUnDia(HOY, HOY) === '2026-11-27');
 chequear('una futura se corre un día', pasarUnDia('2026-12-10', HOY) === '2026-12-11');
+
+// El tipo de una tarea vieja: el valor crudo de un evento se lee con su
+// etiqueta, y lo escrito a mano se respeta tal cual.
+chequear('tipo de evento crudo → etiqueta', textoTipoTarea('VACUNACION') === 'Vacunación');
+chequear('tipo escrito a mano queda igual', textoTipoTarea('Llamar al herrero') === 'Llamar al herrero');
 
 console.log(fallos === 0 ? '\nTodo OK\n' : `\n${fallos} fallas\n`);
 process.exit(fallos === 0 ? 0 : 1);

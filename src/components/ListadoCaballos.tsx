@@ -294,6 +294,11 @@ function BotonOrden({
     <Menu shadow="md" position="bottom-end" withArrow>
       <Menu.Target>
         {compacto ? (
+          /* Ícono sin texto, a propósito (como la campana y la cuenta del
+             header): en el celular el buscador y "Filtros" se llevan la
+             línea. Lo que dice el texto lo dice el estado: se marca cuando el
+             orden no es el de siempre y pasa a estrella dorada con "Sólo
+             favoritos". */
           <ActionIcon
             variant={marcado ? 'light' : 'default'}
             color={criterios.soloFavoritos ? 'dorado.7' : undefined}

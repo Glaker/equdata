@@ -364,6 +364,11 @@ function App() {
 
             <Menu shadow="md" width={220} position="bottom-end">
               <Menu.Target>
+                {/* Excepción a "ningún ícono de acción va solo", junto con la
+                    campana y el cuadrado de ordenar del celular: el círculo de
+                    usuario arriba a la derecha es una convención que se
+                    reconoce sin texto, y en el header de 360px no entra una
+                    palabra al lado. Lo que abre sí dice quién sos. */}
                 <ActionIcon variant="subtle" aria-label="Cuenta">
                   <IconUserCircle size={28} color="white" stroke={1.5} />
                 </ActionIcon>

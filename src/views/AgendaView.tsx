@@ -32,7 +32,7 @@ import {
 import { useAgenda } from '../hooks/useAgenda';
 import { useCaballos } from '../hooks/useCaballos';
 import { useSanidad } from '../hooks/useSanidad';
-import { coincideEnCampos } from '../formato';
+import { coincideEnCampos, textoTipoTarea } from '../formato';
 import { fechaCorta } from '../ficha';
 import {
   LABEL_SANIDAD, calcularSanidad, soloVencidas, textoAtraso,
@@ -180,7 +180,7 @@ function AgendaView({ campoId, abrirNuevaTarea, onVerFicha }: Props) {
 
   // ── Lo que se muestra ──
   const coincide = (t: AgendaItem) =>
-    coincideEnCampos(busqueda, [t.titulo, t.descripcion, t.tipo, t.caballos?.nombre]);
+    coincideEnCampos(busqueda, [t.titulo, t.descripcion, t.tipo && textoTipoTarea(t.tipo), t.caballos?.nombre]);
 
   const pendientes = tareas.filter((t) => !t.completado);
   const grupos = agruparTareas(pendientes.filter(coincide), hoy);
@@ -404,7 +404,7 @@ function AgendaView({ campoId, abrirNuevaTarea, onVerFicha }: Props) {
                 muestra para no perderlo, pero el formulario ya no lo pide. */}
             {t.tipo && (
               <Badge color="petroleo" variant="outline" style={{ textTransform: 'none', alignSelf: 'flex-start' }}>
-                {t.tipo}
+                {textoTipoTarea(t.tipo)}
               </Badge>
             )}
             <Group gap="xs" justify="space-between" mt={4} wrap="wrap">

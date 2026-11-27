@@ -43,7 +43,7 @@ import ItemLista, { Lista } from '../components/ItemLista';
 const DistribucionCategorias = lazy(() => import('../components/DistribucionCategorias'));
 import type { PorcionCategoria } from '../components/DistribucionCategorias';
 import { CATEGORIAS } from '../validaciones';
-import { formatoARS } from '../formato';
+import { formatoARS, textoTipoTarea } from '../formato';
 import { animalesSinRegistro, calcularSanidad, soloVencidas } from '../sanidad';
 import {
   colorActividad,
@@ -617,7 +617,7 @@ function InicioView({
                         Pintarlo distinto según lo que se haya tipeado sería
                         un color sin significado. */}
                     {t.tipo && (
-                      <Badge color="petroleo" variant="light">{t.tipo}</Badge>
+                      <Badge color="petroleo" variant="light" style={{ textTransform: 'none' }}>{textoTipoTarea(t.tipo)}</Badge>
                     )}
                     <IconChevronRight size={18} stroke={2} aria-hidden />
                   </>

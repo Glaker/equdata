@@ -351,6 +351,16 @@ export const LABEL_EVENTO: Record<TipoEvento, string> = {
 };
 
 /**
+ * El tipo de una tarea de la agenda, para mostrar. `agenda.tipo` es texto
+ * libre (el formulario ya no lo pide) y las tareas viejas traen ahí el valor
+ * crudo de un evento —`VACUNACION`—, que en pantalla tiene que leerse
+ * "Vacunación". Lo que no es un evento conocido se muestra tal cual se
+ * escribió: es lo que cargó una persona, y adivinarle otra cosa lo pierde.
+ */
+export const textoTipoTarea = (tipo: string): string =>
+  (LABEL_EVENTO as Record<string, string>)[tipo] ?? tipo;
+
+/**
  * Nombre legible de cada condición.
  *
  * Las dos las lleva cualquier animal, así que van en masculino genérico como el

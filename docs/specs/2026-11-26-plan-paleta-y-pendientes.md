@@ -1,6 +1,6 @@
 # Plan: paleta petróleo + pendientes del repaso de UI
 
-**Fecha:** 26/11/2026 · **Pedido de:** Gero · **Estado:** fases 1 a 5 ejecutadas y recorridas en el navegador el 27/11/2026; fase 6 sin empezar
+**Fecha:** 26/11/2026 · **Pedido de:** Gero · **Estado:** fases 1 a 5 ejecutadas y recorridas en el navegador el 27/11/2026; fase 6: hechos 6.1, 6.3, 6.4, 6.5 y 6.8 (27/11/2026); faltan 6.2, 6.6 y 6.7, que dependen de Gero
 
 Gero eligió la **propuesta B** de la paleta: "me parece mejor color que el azul
 apagado". El diagnóstico y la comparación están en
@@ -252,3 +252,8 @@ y "Registrar evento al lote".
 - **El lienzo también va en el login y en la contraseña nueva**, que usaban `gray.0` como lienzo.
 - **5.2, el recorrido:** se miraron todas las vistas a 1440 y a 500 (Chrome no achica la ventana a menos de 500px). Hubo un solo arreglo: "Nuevo animal" en el banner de Inicio iba en `petroleo.6` sobre un banner `petroleo.8→7` y se fundía con el fondo. En escritorio pasa a `petroleo.5` (5:1 con blanco).
 - La variable CSS `--dorado-filo` del login pasó a llamarse `--filo`.
+- **6.1:** no hace falta cambiar nada. En Masivos la lista está siempre en modo selección, así que tocar un animal lo marca y nunca abre la ficha: la selección no se puede perder por ese camino.
+- **6.3:** los "Editar · Borrar" de las tablas de labores y parcelas y el selector de parcela pasaron de compactos (`compact-sm` y `xs`) a `sm` (36px). Quedan en filas, sin menú: son tablas de escritorio y el contexto lo da la fila.
+- **6.4:** se borró `colorEvento` de la ficha y ahora usa `colorActividad()`. Los dos mapas no coincidían: la vacunación iba en verde en la ficha y en azul en el registro, y la preñez en dorado y en uva. Ganó el de `types.ts`.
+- **6.5:** sí pasó. Los diez colores salen de las escalas de `theme.ts` y la peor separación es ΔE 14,5 (el mínimo es 8). La combinación salió de una búsqueda exhaustiva con un rango de tonos por categoría.
+- **6.8:** se comentaron como excepciones la cuenta del header y el botón de ordenar del celular (la campana ya tenía su comentario). De los M7, el único que no es buscador ni filtro es el Textarea de observaciones del alta, que ya estaba justificado. El tipo de tarea en crudo se arregló con `textoTipoTarea()` en `formato.ts`, que usan Inicio, la Agenda y el buscador de la Agenda.
