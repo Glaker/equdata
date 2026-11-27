@@ -497,6 +497,9 @@ function InicioView({
 
   const botonNuevoAnimal = (
     <Button
+      // En escritorio va adentro del banner petróleo: con el 6 de siempre el
+      // botón se fundía con el fondo. El 5 se despega y con blanco da 5:1.
+      color={esDesktop ? 'petroleo.5' : undefined}
       leftSection={<IconPlus size={20} />}
       onClick={onNuevoAnimal}
       fullWidth={!esDesktop}

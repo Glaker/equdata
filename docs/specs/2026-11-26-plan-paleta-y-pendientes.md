@@ -1,6 +1,6 @@
 # Plan: paleta petróleo + pendientes del repaso de UI
 
-**Fecha:** 26/11/2026 · **Pedido de:** Gero · **Estado:** fases 1 a 5 ejecutadas el 27/11/2026 (falta el recorrido en el navegador con sesión); fase 6 sin empezar
+**Fecha:** 26/11/2026 · **Pedido de:** Gero · **Estado:** fases 1 a 5 ejecutadas y recorridas en el navegador el 27/11/2026; fase 6 sin empezar
 
 Gero eligió la **propuesta B** de la paleta: "me parece mejor color que el azul
 apagado". El diagnóstico y la comparación están en
@@ -250,5 +250,5 @@ y "Registrar evento al lote".
 - **Fase 4, por significado:** el pie de los paneles de Inicio (`blue`) y el panel "Última actividad" (`teal`) pasaron a `petroleo`, porque no tenían significado; "Próxima tarea" en el resumen de la ficha (`violet`) pasó a `blue`, que es información; el `vigente` de la suscripción pasó de `teal` a `verde` (al día).
 - **Fase 5.3:** todos los `red/orange/grape/blue` de 7 a 9 escritos a mano pasaron al 6, incluido `TONO_NUMERO` de Inicio. Los `verde.7/9` quedan: la escala nueva tiene los oscuros parecidos a la anterior. El `BORDO` de Actividad ya no existía.
 - **El lienzo también va en el login y en la contraseña nueva**, que usaban `gray.0` como lienzo.
-- **5.2 (recorrido en el navegador) quedó a medias:** se vio el login (panel petróleo, filo suela, botón primario). El resto pide una sesión iniciada.
+- **5.2, el recorrido:** se miraron todas las vistas a 1440 y a 500 (Chrome no achica la ventana a menos de 500px). Hubo un solo arreglo: "Nuevo animal" en el banner de Inicio iba en `petroleo.6` sobre un banner `petroleo.8→7` y se fundía con el fondo. En escritorio pasa a `petroleo.5` (5:1 con blanco).
 - La variable CSS `--dorado-filo` del login pasó a llamarse `--filo`.
