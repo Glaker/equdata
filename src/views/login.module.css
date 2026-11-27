@@ -16,6 +16,23 @@
  */
 .panel {
   border-bottom: 3px solid var(--filo);
+  /* Un halo apenas más claro detrás del logo, y no el petróleo plano de
+     antes: el panel entero era un bloque liso y la marca flotaba sin anclaje.
+     Va de petróleo 7 a 9 —los dos extremos oscuros—, así el blanco de encima
+     queda siempre muy por encima de 4,5:1. */
+  background:
+    radial-gradient(ellipse 70% 55% at 50% 38%,
+      var(--mantine-color-petroleo-7) 0%,
+      var(--mantine-color-petroleo-8) 55%,
+      var(--mantine-color-petroleo-9) 100%);
+}
+
+/* El medallón de cada renglón de "qué hace": un recuadro blanco traslúcido
+   con borde, que se ve sin competir con el logo. */
+.medallon {
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  flex-shrink: 0;
 }
 
 /*

@@ -580,7 +580,7 @@ export const esquemaEstablecimiento = z.object({
 // ---------------------------------------------------------------------------
 
 /** Mínimo de Supabase Auth. Menos que esto lo rechaza el servidor igual. */
-const PASSWORD_MIN = 6;
+export const PASSWORD_MIN = 6;
 
 /** Un email obligatorio y bien formado. Dos mensajes distintos: "falta" no es
  *  lo mismo que "está mal escrito". */
