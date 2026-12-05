@@ -1,0 +1,54 @@
+/* El disparador. Blanco translúcido sobre el petróleo, como el input del
+   Select que reemplaza, para que se lea como parte de la barra. Es un botón y
+   no un input porque no se tipea nada. */
+.trigger {
+  width: 100%;
+  /* 56px en el pie del menú (pedido de Gero, 05/12/2026: un poco más alto que
+     el Select de antes, que medía 42). Siempre UNA línea de contenido —el rol
+     no va acá, lo dice el header—, así que la caja mide lo mismo en cualquier
+     campo y el menú de arriba no salta al cambiar. */
+  min-height: 56px;
+  display: flex;
+  align-items: center;
+  padding: 8px 12px;
+  border-radius: var(--mantine-radius-md);
+  background-color: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  color: #fff;
+}
+
+.trigger:hover {
+  background-color: rgba(255, 255, 255, 0.2);
+}
+
+/* En el header del celular el alto lo pone el header (64px): ahí va al piso
+   táctil de 44 y no a 56, o se come los bordes de la barra. */
+.trigger[data-compacto='true'] {
+  min-height: 44px;
+  padding: 6px 10px;
+}
+
+/* Una fila de la lista. 56px de piso: se elige con el dedo, a campo. No se
+   baja en escritorio — elegir el campo no es una acción de precisión. */
+.fila {
+  width: 100%;
+  min-height: 56px;
+  padding: 10px 12px;
+  text-align: left;
+  /* Una línea entre campo y campo: sin ella los nombres flotan en un bloque
+     blanco. Suela, que es el color de los filos de la app. */
+  border-bottom: 1px solid var(--mantine-color-suela-2);
+}
+
+.fila:last-child {
+  border-bottom: none;
+}
+
+.fila:hover {
+  background-color: var(--mantine-color-gray-1);
+}
+
+/* `--fila-activa` lo pone la fila: el tono 0 del color del rol en ese campo. */
+.fila[data-activo='true'] {
+  background-color: var(--fila-activa, var(--mantine-color-petroleo-0));
+}

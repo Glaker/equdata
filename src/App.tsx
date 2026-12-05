@@ -8,7 +8,6 @@ import {
   Group,
   Menu,
   ScrollArea,
-  Select,
   Stack,
   Text,
   Title,
@@ -36,6 +35,7 @@ import ActividadView from './views/ActividadView';
 import MisEstablecimientosView from './views/MisEstablecimientosView';
 import MiPlanView from './views/MiPlanView';
 import EquipoView from './views/EquipoView';
+import SelectorCampo from './components/SelectorCampo';
 import SidebarNav from './components/SidebarNav';
 import BottomNav from './components/BottomNav';
 import CampanaNotificaciones from './components/CampanaNotificaciones';
@@ -293,22 +293,13 @@ function App() {
   // Se ocultan (no se bloquean): no hay nada que el usuario pueda hacer para abrirlos.
   const destinosOcultos = esAdmin ? [] : DESTINOS_SOLO_ADMIN;
 
-  const selectorCampo = (
-    <Select
-      value={campoId}
-      onChange={(val) => val && setCampoId(val)}
-      data={establecimientos.map((e) => ({ value: e.id, label: e.nombre }))}
-      allowDeselect={false}
-      aria-label="Establecimiento"
-      styles={{
-        input: {
-          color: 'white',
-          fontWeight: 600,
-          background: 'rgba(255,255,255,0.16)',
-          border: '1px solid rgba(255,255,255,0.45)',
-        },
-        section: { color: 'white' },
-      }}
+  const selectorCampo = (compacto: boolean) => (
+    <SelectorCampo
+      establecimientos={establecimientos}
+      rolesPorCampo={rolesPorCampo}
+      campoId={campoId}
+      onCambiarCampo={setCampoId}
+      compacto={compacto}
     />
   );
 
@@ -395,7 +386,7 @@ function App() {
               bottom nav). */}
           <Group wrap="nowrap" hiddenFrom="sm" style={{ flex: 1, minWidth: 0 }}>
             {variosCampos ? (
-              <div style={{ flex: 1, minWidth: 0 }}>{selectorCampo}</div>
+              <div style={{ flex: 1, minWidth: 0 }}>{selectorCampo(true)}</div>
             ) : (
               <Title
                 order={4}
@@ -514,7 +505,7 @@ function App() {
             >
               ESTABLECIMIENTO
             </Text>
-            {selectorCampo}
+            {selectorCampo(false)}
           </div>
         )}
       </AppShell.Navbar>
