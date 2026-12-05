@@ -15,8 +15,7 @@
  * detrás — y está cubierta por `campoArmado` (ver abajo).
  */
 import type { PerfilUsuario } from './types';
-import { soloDigitos } from './formato';
-import { TELEFONO_MIN_DIGITOS } from './validaciones';
+import { telefonoInternacional } from './telefono';
 
 /** Un renglón de la guía. */
 export type PasoGuia = 'animal' | 'potrero' | 'tarea' | 'evento' | 'lote' | 'plan';
@@ -113,11 +112,12 @@ export const requierePrimeroUnAnimal = (paso: PasoGuia, hayAnimales: boolean): b
  *
  * Quien se registró, cargó sus datos y cerró antes de crear el campo vuelve
  * directo al paso del campo: pedirle de nuevo lo que ya dio es lo que hace
- * sentir que la app no guardó nada.
+ * sentir que la app no guardó nada. El teléfono cuenta como cargado sólo si
+ * sirve para llamar (`telefonoInternacional()`): uno viejo de texto libre que
+ * no se entiende vuelve a pedirse, con la caja de país + número.
  */
 export function faltanDatosPersonales(p: PerfilUsuario): boolean {
   return !p.nombre
     || !p.apellido
-    || !p.telefono
-    || soloDigitos(p.telefono).length < TELEFONO_MIN_DIGITOS;
+    || telefonoInternacional(p.telefono) === null;
 }

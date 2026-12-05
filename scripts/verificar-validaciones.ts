@@ -554,7 +554,8 @@ console.log('\nCredenciales');
 
 console.log('\nMi cuenta — datos personales');
 {
-  const base = { nombre: 'Tomás', apellido: 'Terruli', telefono: '+54 9 11 5555-5555' };
+  const tel = (numero: string, pais: 'AR' | 'UY' = 'AR') => ({ pais, numero });
+  const base = { nombre: 'Tomás', apellido: 'Terruli', telefono: tel('11 5555-5555') };
 
   chequear('perfil completo pasa', validar(esquemaPerfil, base).ok);
   chequear('nombre obligatorio', !validar(esquemaPerfil, { ...base, nombre: '  ' }).ok);
@@ -562,20 +563,28 @@ console.log('\nMi cuenta — datos personales');
     const r = validar(esquemaPerfil, { ...base, apellido: '' });
     return r.ok && r.datos.apellido === null;
   })());
-  chequear('teléfono vacío pasa y va como null', (() => {
-    const r = validar(esquemaPerfil, { ...base, telefono: '' });
-    return r.ok && r.datos.telefono === null;
+  chequear('teléfono vacío se rechaza también en Mi cuenta (obligatorio desde el 05/12/2026)', (() => {
+    const r = validar(esquemaPerfil, { ...base, telefono: tel('') });
+    return !r.ok && r.errores.telefono === 'El teléfono es obligatorio.';
   })());
-  chequear('el teléfono se guarda tal cual se tipeó (no sólo dígitos)', (() => {
+  chequear('el teléfono se guarda en formato internacional, como celular', (() => {
     const r = validar(esquemaPerfil, base);
-    return r.ok && r.datos.telefono === '+54 9 11 5555-5555';
+    return r.ok && r.datos.telefono === '+54 9 11 5555 5555';
   })());
-  chequear('teléfono con espacios y guiones pasa',
-    validar(esquemaPerfil, { ...base, telefono: '011 15 5555 5555' }).ok);
-  chequear('teléfono de 7 dígitos se rechaza',
-    !validar(esquemaPerfil, { ...base, telefono: '1234567' }).ok);
-  chequear('teléfono de 16 dígitos se rechaza',
-    !validar(esquemaPerfil, { ...base, telefono: '1234567890123456' }).ok);
+  chequear('con 0 y 15 da el MISMO número guardado', (() => {
+    const r = validar(esquemaPerfil, { ...base, telefono: tel('011 15 5555 5555') });
+    return r.ok && r.datos.telefono === '+54 9 11 5555 5555';
+  })());
+  chequear('otro país: con su prefijo', (() => {
+    const r = validar(esquemaPerfil, { ...base, telefono: tel('99 123 456', 'UY') });
+    return r.ok && r.datos.telefono === '+598 99 123 456';
+  })());
+  chequear('número incompleto se rechaza con el motivo, no con "obligatorio"', (() => {
+    const r = validar(esquemaPerfil, { ...base, telefono: tel('1234567') });
+    return !r.ok && r.errores.telefono?.startsWith('Revisá el teléfono');
+  })());
+  chequear('un texto suelto (formato viejo) se rechaza: llega un par país + número',
+    !validar(esquemaPerfil, { ...base, telefono: '11 5555-5555' }).ok);
   chequear('el nombre se recorta', (() => {
     const r = validar(esquemaPerfil, { ...base, nombre: '  Tomás  ' });
     return r.ok && r.datos.nombre === 'Tomás';
@@ -584,22 +593,23 @@ console.log('\nMi cuenta — datos personales');
 
 console.log('\nBienvenida — datos personales (los tres obligatorios)');
 {
-  const base = { nombre: 'Tomás', apellido: 'Terruli', telefono: '11 5555-5555' };
+  const tel = (numero: string) => ({ pais: 'AR' as const, numero });
+  const base = { nombre: 'Tomás', apellido: 'Terruli', telefono: tel('2345 12-3456') };
   chequear('completo pasa', validar(esquemaDatosBienvenida, base).ok);
   chequear('sin apellido se rechaza (en Mi cuenta pasa)', (() => {
     const r = validar(esquemaDatosBienvenida, { ...base, apellido: ' ' });
     return !r.ok && r.errores.apellido === 'Tu apellido es obligatorio.';
   })());
-  chequear('sin teléfono se rechaza con "obligatorio", no con el de los dígitos', (() => {
-    const r = validar(esquemaDatosBienvenida, { ...base, telefono: '' });
+  chequear('sin teléfono se rechaza con "obligatorio", no con el de formato', (() => {
+    const r = validar(esquemaDatosBienvenida, { ...base, telefono: tel('') });
     return !r.ok && r.errores.telefono === 'El teléfono es obligatorio.';
   })());
-  chequear('teléfono corto: la MISMA regla de dígitos que Mi cuenta',
-    !validar(esquemaDatosBienvenida, { ...base, telefono: '1234567' }).ok
-    && !validar(esquemaPerfil, { ...base, telefono: '1234567' }).ok);
-  chequear('el teléfono se guarda tal cual se tipeó', (() => {
+  chequear('teléfono incompleto: la MISMA regla que Mi cuenta',
+    !validar(esquemaDatosBienvenida, { ...base, telefono: tel('1234567') }).ok
+    && !validar(esquemaPerfil, { ...base, telefono: tel('1234567') }).ok);
+  chequear('el teléfono se guarda en formato internacional', (() => {
     const r = validar(esquemaDatosBienvenida, base);
-    return r.ok && r.datos.telefono === '11 5555-5555';
+    return r.ok && r.datos.telefono === '+54 9 2345 12 3456';
   })());
 }
 

@@ -72,6 +72,7 @@ scripts/
   verificar-errores.ts       # ejercita src/errores.ts (ver Comandos)
   verificar-bienvenida.ts    # ejercita src/bienvenida.ts (ver Comandos)
   verificar-contraste.ts     # contraste WCAG de la paleta de src/theme.ts
+  verificar-telefono.ts      # ejercita src/telefono.ts (ver Comandos)
   verificar-codigo-campo.ts  # ejercita src/codigoCampo.ts + esAdminDelCampo() y
                              # puedeEditarLabor() (ver Comandos)
   pruebas-codigo-campo.sql   # pruebas de la 023 CONTRA LA BASE: un DO que termina
@@ -168,6 +169,11 @@ src/
   bienvenida.ts      # guía del usuario NUEVO — PURO. Qué renglones lleva el
                      # "¿Qué querés hacer?" de Inicio, cuándo se apaga y si
                      # al paso 1 de la bienvenida le falta algo que pedir
+  telefono.ts        # teléfono de la persona — PURO (libphonenumber-js, portado de
+                     # RodeoControl). País + número mientras se escribe; se
+                     # guarda SIEMPRE internacional ("+54 9 2345 12 3456")
+  banderas.ts        # URLs de las banderas SVG (country-flag-icons). Aparte de
+                     # telefono.ts porque usa import.meta.glob y los scripts no
   pago.ts            # CBU, alias, WhatsApp y mail de soporte — fuente única
   iconoRol.ts        # ICONO_ROL: un ícono por rol (edificio = campo propio). Fuera
                      # de types.ts porque los íconos arrastran React a los scripts
@@ -390,6 +396,7 @@ establecimiento sino del usuario y sobrevive a propósito.
 - **Sanidad vencida:** se DERIVA del historial de `eventos` (`VACUNACION` / `DESPARASITACION`), no de la agenda — la agenda muestra lo que alguien se acordó de cargar; esto muestra lo que nadie se acordó. Lógica pura en `sanidad.ts`. **Nunca contar "sin registro" como "vencida"**: un campo que recién empieza no tiene historial y decirle que tiene 80 prácticas vencidas es falso. Los dos estados se muestran por separado y, si nadie tiene nada cargado, el título es "Sin historial sanitario" (neutro), no "Sanidad al día" (verde).
 - **Plazos de sanidad — SUPUESTO A CONFIRMAR:** `PLAZOS_SANIDAD` en `sanidad.ts` (vacunación 365 días, desparasitación 120). Elegidos hacia el extremo largo del rango a propósito: una lista que grita todos los días se deja de mirar. Varía por establecimiento y por vacuna; el día que se vuelva configurable por campo, esa constante es lo que se reemplaza.
 - **Perfil del usuario (nombre, apellido, teléfono): en `user_metadata`, no en una tabla.** Se escribe con `supabase.auth.updateUser({ data })` desde `useAuth`, así que no necesita migración, ni RLS, ni un `select` extra al entrar — y sólo el dueño de la sesión puede tocar el suyo. `updateUser` dispara `USER_UPDATED`, que el `onAuthStateChange` de `useAuth` ya escucha: el nombre del header se actualiza solo. **`PerfilUsuario.nombre` no es `campo_miembros.apodo`**: aquél es global (cómo se llama la persona en toda la app), el apodo es por campo.
+- **El teléfono se carga con `components/CampoTelefono.tsx` y es OBLIGATORIO en la bienvenida Y en Mi cuenta** (05/12/2026, copiado de RodeoControl). Dos partes: el **país** (bandera SVG + prefijo, con buscador; arranca en el del aparato por la zona horaria) y el **número sin prefijo**, que sólo acepta dígitos y se agrupa mientras se escribe. En Argentina el 0, el 15 y el 9 tipeados por costumbre se limpian y se guarda como **celular** (`+54 9 …`): el contacto real es por WhatsApp. **Se guarda en formato internacional**, nunca "tal cual se tipeó" como antes: así cualquier teléfono sirve para un `tel:` o un `wa.me` sin adivinar de qué país es (`telefonoInternacional()`). Qué número es válido lo decide `libphonenumber-js` para ese país (`telefonoParaGuardar()`, dentro de `telefonoObligatorio` de `validaciones.ts`), no una cuenta de dígitos. Los guardados viejos de texto libre se leen como argentinos; uno que no se entiende hace que la bienvenida vuelva a pedirlo (`faltanDatosPersonales()`).
 - **En pantalla el usuario se nombra con `nombreParaMostrar()` de `formato.ts`**, que cae al email mientras no haya cargado su nombre — nunca dejar un saludo hablándole a un espacio en blanco. La única excepción es el saludo de Inicio, que prefiere "Buen día" pelado antes que "Buen día, tomas@ejemplo.com".
 - **La contraseña se cambia SIEMPRE por mail**, nunca con un campo "contraseña actual": `enviarResetPassword()` manda el link y `NuevaPasswordView` lo recibe. Ese aterrizaje **no es opcional** — el link deja una sesión abierta igual que un login normal, así que sin la pantalla el usuario cae en el dashboard y nunca cambia nada. Se detecta por el evento `PASSWORD_RECOVERY` **y** por `type=recovery` en el hash de la URL: el cliente de Supabase procesa la URL al construirse, antes de que el hook llegue a suscribirse, así que el evento solo se puede perder.
 - ⚠️ **Config de Supabase (Gero, una sola vez):** las *Redirect URLs* de Auth tienen que incluir `http://localhost:5173` y el dominio de producción. Si no están, el link del mail de recuperación rebota y el usuario queda a pie. Es configuración del dashboard, no una migración.
@@ -399,7 +406,7 @@ establecimiento sino del usuario y sobrevive a propósito.
 ## Bienvenida y guía del usuario nuevo (adaptado de RodeoControl, 27/11/2026)
 
 - **Sin ningún campo, App muestra `BienvenidaView`**: tres pantallas —**tus datos** (nombre, apellido, teléfono) → **tu campo** (nombre y RENSPA) → **qué tiene la app**—. Reemplazó a `CrearEstablecimientoView`. **El gate es el dato** (`establecimientos.length === 0`), nunca un flag: no se puede saltear ni reaparece en otro aparato.
-- **Los datos personales siguen en `user_metadata`** (`actualizarPerfil`), no en una tabla: no hizo falta migración. En la bienvenida **los tres son obligatorios** (`esquemaDatosBienvenida`): quien crea la cuenta es el dueño, el que paga y al que hay que poder contactar. En Mi cuenta siguen opcionales salvo el nombre — ahí se corrige, no se da de alta. El teléfono usa la MISMA regla de dígitos en los dos esquemas.
+- **Los datos personales siguen en `user_metadata`** (`actualizarPerfil`), no en una tabla: no hizo falta migración. En la bienvenida **los tres son obligatorios** (`esquemaDatosBienvenida`): quien crea la cuenta es el dueño, el que paga y al que hay que poder contactar. En Mi cuenta el apellido es opcional, pero **el nombre y el teléfono no**: si Mi cuenta dejara borrar el teléfono, deshacería lo que pidió la bienvenida. Los dos esquemas usan el MISMO `telefonoObligatorio`.
 - **Quien ya cargó sus datos arranca en el paso del campo** (`faltanDatosPersonales()`); "Volver a mis datos" sigue a mano. Los pasos 1 y 2 tienen **"Cerrar sesión"**: sin campo no hay app, y quedar trabado con la cuenta equivocada es peor que no tener guía.
 - **El campo se crea al terminar el paso 2, pero App se entera recién al salir del 3** (`onTerminar`): es lo que mantiene montada la pantalla 3. El 3 no elige nada: es un pantallazo con los nombres EXACTOS del menú.
 - **Lo que se hace primero vive en Inicio: la tarjeta "¿Qué querés hacer?"** (`GuiaPrimerosPasos` + `src/bienvenida.ts`). Renglones: cargar un animal · crear un potrero · anotar una tarea · registrar un evento a varios · armar un lote · mirar mi plan. **Sólo los pendientes**, cada uno se va cuando el dato existe. **Sólo al dueño.** Se apaga sola con el campo armado o a los **20 eventos** (`ACTIVIDAD_PARA_OCULTAR`). "Mirar mi plan" es el único con marca por dispositivo (`cd_guia_plan_visto`), y con el campo armado se ignora — si no, quedaría una guía de un solo renglón en el aparato nuevo.
@@ -607,6 +614,7 @@ estructuralmente imposible, no "improbable". Si alguna vez hace falta, va con
   npx esbuild scripts/verificar-agenda.ts       --bundle --platform=node --format=esm --outfile=tmp.mjs && node tmp.mjs
   npx esbuild scripts/verificar-errores.ts      --bundle --platform=node --format=esm --outfile=tmp.mjs && node tmp.mjs
   npx esbuild scripts/verificar-bienvenida.ts   --bundle --platform=node --format=esm --outfile=tmp.mjs && node tmp.mjs
+  npx esbuild scripts/verificar-telefono.ts     --bundle --platform=node --format=esm --outfile=tmp.mjs && node tmp.mjs
   npx esbuild scripts/verificar-codigo-campo.ts --bundle --platform=node --format=esm --outfile=tmp.mjs && node tmp.mjs
   npx esbuild scripts/verificar-contraste.ts    --bundle --platform=node --format=esm --outfile=tmp.mjs && node tmp.mjs
   ```

@@ -21,11 +21,11 @@ import {
   IconHorse,
   IconKey,
   IconMap,
-  IconPhone,
   IconReportAnalytics,
   IconUser,
   IconUsersGroup,
 } from '@tabler/icons-react';
+import CampoTelefono from '../components/CampoTelefono';
 import CamposEstablecimiento from '../components/CamposEstablecimiento';
 import EntrarConCodigo from '../components/EntrarConCodigo';
 import type { FormEstablecimiento } from '../components/CamposEstablecimiento';
@@ -33,6 +33,8 @@ import LogoCabalData from '../components/LogoCabalData';
 import { useEstablecimientos } from '../hooks/useEstablecimientos';
 import { faltanDatosPersonales } from '../bienvenida';
 import { mensajeDeError } from '../errores';
+import { leerTelefonoGuardado, paisDelAparato } from '../telefono';
+import type { TelefonoEntrada } from '../telefono';
 import { LIENZO } from '../theme';
 import { esquemaDatosBienvenida, esquemaEstablecimiento, sinError, validar } from '../validaciones';
 import type { ErroresCampo } from '../validaciones';
@@ -108,8 +110,12 @@ function BienvenidaView({ userId, perfil, actualizarPerfil, signOut, onTerminar,
   const [datos, setDatos] = useState({
     nombre: perfil.nombre ?? '',
     apellido: perfil.apellido ?? '',
-    telefono: perfil.telefono ?? '',
   });
+  // Aparte de `datos`: es un par país + número, no un texto. El país arranca
+  // en el del aparato si todavía no hay nada cargado.
+  const [telefono, setTelefono] = useState<TelefonoEntrada>(
+    () => leerTelefonoGuardado(perfil.telefono, paisDelAparato()),
+  );
   const [campo, setCampo] = useState<FormEstablecimiento>({ nombre: '', renspa: '' });
   const [nombreCampo, setNombreCampo] = useState('');
   const [errores, setErrores] = useState<ErroresCampo>({});
@@ -124,7 +130,7 @@ function BienvenidaView({ userId, perfil, actualizarPerfil, signOut, onTerminar,
   };
 
   const guardarDatos = async () => {
-    const r = validar(esquemaDatosBienvenida, datos);
+    const r = validar(esquemaDatosBienvenida, { ...datos, telefono });
     if (!r.ok) {
       setErrores(r.errores);
       return;
@@ -232,18 +238,13 @@ function BienvenidaView({ userId, perfil, actualizarPerfil, signOut, onTerminar,
                   error={errores.apellido}
                   required
                 />
-                <TextInput
+                <CampoTelefono
                   size="lg"
-                  type="tel"
-                  inputMode="tel"
-                  label="Teléfono"
-                  autoComplete="tel"
-                  placeholder="11 5555-5555"
-                  description="Con característica. Escribilo como quieras: con espacios, guiones o sin nada."
-                  inputWrapperOrder={['label', 'input', 'description', 'error']}
-                  leftSection={<IconPhone size={20} stroke={1.6} />}
-                  value={datos.telefono}
-                  onChange={editar('telefono')}
+                  value={telefono}
+                  onChange={(t) => {
+                    setTelefono(t);
+                    setErrores((prev) => sinError(prev, 'telefono'));
+                  }}
                   error={errores.telefono}
                   required
                 />

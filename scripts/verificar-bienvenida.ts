@@ -60,6 +60,10 @@ chequear('sin teléfono: falta', faltanDatosPersonales({ ...completo, telefono: 
 chequear('sin apellido: falta', faltanDatosPersonales({ ...completo, apellido: null }));
 chequear('teléfono de 6 dígitos (cargado viejo en Mi cuenta): falta',
   faltanDatosPersonales({ ...completo, telefono: '555-555' }));
+chequear('teléfono guardado en formato internacional: no falta',
+  !faltanDatosPersonales({ ...completo, telefono: '+54 9 2345 12 3456' }));
+chequear('teléfono de otro país: no falta',
+  !faltanDatosPersonales({ ...completo, telefono: '+598 99 123 456' }));
 
 console.log(fallos === 0 ? '\nTodo OK\n' : `\n${fallos} FALLA(S)\n`);
 if (fallos > 0) process.exit(1);

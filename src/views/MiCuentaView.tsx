@@ -18,7 +18,10 @@ import { useDisclosure } from '@mantine/hooks';
 import { notifications } from '@mantine/notifications';
 import { IconAt, IconKey, IconPencil } from '@tabler/icons-react';
 import AvatarUsuario from '../components/AvatarUsuario';
+import CampoTelefono from '../components/CampoTelefono';
 import { nombreParaMostrar } from '../formato';
+import { leerTelefonoGuardado, paisDelAparato } from '../telefono';
+import type { TelefonoEntrada } from '../telefono';
 import {
   esquemaEmailNuevo,
   esquemaPerfil,
@@ -83,7 +86,9 @@ function MiCuentaView({
   const [editando, { open: abrirEditar, close: cerrarEditar }] = useDisclosure(false);
   const [cambiandoEmail, { open: abrirEmail, close: cerrarEmail }] = useDisclosure(false);
 
-  const [form, setForm] = useState({ nombre: '', apellido: '', telefono: '' });
+  const [form, setForm] = useState({ nombre: '', apellido: '' });
+  // País + número, no un texto: va aparte de `form` (`CampoTelefono`).
+  const [telefono, setTelefono] = useState<TelefonoEntrada>(() => leerTelefonoGuardado(null, paisDelAparato()));
   const [emailNuevo, setEmailNuevo] = useState('');
   const [errores, setErrores] = useState<ErroresCampo>({});
   const [guardando, setGuardando] = useState(false);
@@ -121,14 +126,14 @@ function MiCuentaView({
     setForm({
       nombre: perfil.nombre ?? '',
       apellido: perfil.apellido ?? '',
-      telefono: perfil.telefono ?? '',
     });
+    setTelefono(leerTelefonoGuardado(perfil.telefono, paisDelAparato()));
     setErrores({});
     abrirEditar();
   };
 
   const guardarPerfil = async () => {
-    const r = validar(esquemaPerfil, form);
+    const r = validar(esquemaPerfil, { ...form, telefono });
     if (!r.ok) {
       setErrores(r.errores);
       notifications.show({
@@ -304,6 +309,7 @@ function MiCuentaView({
             value={form.nombre}
             onChange={editar('nombre')}
             error={errores.nombre}
+            required
           />
           <TextInput
             label="Apellido"
@@ -312,13 +318,14 @@ function MiCuentaView({
             onChange={editar('apellido')}
             error={errores.apellido}
           />
-          <TextInput
-            label="Teléfono"
-            placeholder="+54 9 11 5555-5555"
-            inputMode="tel"
-            value={form.telefono}
-            onChange={editar('telefono')}
+          <CampoTelefono
+            value={telefono}
+            onChange={(t) => {
+              setTelefono(t);
+              setErrores((prev) => sinError(prev, 'telefono'));
+            }}
             error={errores.telefono}
+            required
           />
 
           <Group justify="flex-end" mt="xs">

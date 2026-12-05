@@ -12,6 +12,8 @@
 import { z } from 'zod';
 import { normalizarTexto, soloDigitos } from './formato';
 import { CALIFICACIONES, PELAJES, esCaballoActivo } from './types';
+import { telefonoParaGuardar } from './telefono';
+import type { TelefonoEntrada } from './telefono';
 import type {
   ActividadLabor,
   CategoriaCaballo,
@@ -602,62 +604,61 @@ export const esquemaCredenciales = z.object({
 // ---------------------------------------------------------------------------
 
 /**
- * Teléfono de contacto.
+ * Teléfono de contacto — OBLIGATORIO en la bienvenida y en Mi cuenta.
  *
- * Se valida por CANTIDAD de dígitos y no por formato: en el campo cada uno lo
- * escribe como quiere (`+54 9 11 5555-5555`, `011 15 5555 5555`, `1155555555`)
- * y rechazar una variante legítima traba a alguien que sólo quería dejar su
- * número. El rango cubre desde un fijo del interior sin característica hasta
- * un internacional completo.
+ * Llega como `TelefonoEntrada` (país + número, `components/CampoTelefono`) y
+ * sale como TEXTO en formato internacional (`+54 9 2345 12 3456`), que es lo
+ * que va a `user_metadata.telefono`. La regla de qué número es válido es la
+ * de `libphonenumber-js` para ese país, vía `telefonoParaGuardar()` de
+ * `telefono.ts`: contar dígitos dejaba pasar números que no existen y
+ * guardaba el mismo número escrito de cinco formas.
  *
- * A diferencia del microchip, se guarda **tal cual lo tipeó**: los espacios y
- * guiones son lo que lo hace legible de un vistazo, y acá no hay control de
- * duplicados que dependa de que dos números se escriban igual.
+ * Es obligatorio en los DOS lados (decisión de Gero, 05/12/2026): quien usa la
+ * app es alguien a quien hay que poder llamar o escribir por WhatsApp por el
+ * plan o por soporte, y un Mi cuenta que deja borrarlo deshace lo que pidió la
+ * bienvenida. Con la misma regla en los dos, un número aceptado al entrar no
+ * puede rebotar al editarlo.
  */
-export const TELEFONO_MIN_DIGITOS = 8;
-const TELEFONO_MAX_DIGITOS = 15;
-
-const telefonoOpcional = z.string().trim()
-  .max(30, 'Máximo 30 caracteres.')
-  .transform((v) => (v === '' ? null : v))
-  .refine(
-    (v) => {
-      if (v === null) return true;
-      const digitos = soloDigitos(v).length;
-      return digitos >= TELEFONO_MIN_DIGITOS && digitos <= TELEFONO_MAX_DIGITOS;
-    },
-    `El teléfono tiene que tener entre ${TELEFONO_MIN_DIGITOS} y ${TELEFONO_MAX_DIGITOS} números.`,
-  );
+const telefonoObligatorio = z
+  .object({ pais: z.string(), numero: z.string() })
+  .transform((e, ctx) => {
+    if (soloDigitos(e.numero) === '') {
+      ctx.addIssue({ code: 'custom', message: 'El teléfono es obligatorio.' });
+      return z.NEVER;
+    }
+    const r = telefonoParaGuardar(e as TelefonoEntrada);
+    if (!r.ok) {
+      ctx.addIssue({ code: 'custom', message: r.motivo });
+      return z.NEVER;
+    }
+    return r.valor;
+  });
 
 /**
  * Datos personales de "Mi cuenta".
  *
- * Sólo el nombre es obligatorio: es lo que se ve en el header y en el saludo
- * de Inicio, así que guardarlo vacío deja la app hablándole a nadie. El
- * apellido no —hay quien usa uno solo— y el teléfono tampoco: pedirlo para
- * poder guardar el nombre sería cobrarle un dato que no vino a dar.
+ * El nombre es obligatorio (es lo que se ve en el header y en el saludo de
+ * Inicio) y el teléfono también (ver arriba). El apellido no —hay quien usa
+ * uno solo—.
  */
 export const esquemaPerfil = z.object({
   nombre: textoObligatorio('El nombre es obligatorio.', 60),
   apellido: textoOpcional(60),
-  telefono: telefonoOpcional,
+  telefono: telefonoObligatorio,
 });
 
 /**
  * Datos personales del PRIMER ingreso (paso 1 de la bienvenida).
  *
- * Mismos tres campos que `esquemaPerfil`, pero acá los tres son obligatorios:
- * quien crea una cuenta es el DUEÑO, el que paga y al que hay que poder
- * contactar por el plan o por soporte, y es el único momento en que se le
- * puede pedir sin interrumpirlo en el medio de un trabajo. Mi cuenta sigue
- * aflojándolos a propósito: ahí se corrige un dato, no se da de alta a nadie.
- * El teléfono pasa por la MISMA regla de dígitos que en Mi cuenta: con dos
- * reglas, un número aceptado al entrar podía rebotar al editarlo.
+ * Mismos tres campos que `esquemaPerfil`, pero acá además el apellido es
+ * obligatorio: quien crea una cuenta es el DUEÑO, el que paga y al que hay que
+ * poder contactar, y es el único momento en que se le puede pedir sin
+ * interrumpirlo en el medio de un trabajo. El teléfono es el MISMO validador.
  */
 export const esquemaDatosBienvenida = z.object({
   nombre: textoObligatorio('Tu nombre es obligatorio.', 60),
   apellido: textoObligatorio('Tu apellido es obligatorio.', 60),
-  telefono: z.string().trim().min(1, 'El teléfono es obligatorio.').pipe(telefonoOpcional),
+  telefono: telefonoObligatorio,
 });
 
 /**

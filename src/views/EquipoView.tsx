@@ -36,7 +36,8 @@ import { useEquipo } from '../hooks/useEquipo';
 import {
   DIGITOS_CODIGO_CAMPO, HORAS_CODIGO_CAMPO, formatearCodigoCampo, linkWhatsAppCodigoCampo, venceCodigoCampo,
 } from '../codigoCampo';
-import { DESCRIPCION_ROL, LABEL_ROL, fechaArgentina } from '../formato';
+import { DESCRIPCION_ROL, LABEL_ROL, fechaArgentina, soloDigitos } from '../formato';
+import { telefonoInternacional } from '../telefono';
 import { ROLES_MIEMBRO, colorRol } from '../types';
 import type { MiembroCampo, RolMiembro } from '../types';
 
@@ -374,8 +375,12 @@ export default function EquipoView({ campoId, nombreCampo }: Props) {
                 </Group>
                 <Text size="sm" c="gray.7">{DESCRIPCION_ROL[persona.rol]}</Text>
                 <Anchor href={`mailto:${persona.email}`} size="sm">{persona.email}</Anchor>
+                {/* El `tel:` lleva el número internacional sin espacios: los
+                    guardados antes de la caja de país eran texto libre. */}
                 {persona.telefono && (
-                  <Anchor href={`tel:${persona.telefono}`} size="sm">{persona.telefono}</Anchor>
+                  <Anchor href={`tel:${telefonoInternacional(persona.telefono) ?? soloDigitos(persona.telefono)}`} size="sm">
+                    {persona.telefono}
+                  </Anchor>
                 )}
               </Stack>
 
