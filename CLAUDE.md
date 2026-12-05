@@ -42,7 +42,9 @@ supabase/
                      # 019 lotes (grupos de manejo) + caballos.lote_id,
                      # 020 pelaje NOMENCLADO + datos propios del origen
                      #     (centro, pelaje de la receptora, observaciones),
-                     # 021 categorías REPRODUCCION y PASEO
+                     # 021 categorías REPRODUCCION y PASEO,
+                     # 022 catálogo de planes + cupo TOTAL de la cuenta
+                     #     (RPC cupo_caballos)
 scripts/
   verificar-busqueda.ts      # ejercita src/busqueda.ts (ver Comandos)
   verificar-informes.ts      # ejercita src/informes.ts (ver Comandos)
@@ -106,6 +108,7 @@ src/
     useSuscripcion.ts      # suscripcion (la del DUEÑO del campo activo), planes,
                            # cargarSuscripcion(ownerUserId), cargarPlanes()
                            # verificarLimite(establecimientoId) → { permitido, limite, actual }
+                           #   (RPC cupo_caballos: TOTAL de los campos del dueño)
                            # verificarLimiteEstablecimientos(userId) → mismo shape,
                            # contra los campos PROPIOS del usuario
   views/             # una vista por sección del navbar
@@ -201,8 +204,9 @@ true si el usuario es dueño del establecimiento o miembro en `campo_miembros`.
 | `campo_miembros` | rol (VETERINARIO/CUIDADOR), apodo, invitado_por; UNIQUE(establecimiento, user) | establecimiento_id, user_id |
 | `campo_invitaciones` | rol, token único, usado, expires_at (7 días) | establecimiento_id, creado_por |
 
-RPCs (SECURITY DEFINER): `aceptar_invitacion(p_token)`, `obtener_miembros_campo(p_campo_id)`
-y `eliminar_establecimiento(p_establecimiento_id)`.
+RPCs (SECURITY DEFINER): `aceptar_invitacion(p_token)`, `obtener_miembros_campo(p_campo_id)`,
+`eliminar_establecimiento(p_establecimiento_id)` y `cupo_caballos(p_establecimiento_id)`
+(migración 022: límite + animales activos de TODOS los campos del dueño).
 
 Funciones de suscripción (migración 007): `hoy_argentina()` —usar SIEMPRE en vez de
 `CURRENT_DATE`, el servidor está en UTC y adelanta el día hasta 3 horas—,
@@ -350,6 +354,9 @@ establecimiento sino del usuario y sobrevive a propósito.
 - **La librería de Excel es `write-excel-file`, NO `xlsx` (SheetJS).** La versión de SheetJS publicada en npm quedó congelada con vulnerabilidades conocidas y los arreglos sólo salen por su CDN propio. Se importa por `write-excel-file/browser` —el build de Node escribe al disco y el de navegador devuelve un objeto con `toFile()`— y va con `import()` dinámico como jsPDF: queda en su propio chunk de ~14 KB gzip.
 - **Suscripción:** el DUEÑO del establecimiento paga; veterinarios y cuidadores acceden por invitación bajo la suscripción del dueño. `useSuscripcion().verificarLimite(establecimientoId)` consulta contra el `user_id` del dueño del campo, no del usuario logueado, y devuelve `{ permitido, limite, actual }`.
 - **Límites de suscripción:** verificar `limite_caballos` / `limite_establecimientos` ANTES de crear, con `verificarLimite`.
+- **`limite_caballos` es el TOTAL de la cuenta, no POR establecimiento** (migración 022, decisión de Gero del 05/12/2026, que revierte la del 13/08). Los planes se venden por tamaño de hacienda: un Pro de 100 animales y 3 campos admite 100 **entre los tres**. Con la regla anterior admitía 300 por el precio de 100. **El conteo lo hace la RPC `cupo_caballos`, nunca una query del cliente**: un veterinario invitado a uno solo de los campos del dueño no ve los otros por RLS, y contando desde el navegador le daría un total más bajo que el real. La usan el alta, Mi Plan y la campana — los tres tienen que decir el mismo número. "Activo" adentro de la función es el espejo de `ESTADOS_INACTIVOS`: si se agrega un estado allá, va también acá. Si la RPC falla, el alta **no se bloquea** (mismo criterio que `verificarLimiteEstablecimientos`).
+- **El catálogo (migración 022): Básico $60.000 (50 animales · 1 campo) · Pro $80.000 (100 · 3) · Profesional $150.000 (300 · 7)**, por mes. Las suscripciones que ya existían **no se tocaron** al cargarlo (pedido de Gero): conservan sus límites aunque no coincidan con ningún plan. Un cambio de precio se hace en la tabla, nunca en el código.
+- **Mi Plan muestra el catálogo como una grilla de FILAS dentro de la columna del medio**, no como tarjetas grandes de precio: tiene que seguir entrando en pantalla sin scrollear. El titular toca un plan y el botón de WhatsApp pasa a decir "Pedir el plan Pro", con el mensaje que lleva **el precio escrito** (`mensajePedidoPlan()`): es lo que se contrasta contra la transferencia. Hasta que toque uno, el elegido se DERIVA —el que tiene si está en el catálogo, si no el más chico que le alcanza (`planQueAlcanza()`)—. Un plan que no alcanza para lo que ya hay cargado se dice con texto ("Te queda chico: hoy tenés 80 animales en 2 campos"), no se esconde. El invitado ve los planes sin poder elegir. La activación sigue siendo a mano: el circuito de comprobante + aprobación es la etapa 2 de TAREAS.md.
 - **`suscripciones` es de SÓLO LECTURA para el cliente** (migración 007). No tiene policy de INSERT, UPDATE ni DELETE, y los GRANT de escritura están revocados —TRUNCATE incluido, que no pasa por RLS—. La fila la crea un trigger sobre `auth.users` al registrarse y la escribirá la futura RPC de aprobación de pagos, ambas SECURITY DEFINER. **Nunca volver a agregarle una policy de escritura**: con la clave publishable en el bundle, un UPDATE propio alcanza para que cualquiera se regale límites y vencimiento desde la consola del navegador, y todo el cobro deja de significar nada. Cambiar un límite a mano se hace desde el dashboard, que usa service_role y no pasa por RLS.
 - **El acceso lo gobierna la suscripción del DUEÑO del campo activo, no la del usuario logueado.** Es lo que permite que un veterinario invitado a un campo al día trabaje normalmente aunque su propio campo esté vencido, y que cambiar de campo en el selector cambie el estado de bloqueo. `cargarSuscripcion` recibe el `user_id` del dueño, nunca el de la sesión.
 - **El día del vencimiento TODAVÍA cuenta como vigente.** A quien pagó hasta el 30 se le corta el 31, no el 30 a la mañana. La regla vive en `estaVencida()` de `suscripcion.ts` y en `suscripcion_estado_derivado(date)` en la base: **son espejo y tienen que decir lo mismo el mismo día**. Hay un chequeo específico de ese borde en el script.

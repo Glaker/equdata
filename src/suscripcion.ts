@@ -9,6 +9,8 @@
 // día del vencimiento, el día anterior y el siguiente sin tocar el reloj del
 // sistema, que es justo donde estos cálculos se rompen.
 import dayjs from 'dayjs';
+import { formatoARS } from './formato';
+import type { Plan } from './types';
 
 /**
  * Cuántos días antes del vencimiento se empieza a avisar.
@@ -140,4 +142,63 @@ export function usoDelPlan(actual: number, limite: number): UsoDelPlan {
   }
   const porcentaje = Math.min(100, Math.round((actual / limite) * 100));
   return { actual, limite, porcentaje, alLimite: actual >= limite };
+}
+
+// ---------------------------------------------------------------------------
+// Catálogo de planes
+// ---------------------------------------------------------------------------
+
+/** "Hasta 100 animales · 3 establecimientos". Los dos límites, siempre juntos. */
+export function textoLimitesPlan(plan: Plan): string {
+  const campos = plan.limite_establecimientos === 1
+    ? '1 establecimiento'
+    : `${plan.limite_establecimientos} establecimientos`;
+  return `Hasta ${plan.limite_caballos} animales · ${campos}`;
+}
+
+/**
+ * Si el plan alcanza para lo que la cuenta ya tiene cargado. Con `<=` y no `<`:
+ * un campo con exactamente 50 animales entra en un plan de 50 — lo que no
+ * puede es cargar el 51.
+ *
+ * `animales` es el TOTAL de la cuenta (migración 022), no el del campo activo.
+ */
+export function planAlcanza(plan: Plan, animales: number, campos: number): boolean {
+  return animales <= plan.limite_caballos && campos <= plan.limite_establecimientos;
+}
+
+/**
+ * El plan más chico que alcanza para lo que ya hay, en el orden del catálogo.
+ * `null` si ninguno alcanza: es un caso a hablar, no a resolver eligiendo el
+ * más grande como si alcanzara.
+ */
+export function planQueAlcanza(
+  planes: Plan[],
+  animales: number,
+  campos: number,
+): Plan | null {
+  const ordenados = [...planes].sort((a, b) => a.orden - b.orden);
+  return ordenados.find((p) => planAlcanza(p, animales, campos)) ?? null;
+}
+
+/**
+ * Cómo se lee en pantalla el plan de una suscripción: el título del catálogo si
+ * está ahí ("Básico"), y si no el nombre guardado tal cual (PRUEBA y los planes
+ * cargados a mano antes del catálogo no tienen título).
+ */
+export function tituloDePlan(planes: Plan[], nombre: string): string {
+  return planes.find((p) => p.nombre === nombre)?.titulo ?? nombre;
+}
+
+/**
+ * El mensaje de WhatsApp/mail para pedir un plan. Lleva el precio escrito: es
+ * lo que el que lo recibe tiene que contrastar contra la transferencia, y un
+ * pedido sin monto obliga a ir a buscarlo.
+ */
+export function mensajePedidoPlan(
+  plan: Plan,
+  nombreCampo: string,
+  userId: string,
+): string {
+  return `Hola! Quiero contratar el plan ${plan.titulo} de CabalData (${formatoARS(plan.precio_mensual)} por mes). Mi campo es "${nombreCampo}" y mi ID de cuenta es ${userId.substring(0, 8)}.`;
 }

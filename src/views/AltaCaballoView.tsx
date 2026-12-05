@@ -46,8 +46,8 @@ function AltaCaballoView({ campoId, onVolver, onCreado }: Props) {
     if (!permitido) {
       setCupo({ permitido, limite, actual });
       notifications.show({
-        title: 'Este establecimiento llegó a su límite',
-        message: `Tu plan permite ${limite} animales activos por establecimiento.`,
+        title: 'El plan llegó a su límite de animales',
+        message: `El plan permite ${limite} animales activos entre todos los campos del dueño.`,
         color: 'orange',
         autoClose: 8000,
       });
@@ -134,12 +134,14 @@ function AltaCaballoView({ campoId, onVolver, onCreado }: Props) {
         >
           <Group gap="sm" mb="xs" wrap="nowrap">
             <IconAlertTriangle size={24} color="var(--mantine-color-orange-6)" />
-            <Title order={4}>Este establecimiento llegó a su límite</Title>
+            <Title order={4}>El plan llegó a su límite de animales</Title>
           </Group>
+          {/* El cupo es el TOTAL de la cuenta (migración 022): decir "entre
+              todos los campos" explica por qué no deja cargar en un campo que
+              tiene pocos animales. */}
           <Text c="gray.7">
-            Tu plan permite {cupo.limite} animales activos por establecimiento y
-            este ya tiene {cupo.actual}. El límite es de cada establecimiento por
-            separado: tener lugar en otro campo no libera cupo en este.
+            El plan permite {cupo.limite} animales activos entre todos los
+            campos del dueño, y ya hay {cupo.actual} cargados.
           </Text>
           <Text c="gray.7" mt="sm">
             Los animales vendidos o muertos no ocupan lugar, así que dar de baja

@@ -53,7 +53,10 @@ tienen que acomodar el disenio de la pagina en pc y movil.
 > Claude.ai antes de asignarlas, no arrancar directo en Claude Code.
 > Reemplaza a la vieja sección "despues, ahora es inutil".
 
-#### 1. Fix: límite de caballos por establecimiento — HECHO (2026-08-13)
+#### 1. Fix: límite de caballos por establecimiento — HECHO (2026-08-13), REVERTIDO (2026-12-05)
+- **05/12/2026: el cupo pasó a ser el TOTAL de la cuenta** (migración 022,
+  RPC `cupo_caballos`), al definirse los planes por tamaño de hacienda. Lo de
+  abajo queda como historia.
 - **Decisión tomada:** `limite_caballos` es POR ESTABLECIMIENTO, no
   la suma entre campos. Un plan de 3 campos × 50 admite 150 en
   total pero 50 en cada uno. No era un bug: era lo correcto.
@@ -66,7 +69,13 @@ tienen que acomodar el disenio de la pagina en pc y movil.
   enforcement real (trigger `BEFORE INSERT`) va con el punto 2,
   cuando el límite tenga plata atrás.
 
-#### 2. Sistema de planes y cobro real — ETAPA 1 HECHA (2026-08-14), ETAPA 2 EN PAUSA
+#### 2. Sistema de planes y cobro real — ETAPA 1 HECHA (2026-08-14), PLANES CARGADOS (2026-12-05)
+**05/12/2026: los planes están definidos y cargados** (migración 022): Básico
+$60.000 (50 · 1 campo), Pro $80.000 (100 · 3), Profesional $150.000 (300 · 7).
+Mi Plan ya muestra la grilla y el pedido sale por WhatsApp/mail con el precio;
+la activación sigue a mano. El punto 1 de la etapa 2 está hecho; siguen el 2,
+el 3 y el 4.
+
 **Etapa 1 HECHA y pusheada (14/08/2026).** Ver HECHO.md. Quedó la base: el plan
 se vence de verdad, el bloqueo por campo funciona según el dueño, `suscripciones`
 es de sólo lectura para el cliente (antes cualquiera se regalaba límites desde la
@@ -91,7 +100,7 @@ bloqueante** para empezar a facturar — se puede portar el circuito de
 RodeoControl tal cual y dejar la pasarela para más adelante.
 
 **Etapa 2 — lo que falta, para cuando se retome (en orden):**
-1. **Definir los planes** — *pospuesto, ver el recuadro de arriba*: cuántos, con
+1. ~~**Definir los planes**~~ — HECHO 05/12/2026 (ver arriba). Original: cuántos, con
    qué límites y a qué precio. Sigue siendo el primer paso de esta etapa (sin
    precio no hay monto que transferir), pero ya no es lo próximo del proyecto.
    Cargarlos en la tabla `planes` (hoy vacía a propósito).

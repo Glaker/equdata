@@ -1,7 +1,6 @@
 import { useCallback, useState } from 'react';
 import { notifications } from '@mantine/notifications';
 import { supabase } from '../supabase';
-import { ESTADOS_INACTIVOS } from '../types';
 import type { Plan, Suscripcion } from '../types';
 
 export interface LimiteResultado {
@@ -18,18 +17,15 @@ export interface LimiteResultado {
 const LIMITE_ESTABLECIMIENTOS_DEFAULT = 1;
 const LIMITE_CABALLOS_DEFAULT = 20;
 
-// Lista negada para el count: no se puede llamar a `esCaballoActivo()` dentro
-// de una query, así que se arma el filtro desde la misma constante de types.ts
-// para no tener dos definiciones de "activo" que puedan separarse.
-const FILTRO_INACTIVOS = `(${ESTADOS_INACTIVOS.join(',')})`;
-
 /**
  * Límites del plan del DUEÑO del campo, no del usuario logueado
  * (veterinarios/cuidadores acceden bajo la suscripción del dueño).
  *
- * **`limite_caballos` es POR ESTABLECIMIENTO, no la suma de todos.** Un plan de
- * 3 campos × 50 animales admite 150 en total, pero 50 en cada uno: el que tiene
- * un campo lleno no puede seguir cargando ahí porque le sobre lugar en otro.
+ * **`limite_caballos` es el TOTAL de la cuenta, la suma de todos los campos del
+ * dueño** (migración 022, decisión de Gero del 05/12/2026, que revierte la del
+ * 13/08 de contarlo por establecimiento). Los planes se venden por tamaño de
+ * hacienda: un Pro de 100 animales y 3 campos admite 100 entre los tres, no
+ * 100 en cada uno.
  */
 export function useSuscripcion() {
   /** Suscripción del dueño del campo activo. `null` mientras no se cargó. */
@@ -118,31 +114,27 @@ export function useSuscripcion() {
     setPlanes((data ?? []) as Plan[]);
   }, []);
 
+  /**
+   * Cupo de animales del DUEÑO del campo: su límite y cuántos activos tiene
+   * entre TODOS sus campos (migración 022). Lo cuenta la RPC `cupo_caballos` y
+   * no una query del cliente: un veterinario invitado a uno solo de los campos
+   * no ve los otros por RLS, y contando desde acá le daría un total más bajo
+   * que el real.
+   *
+   * Si la consulta falla NO se bloquea: dejar a alguien sin poder cargar un
+   * animal por un problema nuestro de lectura es peor que dejarle uno de más
+   * (mismo criterio que `verificarLimiteEstablecimientos`).
+   */
   const verificarLimite = async (establecimientoId: string): Promise<LimiteResultado> => {
-    const { data: campo } = await supabase
-      .from('establecimientos')
-      .select('user_id')
-      .eq('id', establecimientoId)
-      .single();
+    const { data, error } = await supabase
+      .rpc('cupo_caballos', { p_establecimiento_id: establecimientoId })
+      .single<{ limite: number; actual: number }>();
 
-    const [{ data: sus }, { count }] = await Promise.all([
-      supabase
-        .from('suscripciones')
-        .select('limite_caballos')
-        .eq('user_id', campo?.user_id ?? '')
-        .maybeSingle(),
-      // Sólo la hacienda activa ocupa cupo: un animal vendido o muerto es
-      // historial, y cobrarle al usuario por su historial lo empuja a borrarlo.
-      supabase
-        .from('caballos')
-        .select('*', { count: 'exact', head: true })
-        .eq('establecimiento_id', establecimientoId)
-        .not('estado', 'in', FILTRO_INACTIVOS),
-    ]);
-
-    const limite = sus?.limite_caballos ?? LIMITE_CABALLOS_DEFAULT;
-    const actual = count ?? 0;
-    return { permitido: actual < limite, limite, actual };
+    if (error || !data) {
+      console.error('[verificarLimite]', error);
+      return { permitido: true, limite: LIMITE_CABALLOS_DEFAULT, actual: 0 };
+    }
+    return { permitido: data.actual < data.limite, limite: data.limite, actual: data.actual };
   };
 
   /**

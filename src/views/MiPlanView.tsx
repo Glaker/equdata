@@ -14,12 +14,14 @@ import {
   Text,
   ThemeIcon,
   Title,
+  UnstyledButton,
 } from '@mantine/core';
 import {
   IconBrandWhatsapp,
   IconBuildingBank,
   IconBuildingWarehouse,
   IconCalendarEvent,
+  IconCircleCheckFilled,
   IconChartBar,
   IconClipboardCheck,
   IconHorse,
@@ -33,10 +35,16 @@ import {
   colorUrgenciaSuscripcion,
   estaVencida,
   formatoFecha,
+  mensajePedidoPlan,
+  planAlcanza,
+  planQueAlcanza,
+  textoLimitesPlan,
   textoVencimiento,
+  tituloDePlan,
   urgenciaSuscripcion,
   usoDelPlan,
 } from '../suscripcion';
+import { formatoARS } from '../formato';
 import { ALIAS_COBRO, CBU_COBRO, EMAIL_SOPORTE, linkWhatsApp } from '../pago';
 import { useSuscripcion } from '../hooks/useSuscripcion';
 import type { LimiteResultado } from '../hooks/useSuscripcion';
@@ -160,6 +168,128 @@ function Aviso({
 }
 
 /**
+ * Un plan del catálogo en una fila: título, precio y límites.
+ *
+ * Fila y no tarjeta de precio grande: los tres tienen que entrar en una columna
+ * de la pantalla sin scrollear (regla de Mi Plan). Con `onElegir` es un botón
+ * que se marca con borde y tilde —el tilde es la señal que no depende del
+ * color—; sin él es sólo informativa.
+ */
+function FilaPlan({
+  plan, actual, elegido, onElegir, animalesHoy, camposHoy,
+}: {
+  plan: Plan;
+  /** Es el plan que tiene hoy la cuenta. */
+  actual: boolean;
+  elegido: boolean;
+  onElegir?: () => void;
+  /** Lo que la cuenta ya tiene cargado, para avisar si el plan le queda chico. */
+  animalesHoy?: number;
+  camposHoy?: number;
+}) {
+  const quedaChico = animalesHoy !== undefined && camposHoy !== undefined
+    && !planAlcanza(plan, animalesHoy, camposHoy);
+
+  const contenido = (
+    <Box
+      p="sm"
+      bg={elegido ? 'petroleo.0' : undefined}
+      style={{
+        border: elegido
+          ? '2px solid var(--mantine-color-petroleo-6)'
+          : '1px solid var(--mantine-color-gray-3)',
+        // Mismo alto con y sin selección: el borde de 2px se compensa con el
+        // padding, si no la fila elegida empuja a las de abajo.
+        margin: elegido ? 0 : 1,
+        borderRadius: 8,
+      }}
+    >
+      <Group justify="space-between" wrap="nowrap" gap="sm" align="flex-start">
+        <Stack gap={2} style={{ minWidth: 0 }}>
+          <Group gap={6} wrap="nowrap">
+            {elegido && (
+              <Box c="petroleo.6" style={{ lineHeight: 0, flexShrink: 0 }}>
+                <IconCircleCheckFilled size={18} />
+              </Box>
+            )}
+            <Text fw={700} c="gray.9">{plan.titulo}</Text>
+            {actual && (
+              <Text size="sm" fw={600} c="petroleo.6">· tu plan</Text>
+            )}
+          </Group>
+          <Text size="sm" c="dimmed">{textoLimitesPlan(plan)}</Text>
+          {quedaChico && (
+            <Text size="sm" c="orange.6">
+              Te queda chico: hoy tenés {animalesHoy} animales en {camposHoy}{' '}
+              {camposHoy === 1 ? 'campo' : 'campos'}.
+            </Text>
+          )}
+        </Stack>
+        <Text fw={800} c="petroleo.7" style={{ whiteSpace: 'nowrap' }}>
+          {formatoARS(plan.precio_mensual)}
+          <Text span size="xs" fw={500} c="dimmed"> /mes</Text>
+        </Text>
+      </Group>
+    </Box>
+  );
+
+  if (!onElegir) return contenido;
+  // La fila entera es el área de toque: dos renglones más el padding pasan
+  // de sobra los 44px, y el `mih` lo garantiza aunque se achique el texto.
+  return (
+    <UnstyledButton
+      mih={44}
+      onClick={onElegir}
+      aria-pressed={elegido}
+      aria-label={`Elegir el plan ${plan.titulo}, ${formatoARS(plan.precio_mensual)} por mes`}
+      style={{ display: 'block', width: '100%' }}
+    >
+      {contenido}
+    </UnstyledButton>
+  );
+}
+
+/**
+ * WhatsApp + mail con el mensaje ya escrito. Lo usan la grilla de planes y la
+ * tarjeta de "Planes a definir": son el mismo contacto y no pueden separarse.
+ */
+function BotonesContacto({
+  mensaje, textoWhatsApp, urgente,
+}: {
+  mensaje: string;
+  textoWhatsApp: string;
+  /** Con el plan vencido el botón va en rojo: es la acción que destraba el campo. */
+  urgente: boolean;
+}) {
+  return (
+    <Stack gap="sm" w="100%">
+      <Button
+        component="a"
+        href={linkWhatsApp(mensaje)}
+        target="_blank"
+        rel="noopener noreferrer"
+        leftSection={<IconBrandWhatsapp size={20} />}
+        color={urgente ? 'red' : 'petroleo'}
+        size="md"
+        fullWidth
+      >
+        {textoWhatsApp}
+      </Button>
+      <Button
+        component="a"
+        href={`mailto:${EMAIL_SOPORTE}?subject=${encodeURIComponent('Plan CabalData')}&body=${encodeURIComponent(mensaje)}`}
+        leftSection={<IconMail size={20} />}
+        variant="default"
+        size="md"
+        fullWidth
+      >
+        Mandar un mail
+      </Button>
+    </Stack>
+  );
+}
+
+/**
  * "Mi Plan": qué plan tiene el campo activo, cuánto le queda y cuánto del cupo
  * está usando.
  *
@@ -168,8 +298,9 @@ function Aviso({
  * por eso todo lo que sea "pagar" queda sólo para el titular.
  *
  * Todavía NO tiene el circuito de pago (solicitud + comprobante + aprobación):
- * los planes no están definidos, y sin precio no hay monto que transferir. En
- * su lugar va la card "Planes a definir" y el contacto directo.
+ * el titular elige un plan de la grilla y lo pide por WhatsApp o mail con el
+ * precio escrito; la activación se hace a mano. Si el catálogo viene vacío,
+ * vuelve la card "Planes a definir" con el mismo contacto.
  */
 function MiPlanView({
   suscripcion, planes, userId, campoId, nombreCampo, tieneOtrosCampos,
@@ -177,6 +308,8 @@ function MiPlanView({
   const { verificarLimite, verificarLimiteEstablecimientos } = useSuscripcion();
   const [usoCaballos, setUsoCaballos] = useState<LimiteResultado | null>(null);
   const [usoCampos, setUsoCampos] = useState<LimiteResultado | null>(null);
+  /** Plan tocado en la grilla. `null` = todavía no eligió (ver `planElegido`). */
+  const [elegido, setElegido] = useState<string | null>(null);
 
   /**
    * Los conteos salen de `verificarLimite` / `verificarLimiteEstablecimientos`,
@@ -223,6 +356,21 @@ function MiPlanView({
    */
   const esTitular = !!userId && userId === suscripcion.user_id;
   const hayCatalogo = planes.length > 0;
+
+  /**
+   * El plan elegido en la grilla. Hasta que el titular toque uno, se DERIVA:
+   * el que tiene si está en el catálogo y si no el más chico que le alcanza
+   * para lo que ya cargó. Derivado y no puesto con un efecto, así no queda
+   * clavado en el primero mientras los conteos todavía no llegaron.
+   */
+  const planElegido =
+    planes.find((p) => p.nombre === elegido)
+    ?? planes.find((p) => p.nombre === suscripcion.plan_nombre)
+    ?? (usoCaballos && usoCampos
+      ? planQueAlcanza(planes, usoCaballos.actual, usoCampos.actual)
+      : null)
+    ?? planes[0]
+    ?? null;
 
   const mensajeContacto = esTitular
     ? `Hola! Quiero activar un plan en CabalData. Mi campo es "${nombreCampo}" y mi ID de cuenta es ${userId.substring(0, 8)}.`
@@ -301,7 +449,7 @@ function MiPlanView({
               {/* El nombre del plan en grande: es LA respuesta de esta
                   pantalla, y en cuerpo de título se lee sin buscarla. */}
               <Text fz="2rem" fw={800} lh={1.05} c="petroleo.7">
-                {suscripcion.plan_nombre}
+                {tituloDePlan(planes, suscripcion.plan_nombre)}
               </Text>
             </Stack>
 
@@ -392,9 +540,12 @@ function MiPlanView({
                 icono={<IconChartBar size={22} stroke={1.8} />}
                 color="petroleo"
                 texto="Uso de tu plan"
-                /* El límite de caballos es POR ESTABLECIMIENTO. Decirlo acá
-                   evita la lectura de que el número es la suma entre campos. */
-                bajada="El límite de caballos es por establecimiento, no la suma entre campos."
+                /* El cupo de animales es el TOTAL de la cuenta (migración
+                   022). Decirlo acá explica por qué el número no es el de
+                   este campo solo. */
+                bajada={esTitular
+                  ? 'El límite de animales es el total entre todos tus campos.'
+                  : 'El límite de animales es el total entre todos los campos del dueño.'}
               />
 
               {/* Mientras no llegaron los conteos no se muestra una barra en
@@ -403,12 +554,12 @@ function MiPlanView({
               {usoCaballos ? (
                 <BarraUso
                   icono={<IconHorse size={20} stroke={1.6} />}
-                  etiqueta={`Caballos activos en ${nombreCampo}`}
+                  etiqueta="Animales activos, todos los campos"
                   actual={usoCaballos.actual}
                   limite={usoCaballos.limite}
                 />
               ) : (
-                <Text size="sm" c="dimmed">Calculando el uso del campo…</Text>
+                <Text size="sm" c="dimmed">Calculando el uso del plan…</Text>
               )}
 
               {usoCampos && (
@@ -432,11 +583,45 @@ function MiPlanView({
 
         {/* ---- Catálogo ---- */}
         {hayCatalogo ? (
-          <Paper p="lg" radius="md" withBorder h="100%">
-            <Text c="dimmed">
-              Hay {planes.length} plan(es) en el catálogo. La grilla de planes y
-              el circuito de pago se agregan en la próxima etapa.
-            </Text>
+          <Paper p="md" radius="md" withBorder h="100%">
+            <Stack gap="md" justify="space-between" h="100%">
+              <Stack gap="sm">
+                <TituloTarjeta
+                  icono={<IconClipboardCheck size={22} stroke={1.8} />}
+                  color="petroleo"
+                  texto="Planes"
+                  bajada={esTitular
+                    ? 'Precio por mes. Elegí uno y escribinos: lo activamos cuando llega la transferencia.'
+                    : 'Precio por mes. Los planes los contrata el dueño del campo.'}
+                />
+                {planes.map((plan) => (
+                  <FilaPlan
+                    key={plan.nombre}
+                    plan={plan}
+                    actual={plan.nombre === suscripcion.plan_nombre}
+                    /* Sólo el titular elige: a un invitado no se le ofrece
+                       pedir un plan para un campo que no es suyo. */
+                    elegido={esTitular && plan.nombre === planElegido?.nombre}
+                    onElegir={esTitular ? () => setElegido(plan.nombre) : undefined}
+                    /* "Te queda chico" sólo para el titular: los campos que se
+                       cuentan son los SUYOS, y para un invitado ese número no
+                       es el del dueño. */
+                    animalesHoy={esTitular ? usoCaballos?.actual : undefined}
+                    camposHoy={esTitular ? usoCampos?.actual : undefined}
+                  />
+                ))}
+              </Stack>
+
+              <BotonesContacto
+                mensaje={esTitular && planElegido
+                  ? mensajePedidoPlan(planElegido, nombreCampo, userId)
+                  : mensajeContacto}
+                textoWhatsApp={esTitular && planElegido
+                  ? `Pedir el plan ${planElegido.titulo}`
+                  : 'Escribir por WhatsApp'}
+                urgente={vencida}
+              />
+            </Stack>
           </Paper>
         ) : (
           /* Planes sin definir. NO se muestran precios de relleno: un precio
@@ -459,30 +644,11 @@ function MiPlanView({
                 </Text>
               </Stack>
 
-              <Stack gap="sm" w="100%">
-                <Button
-                  component="a"
-                  href={linkWhatsApp(mensajeContacto)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  leftSection={<IconBrandWhatsapp size={20} />}
-                  color={vencida ? 'red' : 'petroleo'}
-                  size="md"
-                  fullWidth
-                >
-                  Escribir por WhatsApp
-                </Button>
-                <Button
-                  component="a"
-                  href={`mailto:${EMAIL_SOPORTE}?subject=${encodeURIComponent('Plan CabalData')}&body=${encodeURIComponent(mensajeContacto)}`}
-                  leftSection={<IconMail size={20} />}
-                  variant="default"
-                  size="md"
-                  fullWidth
-                >
-                  Mandar un mail
-                </Button>
-              </Stack>
+              <BotonesContacto
+                mensaje={mensajeContacto}
+                textoWhatsApp="Escribir por WhatsApp"
+                urgente={vencida}
+              />
             </Stack>
           </Paper>
         )}

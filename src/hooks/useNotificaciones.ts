@@ -10,7 +10,6 @@ import {
 } from '../sanidad';
 import { textoVencimiento, urgenciaSuscripcion } from '../suscripcion';
 import {
-  ESTADOS_INACTIVOS,
   esCaballoActivo,
   textoCountdown,
   urgenciaTarea,
@@ -26,10 +25,6 @@ import type { AgendaItem, Caballo, Evento, Notificacion } from '../types';
  * lado del servidor: es por dispositivo, no por cuenta. Está asumido — el día
  * que se cree la tabla, cambia sólo este hook.
  */
-
-// Mismo filtro negado que `useSuscripcion.verificarLimite`, armado desde la
-// misma constante: no puede haber dos definiciones de "ocupa cupo".
-const FILTRO_INACTIVOS = `(${ESTADOS_INACTIVOS.join(',')})`;
 
 const claveLeidas = (userId: string, campoId: string) =>
   `equdata:avisos-leidos:${userId}:${campoId}`;
@@ -137,26 +132,22 @@ export function useNotificaciones() {
       const hoy = dayjs().format('YYYY-MM-DD');
 
       if (duenoId) {
-        const [susRes, conteoRes] = await Promise.all([
+        // El cupo es el TOTAL de los campos del dueño (migración 022), y lo
+        // cuenta la misma RPC que usa el alta: la campana no puede avisar
+        // "llegaste al límite" con un número distinto del que frena la carga.
+        const [susRes, cupoRes] = await Promise.all([
           supabase
             .from('suscripciones')
-            .select('limite_caballos, fecha_vencimiento')
+            .select('fecha_vencimiento')
             .eq('user_id', duenoId)
             .maybeSingle(),
           supabase
-            .from('caballos')
-            .select('*', { count: 'exact', head: true })
-            .eq('establecimiento_id', establecimientoId)
-            // Sólo la hacienda ACTIVA ocupa cupo, igual que en
-            // `useSuscripcion.verificarLimite`. Antes acá se excluía únicamente
-            // ELIMINADO, así que la campana contaba vendidos y muertos: avisaba
-            // "llegaste al límite" con un número que el alta no usaba, y el
-            // usuario no tenía forma de entender la diferencia.
-            .not('estado', 'in', FILTRO_INACTIVOS),
+            .rpc('cupo_caballos', { p_establecimiento_id: establecimientoId })
+            .single<{ limite: number; actual: number }>(),
         ]);
 
-        const limite = susRes.data?.limite_caballos ?? 0;
-        const actual = conteoRes.count ?? 0;
+        const limite = cupoRes.data?.limite ?? 0;
+        const actual = cupoRes.data?.actual ?? 0;
 
         if (limite > 0 && actual >= limite * AVISO_LIMITE) {
           const lleno = actual >= limite;
