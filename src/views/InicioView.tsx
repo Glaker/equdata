@@ -70,9 +70,11 @@ interface Props {
   nombreUsuario: string | null;
   /**
    * La guía "¿Qué querés hacer?" es sólo del dueño: armar el campo es tarea
-   * del que lo creó, no del veterinario o el cuidador invitados.
+   * del que lo creó, no de quien entró al campo con un código.
    */
   esDueno: boolean;
+  /** Dueño o administrador: el peón y el veterinario no ven importes (migración 023). */
+  verPlata: boolean;
   /** Ejecuta lo elegido en la guía. Lo resuelve App, que sabe cómo se llega. */
   onElegirGuia: (accion: AccionGuia) => void;
   onNavegar: (v: Vista) => void;
@@ -408,7 +410,7 @@ function PiePanel({ texto, onClick }: { texto: string; onClick: () => void }) {
  * Hacienda, Caja y Actividad.
  */
 function InicioView({
-  campoId, nombreUsuario, esDueno, onElegirGuia, onNavegar, onNuevoAnimal, onNuevaTarea, onVerFicha,
+  campoId, nombreUsuario, esDueno, verPlata, onElegirGuia, onNavegar, onNuevoAnimal, onNuevaTarea, onVerFicha,
 }: Props) {
   const { tareas, fetchAgenda } = useAgenda();
   const { caballos, fetchCaballos } = useCaballos();
@@ -435,7 +437,7 @@ function InicioView({
     void Promise.all([
       fetchAgenda(campoId),
       fetchCaballos(campoId),
-      fetchActividad(campoId),
+      fetchActividad(campoId, verPlata),
       fetchSanidad(campoId),
       // La guía se decide con el dato entero: si potreros y lotes llegaran
       // después, un campo armado se evaluaría vacío y la tarjeta aparecería

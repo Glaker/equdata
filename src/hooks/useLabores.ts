@@ -118,18 +118,21 @@ export function useLabores() {
    * exclusivo del alta. Editar la fecha de una siembra de hace dos campañas no
    * puede cambiar en qué estado está el potrero HOY.
    *
-   * El movimiento de Caja sí se sincroniza: es la misma plata mirada desde el
-   * otro libro, y si el costo se corrigió a mano en la labor pero no en Caja,
-   * los informes dejan de cerrar. El `.eq('labor_id', id)` no toca nada cuando
-   * la labor no tenía costo, y cuando pasa a tener uno se inserta la fila que
-   * faltaba.
+   * El movimiento de Caja sí se sincroniza —es la misma plata mirada desde el
+   * otro libro, y si el costo se corrigió en la labor pero no en Caja los
+   * informes dejan de cerrar—, pero lo hace la base (ver adentro).
    */
-  const updateLabor = async (
-    id: string,
-    payload: LaborPayload,
-    establecimientoId: string,
-  ): Promise<boolean> => {
-    const { error } = await supabase
+  const updateLabor = async (id: string, payload: LaborPayload): Promise<boolean> => {
+    // El movimiento de Caja de la labor lo sincroniza la BASE
+    // (`trg_labores_sincronizar_caja`, migración 023): costo > 0 lo actualiza
+    // o lo crea, costo en cero lo borra —un egreso de $0 en el libro es ruido
+    // que después hay que explicar—. Antes lo hacía este hook, y desde que el
+    // peón y el veterinario editan sus labores no puede: no leen la caja, así
+    // que no encontraban el movimiento y le metían uno duplicado.
+    //
+    // `.select()` para enterarse de las 0 filas: si la RLS no deja editar
+    // (una labor de otro, sin ser admin) no hay error, sólo no pasa nada.
+    const { data, error } = await supabase
       .from('labores')
       .update({
         fecha: payload.fecha,
@@ -138,42 +141,15 @@ export function useLabores() {
         detalle: payload.detalle,
         costo: payload.costo,
       })
-      .eq('id', id);
+      .eq('id', id)
+      .select('id');
 
-    if (error) {
-      notifications.show({ color: 'red', message: mensajeDeError(error) });
+    if (error || !data?.length) {
+      notifications.show({
+        color: 'red',
+        message: mensajeDeError(error ?? 'sin filas', 'No se pudo guardar la labor.'),
+      });
       return false;
-    }
-
-    const movimiento = {
-      fecha: payload.fecha,
-      categoria: payload.actividad,
-      detalle: payload.detalle || payload.cultivo || payload.actividad,
-      monto: payload.costo,
-    };
-
-    if (payload.costo > 0) {
-      const { data: existente } = await supabase
-        .from('caja')
-        .select('id')
-        .eq('labor_id', id)
-        .maybeSingle();
-
-      const { error: cajaError } = existente
-        ? await supabase.from('caja').update(movimiento).eq('id', existente.id)
-        : await supabase.from('caja').insert({
-            ...movimiento,
-            establecimiento_id: establecimientoId,
-            tipo: 'EGRESO',
-            labor_id: id,
-          });
-      if (cajaError) console.warn('[updateLabor:caja]', cajaError);
-    } else {
-      // El costo se corrigió a cero: el gasto deja de existir. Borrarlo y no
-      // dejarlo en $0 — un egreso de cero en el libro es ruido que después hay
-      // que explicar.
-      const { error: cajaError } = await supabase.from('caja').delete().eq('labor_id', id);
-      if (cajaError) console.warn('[updateLabor:caja]', cajaError);
     }
 
     return true;
@@ -186,9 +162,11 @@ export function useLabores() {
    * otro camino.
    */
   const deleteLabor = async (id: string): Promise<boolean> => {
-    const { error } = await supabase.from('labores').delete().eq('id', id);
-    if (error) {
-      notifications.show({ color: 'red', message: mensajeDeError(error) });
+    // Borrar es de admin (migración 023); sin `.select()` un rechazo de la
+    // RLS volvería "bien" con 0 filas y la pantalla diría "Labor borrada".
+    const { data, error } = await supabase.from('labores').delete().eq('id', id).select('id');
+    if (error || !data?.length) {
+      notifications.show({ color: 'red', message: mensajeDeError(error ?? 'sin filas', 'No se pudo borrar la labor.') });
       return false;
     }
     return true;

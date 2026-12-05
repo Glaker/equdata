@@ -86,8 +86,8 @@ export function pasosPendientes(d: DatosGuia): PasoGuia[] {
  * Si la tarjeta se muestra.
  *
  * Sólo al DUEÑO: armar el campo —potreros, lotes, el plan— es tarea del que lo
- * creó. Un veterinario o un cuidador invitados entran a un campo que ya existe,
- * y "Mirá tu plan" ni siquiera es su plan.
+ * creó. Quien entra con un código (peón, veterinario o administrador) llega
+ * a un campo que ya existe, y "Mirá tu plan" ni siquiera es su plan.
  */
 export function mostrarGuia(d: DatosGuia, esDueno: boolean): boolean {
   return esDueno

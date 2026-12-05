@@ -17,6 +17,8 @@ interface Props {
   onNavegar: (v: Vista) => void;
   /** Destinos bloqueados por plan vencido. Ver el comentario en SidebarNav. */
   deshabilitadas?: Vista[];
+  /** Destinos que no se dibujan (los `soloAdmin` para quien no administra). */
+  ocultas?: Vista[];
 }
 
 interface ItemProps {
@@ -77,14 +79,14 @@ function ItemBarra({
  * navegacion.ts; el resto vive en el panel "Más", que reusa el SidebarNav
  * completo de desktop (mismas secciones, mismos ítems).
  */
-function BottomNav({ vista, onNavegar, deshabilitadas = [] }: Props) {
+function BottomNav({ vista, onNavegar, deshabilitadas = [], ocultas = [] }: Props) {
   const [masAbierto, { toggle: toggleMas, close: cerrarMas }] = useDisclosure(false);
 
   return (
     <>
       <Group h="100%" gap={0} wrap="nowrap" align="stretch">
         {DESTINOS
-          .filter(([, v]) => v.primario)
+          .filter(([clave, v]) => v.primario && !ocultas.includes(clave))
           .map(([clave, v]) => (
             <ItemBarra
               key={clave}
@@ -124,6 +126,7 @@ function BottomNav({ vista, onNavegar, deshabilitadas = [] }: Props) {
         <SidebarNav
           vista={vista}
           deshabilitadas={deshabilitadas}
+          ocultas={ocultas}
           onNavegar={(v) => {
             onNavegar(v);
             cerrarMas();

@@ -11,6 +11,7 @@ import {
   IconHorse,
   IconMap,
   IconReportAnalytics,
+  IconUserShield,
   IconUsersGroup,
 } from '@tabler/icons-react';
 
@@ -22,6 +23,7 @@ export type Vista =
   | 'agenda'
   | 'potreros'
   | 'caja'
+  | 'equipo'
   | 'actividad'
   | 'misEstablecimientos'
   | 'miPlan';
@@ -69,6 +71,14 @@ export interface DestinoNav {
    * accesible desde el botón "Más") salvo que se decida promoverlo acá.
    */
   primario: boolean;
+  /**
+   * Sólo para quien administra el campo (dueño o ADMINISTRADOR,
+   * `esAdminDelCampo`). Al peón y al veterinario el destino se les OCULTA, no
+   * se les deshabilita: un ítem con candado que nunca se va a abrir genera la
+   * pregunta "¿por qué no anda?" (skill de diseño, 1.3). El candado queda para
+   * el plan vencido, que sí se arregla.
+   */
+  soloAdmin?: boolean;
 }
 
 export const VISTAS: Record<Vista, DestinoNav> = {
@@ -110,9 +120,20 @@ export const VISTAS: Record<Vista, DestinoNav> = {
     label: 'Potreros y Mapa', labelCorto: 'Potreros',
     seccion: 'ESTABLECIMIENTO', icono: IconMap, primario: true,
   },
+  // De admin, como en RodeoControl: el peón y el veterinario cargan costos
+  // (sus eventos y labores generan el movimiento) pero no ven la plata. La RLS
+  // de `caja` (migración 023) dice lo mismo: ni siquiera la pueden leer.
   caja: {
     label: 'Caja / Economía', labelCorto: 'Caja',
-    seccion: 'ESTABLECIMIENTO', icono: IconCash, primario: false,
+    seccion: 'ESTABLECIMIENTO', icono: IconCash, primario: false, soloAdmin: true,
+  },
+  // Quiénes trabajan en el campo y cómo se suma a alguien (código de 6
+  // números, migración 023). En ESTABLECIMIENTO y no en MI CUENTA: es la gente
+  // de ESTE campo, cambia con el selector. Secundario: se entra a invitar a
+  // alguien cada tanto.
+  equipo: {
+    label: 'Equipo', labelCorto: 'Equipo',
+    seccion: 'ESTABLECIMIENTO', icono: IconUserShield, primario: false, soloAdmin: true,
   },
   // Baja a secundario al entrar Inicio: la barra de mobile no banca 6 ítems
   // sin comerse el ancho de los labels. Lo urgente de Actividad (lo último
@@ -134,9 +155,13 @@ export const VISTAS: Record<Vista, DestinoNav> = {
   // `VISTAS_SIN_SUSCRIPCION`): si se bloqueara junto con el resto, el usuario
   // quedaría encerrado sin forma de llegar a la pantalla que le explica cómo
   // salir. Secundario: se entra cuando hay algo que pagar, no todos los días.
+  //
+  // De admin (RodeoControl): el plan lo paga el dueño. Con el plan VENCIDO la
+  // app igual lleva acá a todos —es la pantalla que explica el corte, y para
+  // quien no es el titular ya dice "el plan de este campo venció"—.
   miPlan: {
     label: 'Mi Plan', labelCorto: 'Plan',
-    seccion: 'MI CUENTA', icono: IconCreditCard, primario: false,
+    seccion: 'MI CUENTA', icono: IconCreditCard, primario: false, soloAdmin: true,
   },
 };
 
@@ -167,6 +192,11 @@ export const VISTAS_SIN_SUSCRIPCION: VistaKey[] = [
 export const DESTINOS_BLOQUEABLES: Vista[] = (
   Object.keys(VISTAS) as Vista[]
 ).filter((v) => !VISTAS_SIN_SUSCRIPCION.includes(v));
+
+/** Los destinos del navbar que sólo ve quien administra el campo. */
+export const DESTINOS_SOLO_ADMIN: Vista[] = (
+  Object.keys(VISTAS) as Vista[]
+).filter((v) => VISTAS[v].soloAdmin);
 
 export const SECCIONES = [
   'GENERAL',

@@ -3,6 +3,8 @@ import { useState } from 'react';
 import { notifications } from '@mantine/notifications';
 import { supabase } from '../supabase';
 import type { Establecimiento, RolCampo } from '../types';
+import { MOTIVOS_CODIGO_CAMPO } from '../codigoCampo';
+import type { MotivoCodigoCampo } from '../codigoCampo';
 
 /** Datos editables de un establecimiento. NO incluye `imagen_mapa_url`:
  *  ese campo depende de Storage y se carga por otro flujo. */
@@ -24,6 +26,13 @@ export interface DependenciasCampo {
   tareas: number;
 }
 
+/** Lo que contesta entrar con el código del campo. */
+export type ResultadoEntrarConCodigo =
+  | { estado: 'ok'; campoId: string; rol: RolCampo; nombre: string }
+  | { estado: 'rechazado'; motivo: MotivoCodigoCampo }
+  /** Sin señal o una respuesta que no se entiende: el detalle va a la consola. */
+  | { estado: 'error' };
+
 // Estado global del campo activo y el rol del usuario en cada campo.
 export function useEstablecimientos() {
   const [establecimientos, setEstablecimientos] = useState<Establecimiento[]>([]);
@@ -34,30 +43,49 @@ export function useEstablecimientos() {
   const rolActual: RolCampo | null =
     campoId != null ? (rolesPorCampo[campoId] ?? null) : null;
 
-  const loadEstablecimientos = async (userId: string): Promise<void> => {
+  /**
+   * Trae los campos propios y aquellos donde el usuario es miembro, con su rol
+   * en cada uno.
+   *
+   * Dos consultas en paralelo y una tercera con `.in()`, como en RodeoControl.
+   * NO con la consulta anidada `campo_miembros.select('rol, establecimientos(*)')`:
+   * allá está documentado que falla en silencio por RLS/PostgREST, y un campo
+   * ajeno que no llega se lee como "me sacaron del equipo".
+   *
+   * `preferido`: el campo que tiene que quedar activo si existe (el que se
+   * acaba de sumar con un código). Sin él se conserva el actual.
+   */
+  const loadEstablecimientos = async (userId: string, preferido?: string): Promise<void> => {
     setLoading(true);
 
-    const [{ data: propios }, { data: membresias }] = await Promise.all([
+    const [propiosRes, membresiasRes] = await Promise.all([
       supabase
         .from('establecimientos')
         .select('*')
         .eq('user_id', userId),
       supabase
         .from('campo_miembros')
-        .select('rol, establecimientos(*)')
+        .select('establecimiento_id, rol')
         .eq('user_id', userId),
     ]);
+    const propios = (propiosRes.data as Establecimiento[] | null) ?? [];
+    const membresias = (membresiasRes.data as { establecimiento_id: string; rol: RolCampo }[] | null) ?? [];
 
-    const lista: Establecimiento[] = [
-      ...(propios ?? []),
-      ...((membresias ?? []).map((m) => m.establecimientos as unknown as Establecimiento)),
-    ];
+    let ajenos: Establecimiento[] = [];
+    if (membresias.length > 0) {
+      const { data } = await supabase
+        .from('establecimientos')
+        .select('*')
+        .in('id', membresias.map((m) => m.establecimiento_id));
+      ajenos = (data as Establecimiento[] | null) ?? [];
+    }
+
+    const lista: Establecimiento[] = [...propios, ...ajenos];
 
     const mapa: Record<string, RolCampo> = {};
-    for (const e of propios ?? []) mapa[e.id] = 'DUENO';
-    for (const m of membresias ?? []) {
-      const est = m.establecimientos as unknown as Establecimiento;
-      if (est?.id) mapa[est.id] = m.rol as RolCampo;
+    for (const e of propios) mapa[e.id] = 'DUENO';
+    for (const m of membresias) {
+      if (!mapa[m.establecimiento_id]) mapa[m.establecimiento_id] = m.rol;
     }
 
     setEstablecimientos(lista);
@@ -70,10 +98,47 @@ export function useEstablecimientos() {
     // null y la app abría en "Seleccioná un campo": una pantalla vacía como
     // primera impresión, cuando la respuesta obvia era mostrar el primero.
     setCampoId((actual) => {
+      if (preferido && lista.some((e) => e.id === preferido)) return preferido;
       if (actual && lista.some((e) => e.id === actual)) return actual;
       return lista[0]?.id ?? null;
     });
     setLoading(false);
+  };
+
+  /**
+   * Entra a un campo ajeno con el código de 6 números (migración 023).
+   *
+   * Lo que decide si entra es `entrar_con_codigo_campo` en la base (tope de
+   * intentos incluido); acá se traduce la respuesta. Si entró, se recargan
+   * los campos y el nuevo queda ACTIVO, y recién entonces se devuelve: con la
+   * lista todavía vacía, quien viene de la bienvenida volvería a verla.
+   */
+  const entrarConCodigo = async (
+    userId: string,
+    codigo: string,
+  ): Promise<ResultadoEntrarConCodigo> => {
+    const { data, error } = await supabase.rpc('entrar_con_codigo_campo', { p_codigo: codigo });
+    if (error) {
+      console.error('[entrarConCodigo]', error);
+      return { estado: 'error' };
+    }
+    const r = data as { ok?: boolean; rol?: RolCampo; establecimiento_id?: string; motivo?: string } | null;
+    if (r?.ok && r.establecimiento_id && r.rol) {
+      // El nombre se lee ANTES de recargar: la recarga desmonta la pantalla
+      // que lo pidió, y el aviso de bienvenida al campo lo necesita.
+      const { data: est } = await supabase
+        .from('establecimientos')
+        .select('nombre')
+        .eq('id', r.establecimiento_id)
+        .maybeSingle();
+      await loadEstablecimientos(userId, r.establecimiento_id);
+      return { estado: 'ok', campoId: r.establecimiento_id, rol: r.rol, nombre: est?.nombre ?? '' };
+    }
+    if (r?.motivo && (MOTIVOS_CODIGO_CAMPO as readonly string[]).includes(r.motivo)) {
+      return { estado: 'rechazado', motivo: r.motivo as MotivoCodigoCampo };
+    }
+    console.error('[entrarConCodigo]', r);
+    return { estado: 'error' };
   };
 
   /**
@@ -181,6 +246,7 @@ export function useEstablecimientos() {
     campoId,
     setCampoId,
     loadEstablecimientos,
+    entrarConCodigo,
     crearEstablecimiento,
     updateEstablecimiento,
     contarDependencias,

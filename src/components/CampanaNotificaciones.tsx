@@ -24,6 +24,8 @@ import type { Vista } from '../navegacion';
 interface Props {
   campoId: string;
   userId: string;
+  /** Dueño o administrador: los avisos del cupo y del "por vencer" son suyos. */
+  esAdmin: boolean;
   onNavegar: (v: Vista) => void;
 }
 
@@ -45,14 +47,14 @@ const etiquetaOrigen: Record<Notificacion['origen'], string> = {
  * useNotificaciones): no hay push del servidor, se recalculan al abrir la app
  * y al cambiar de campo.
  */
-function CampanaNotificaciones({ campoId, userId, onNavegar }: Props) {
+function CampanaNotificaciones({ campoId, userId, esAdmin, onNavegar }: Props) {
   const { avisos, noLeidas, loading, fetchNotificaciones, marcarTodasLeidas } =
     useNotificaciones();
   const [abierto, { toggle, close }] = useDisclosure(false);
 
   useEffect(() => {
-    void fetchNotificaciones(campoId, userId);
-  }, [campoId, userId]);
+    void fetchNotificaciones(campoId, userId, esAdmin);
+  }, [campoId, userId, esAdmin]);
 
   const abrirDestino = (a: Notificacion) => {
     marcarTodasLeidas(campoId, userId);

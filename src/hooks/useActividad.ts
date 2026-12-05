@@ -31,7 +31,16 @@ export function useActividad() {
   const [items, setItems] = useState<ActividadItem[]>([]);
   const [loading, setLoading] = useState(false);
 
-  const fetchActividad = async (establecimientoId: string): Promise<void> => {
+  /**
+   * `verPlata`: dueño o administrador (migración 023). El peón y el
+   * veterinario CARGAN costos pero no los ven después (decisión de Gero,
+   * 05/12/2026): para ellos los importes de los eventos llegan en `null` —que
+   * la vista ya pinta como "sin importe"— y la caja ni se consulta, que de
+   * todos modos la RLS no les deja leer. Se corta ACÁ y no en cada vista: así
+   * Inicio, el registro y su PDF no pueden mostrar un monto que el otro
+   * esconde.
+   */
+  const fetchActividad = async (establecimientoId: string, verPlata = true): Promise<void> => {
     setLoading(true);
 
     const [altasRes, eventosRes, cajaRes] = await Promise.all([
@@ -41,10 +50,12 @@ export function useActividad() {
       supabase.from('eventos')
         .select('id, tipo, fecha_evento, descripcion, costo, caballo_id, created_at, caballos:caballo_id(nombre)')
         .eq('establecimiento_id', establecimientoId),
-      supabase.from('caja')
-        .select('id, tipo, categoria, detalle, monto, fecha, created_at')
-        .eq('establecimiento_id', establecimientoId)
-        .is('caballo_id', null),
+      verPlata
+        ? supabase.from('caja')
+          .select('id, tipo, categoria, detalle, monto, fecha, created_at')
+          .eq('establecimiento_id', establecimientoId)
+          .is('caballo_id', null)
+        : Promise.resolve({ data: [], error: null }),
     ]);
 
     setLoading(false);
@@ -82,7 +93,7 @@ export function useActividad() {
       detalle: e.descripcion,
       caballoId: e.caballo_id,
       caballoNombre: e.caballos?.nombre ?? null,
-      monto: e.costo,
+      monto: verPlata ? e.costo : null,
       // De qué lado cae el importe del evento, con la misma regla que usa la
       // caja. Sin esto quedaba en undefined y la vista pintaba de VERDE el
       // costo de una vacunación, como si fuera plata que entra.

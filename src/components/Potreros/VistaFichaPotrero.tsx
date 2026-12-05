@@ -66,7 +66,9 @@ import type {
   LaborPayload,
   Parcela,
   Potrero,
+  RolCampo,
 } from '../../types';
+import { esAdminDelCampo, puedeEditarLabor } from '../../types';
 import type { DatosParcela } from '../../hooks/useParcelas';
 import {
   esquemaLabor,
@@ -93,6 +95,14 @@ interface Props {
   onBorrarParcela: (parcela: Parcela) => void;
   onAsignarParcela: (caballoId: string, parcelaId: string | null) => void;
   onVerFicha: (caballoId: string) => void;
+  /**
+   * El rol en el campo y quién es (migración 023). Cada uno edita las labores
+   * que cargó, el admin cualquiera; borrar una labor o el potrero es de admin
+   * —el potrero arrastra sus labores y sus gastos—. Y quien no administra
+   * no ve costos: los carga en el alta, pero no los vuelve a ver.
+   */
+  rol: RolCampo | null;
+  userId: string | null;
 }
 
 /** dd/mm/aaaa. La fecha de una labor es un DATE: no se corre por zona horaria. */
@@ -132,7 +142,11 @@ function VistaFichaPotrero({
   onBorrarParcela,
   onAsignarParcela,
   onVerFicha,
+  rol,
+  userId,
 }: Props) {
+  const esAdmin = esAdminDelCampo(rol);
+  const verPlata = esAdmin;
   // ── Lo que hay en este potrero ─────────────────────────────────────────────
   const laboresDelPotrero = useMemo(
     () => labores.filter((l) => l.potrero_id === potrero.id),
@@ -294,11 +308,16 @@ function VistaFichaPotrero({
         </Menu.Item>
         {/* Eliminar va último y detrás del divisor. Suelto al final de la lista
             de labores era la posición más fácil de tocar sin querer al
-            scrollear. */}
-        <Menu.Divider />
-        <Menu.Item color="red" leftSection={<IconTrash size={18} />} onClick={onEliminarPotrero}>
-          Eliminar potrero
-        </Menu.Item>
+            scrollear. Sólo para un admin: el potrero se lleva sus labores y
+            sus gastos de la Caja (migración 023). */}
+        {esAdmin && (
+          <>
+            <Menu.Divider />
+            <Menu.Item color="red" leftSection={<IconTrash size={18} />} onClick={onEliminarPotrero}>
+              Eliminar potrero
+            </Menu.Item>
+          </>
+        )}
       </Menu.Dropdown>
     </Menu>
   );
@@ -459,45 +478,54 @@ function VistaFichaPotrero({
         </Text>
       )}
 
-      <Group
-        justify="space-between"
-        wrap="nowrap"
-        mt="xs"
-        pt="xs"
-        style={{ borderTop: '1px solid var(--mantine-color-gray-2)' }}
-      >
-        <Text size="sm" c="dimmed">Costo</Text>
-        {/* Sin costo va un guión y NUNCA "$ 0": cero es un dato, "no se cargó"
-            es otro, y quien lee no puede distinguirlos si se ven igual. */}
-        <Text size="lg" fw={800}>
-          {labor.costo && labor.costo > 0 ? formatoARS(labor.costo) : '—'}
-        </Text>
-      </Group>
+      {verPlata && (
+        <Group
+          justify="space-between"
+          wrap="nowrap"
+          mt="xs"
+          pt="xs"
+          style={{ borderTop: '1px solid var(--mantine-color-gray-2)' }}
+        >
+          <Text size="sm" c="dimmed">Costo</Text>
+          {/* Sin costo va un guión y NUNCA "$ 0": cero es un dato, "no se cargó"
+              es otro, y quien lee no puede distinguirlos si se ven igual. */}
+          <Text size="lg" fw={800}>
+            {labor.costo && labor.costo > 0 ? formatoARS(labor.costo) : '—'}
+          </Text>
+        </Group>
+      )}
 
       {labor.creado_por_nombre_en_momento && (
         <Text size="sm" c="dimmed" mt={4}>Cargó: {labor.creado_por_nombre_en_momento}</Text>
       )}
 
-      {/* Botones con TEXTO, no íconos pelados: ningún ícono de acción va solo. */}
-      <Group gap="xs" wrap="nowrap" mt="sm">
-        <Button
-          variant="light"
-          style={{ flex: 1 }}
-          leftSection={<IconEdit size={18} />}
-          onClick={() => abrirEditarLabor(labor)}
-        >
-          Editar
-        </Button>
-        <Button
-          variant="light"
-          color="red"
-          style={{ flex: 1 }}
-          leftSection={<IconTrash size={18} />}
-          onClick={() => onBorrarLabor(labor)}
-        >
-          Borrar
-        </Button>
-      </Group>
+      {/* Botones con TEXTO, no íconos pelados: ningún ícono de acción va solo.
+          Lo que el rol no permite no se dibuja (no se deshabilita). */}
+      {(puedeEditarLabor(rol, labor, userId) || esAdmin) && (
+        <Group gap="xs" wrap="nowrap" mt="sm">
+          {puedeEditarLabor(rol, labor, userId) && (
+            <Button
+              variant="light"
+              style={{ flex: 1 }}
+              leftSection={<IconEdit size={18} />}
+              onClick={() => abrirEditarLabor(labor)}
+            >
+              Editar
+            </Button>
+          )}
+          {esAdmin && (
+            <Button
+              variant="light"
+              color="red"
+              style={{ flex: 1 }}
+              leftSection={<IconTrash size={18} />}
+              onClick={() => onBorrarLabor(labor)}
+            >
+              Borrar
+            </Button>
+          )}
+        </Group>
+      )}
     </Paper>
   );
 
@@ -754,14 +782,16 @@ function VistaFichaPotrero({
               <>
                 <Stack gap="sm" hiddenFrom="sm">
                   {laboresFiltradas.map(tarjetaLabor)}
-                  <Paper bg="gray.0" radius="md" p="sm">
-                    <Group justify="space-between" wrap="nowrap">
-                      <Text fw={700}>
-                        {conFiltro ? 'Gastado en lo filtrado' : 'Gastado en este potrero'}
-                      </Text>
-                      <Text fw={800} size="lg">{formatoARS(gastoMostrado)}</Text>
-                    </Group>
-                  </Paper>
+                  {verPlata && (
+                    <Paper bg="gray.0" radius="md" p="sm">
+                      <Group justify="space-between" wrap="nowrap">
+                        <Text fw={700}>
+                          {conFiltro ? 'Gastado en lo filtrado' : 'Gastado en este potrero'}
+                        </Text>
+                        <Text fw={800} size="lg">{formatoARS(gastoMostrado)}</Text>
+                      </Group>
+                    </Paper>
+                  )}
                 </Stack>
 
                 <Box visibleFrom="sm">
@@ -786,7 +816,7 @@ function VistaFichaPotrero({
                         {/* El importe alineado a la derecha, que es la única
                             forma de poder recorrer los montos de arriba
                             abajo. */}
-                        <Table.Th w={130} ta="right">Costo</Table.Th>
+                        {verPlata && <Table.Th w={130} ta="right">Costo</Table.Th>}
                         <Table.Th w={190}>Acciones</Table.Th>
                       </Table.Tr>
                     </Table.Thead>
@@ -814,13 +844,15 @@ function VistaFichaPotrero({
                               </Text>
                             )}
                           </Table.Td>
-                          <Table.Td ta="right">
-                            <Text size="sm" fw={700}>
-                              {labor.costo && labor.costo > 0
-                                ? formatoARS(labor.costo)
-                                : '—'}
-                            </Text>
-                          </Table.Td>
+                          {verPlata && (
+                            <Table.Td ta="right">
+                              <Text size="sm" fw={700}>
+                                {labor.costo && labor.costo > 0
+                                  ? formatoARS(labor.costo)
+                                  : '—'}
+                              </Text>
+                            </Table.Td>
+                          )}
                           <Table.Td>
                             {/* "Editar · Borrar" a secas: van en la fila del
                                 objeto, que ya dice cuál es. En `sm` (36px) y
@@ -828,39 +860,45 @@ function VistaFichaPotrero({
                                 siguiente botón, y borrar pide confirmación
                                 pero errarle igual abre una ventana de más. */}
                             <Group gap="xs" wrap="nowrap">
-                              <Button
-                                size="sm"
-                                variant="light"
-                                leftSection={<IconEdit size={16} />}
-                                onClick={() => abrirEditarLabor(labor)}
-                              >
-                                Editar
-                              </Button>
-                              <Button
-                                size="sm"
-                                variant="light"
-                                color="red"
-                                leftSection={<IconTrash size={16} />}
-                                onClick={() => onBorrarLabor(labor)}
-                              >
-                                Borrar
-                              </Button>
+                              {puedeEditarLabor(rol, labor, userId) && (
+                                <Button
+                                  size="sm"
+                                  variant="light"
+                                  leftSection={<IconEdit size={16} />}
+                                  onClick={() => abrirEditarLabor(labor)}
+                                >
+                                  Editar
+                                </Button>
+                              )}
+                              {esAdmin && (
+                                <Button
+                                  size="sm"
+                                  variant="light"
+                                  color="red"
+                                  leftSection={<IconTrash size={16} />}
+                                  onClick={() => onBorrarLabor(labor)}
+                                >
+                                  Borrar
+                                </Button>
+                              )}
                             </Group>
                           </Table.Td>
                         </Table.Tr>
                       ))}
                     </Table.Tbody>
-                    <Table.Tfoot>
-                      <Table.Tr>
-                        <Table.Td colSpan={3}>
-                          {conFiltro ? 'Gastado en lo filtrado' : 'Gastado en este potrero'}
-                        </Table.Td>
-                        <Table.Td ta="right">
-                          <Text fw={800} size="lg" c="petroleo.8">{formatoARS(gastoMostrado)}</Text>
-                        </Table.Td>
-                        <Table.Td />
-                      </Table.Tr>
-                    </Table.Tfoot>
+                    {verPlata && (
+                      <Table.Tfoot>
+                        <Table.Tr>
+                          <Table.Td colSpan={3}>
+                            {conFiltro ? 'Gastado en lo filtrado' : 'Gastado en este potrero'}
+                          </Table.Td>
+                          <Table.Td ta="right">
+                            <Text fw={800} size="lg" c="petroleo.8">{formatoARS(gastoMostrado)}</Text>
+                          </Table.Td>
+                          <Table.Td />
+                        </Table.Tr>
+                      </Table.Tfoot>
+                    )}
                   </Planilla>
                 </Box>
               </>
@@ -1223,6 +1261,10 @@ function VistaFichaPotrero({
             }}
           />
 
+          {/* Quien no administra carga el costo en el ALTA (el dato lo tiene
+              quien estuvo en el campo), pero no lo vuelve a ver: al editar,
+              el campo no aparece y el costo viaja sin tocar. */}
+          {(verPlata || !laborId) && (
           <NumberInput
             label="Costo total"
             placeholder="0"
@@ -1238,7 +1280,8 @@ function VistaFichaPotrero({
               setLaborForm((f) => ({ ...f, costo }));
             }}
           />
-          {Number(laborForm.costo) > 0 && (
+          )}
+          {(verPlata || !laborId) && Number(laborForm.costo) > 0 && (
             // La labor con costo inserta su movimiento en Caja, igual que un
             // evento con costo. Se dice acá porque el usuario no tiene por qué
             // saber que las dos pantallas están conectadas.

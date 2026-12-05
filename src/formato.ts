@@ -576,8 +576,20 @@ export function inicialesDe(
  *  crudo: en pantalla se lee "Dueño". */
 export const LABEL_ROL: Record<RolCampo, string> = {
   DUENO: 'Dueño',
+  ADMINISTRADOR: 'Administrador',
+  PEON: 'Peón',
   VETERINARIO: 'Veterinario',
-  CUIDADOR: 'Cuidador',
+};
+
+/**
+ * Qué puede hacer cada rol, en una línea. Es lo que se lee al elegir el rol de
+ * alguien que se invita: el nombre solo no dice que el peón no ve la plata.
+ */
+export const DESCRIPCION_ROL: Record<RolCampo, string> = {
+  DUENO: 'Puede todo, y es el único que edita o borra el campo.',
+  ADMINISTRADOR: 'Puede todo, como vos: caja, ventas, plan y equipo.',
+  PEON: 'Ve la hacienda y carga el trabajo. No ve la plata.',
+  VETERINARIO: 'Ve la hacienda y carga sanidad y trabajos. No ve la plata.',
 };
 
 /**

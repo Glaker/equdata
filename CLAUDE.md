@@ -44,7 +44,9 @@ supabase/
                      #     (centro, pelaje de la receptora, observaciones),
                      # 021 categorías REPRODUCCION y PASEO,
                      # 022 catálogo de planes + cupo TOTAL de la cuenta
-                     #     (RPC cupo_caballos)
+                     #     (RPC cupo_caballos),
+                     # 023 equipo: roles ADMINISTRADOR/PEON/VETERINARIO,
+                     #     código de 6 números, RLS de caja y labores por rol
 scripts/
   verificar-busqueda.ts      # ejercita src/busqueda.ts (ver Comandos)
   verificar-informes.ts      # ejercita src/informes.ts (ver Comandos)
@@ -70,6 +72,10 @@ scripts/
   verificar-errores.ts       # ejercita src/errores.ts (ver Comandos)
   verificar-bienvenida.ts    # ejercita src/bienvenida.ts (ver Comandos)
   verificar-contraste.ts     # contraste WCAG de la paleta de src/theme.ts
+  verificar-codigo-campo.ts  # ejercita src/codigoCampo.ts + esAdminDelCampo() y
+                             # puedeEditarLabor() (ver Comandos)
+  pruebas-codigo-campo.sql   # pruebas de la 023 CONTRA LA BASE: un DO que termina
+                             # en RAISE, así no deja nada (ver "Equipo y roles")
   auditar-ui.mjs             # localizador de candidatos de UI (M1-M13), copiado de RC
 src/
   hooks/
@@ -80,7 +86,9 @@ src/
                            # crearEstablecimiento(userId, datos) — ÚNICA implementación
                            # del alta (crea la suscripción si falta),
                            # updateEstablecimiento, contarDependencias,
-                           # eliminarEstablecimiento (RPC, nunca .delete())
+                           # eliminarEstablecimiento (RPC, nunca .delete()),
+                           # entrarConCodigo(userId, codigo) — RPC y recarga la lista
+                           # ya parada en el campo nuevo
     useCaballos.ts         # caballos, loading, fetchCaballos(establecimientoId)
     useEventos.ts          # eventos, loading, fetchEventos(caballoId), addEvento(payload),
                            # registrarEventoMasivo(plan) — manda el plan de src/masivos.ts,
@@ -88,6 +96,9 @@ src/
                            # updateDerivadosCaballo(id, parche)
     useAgenda.ts           # tareas, loading, fetchAgenda(establecimientoId), addTarea, toggleCompletado, deleteTarea
     useCaja.ts             # movimientos, loading, fetchMovimientos(establecimientoId), addMovimiento
+    useEquipo.ts           # miembros, invitaciones (códigos vigentes), fetchEquipo(campoId),
+                           # generarCodigo(campoId, rol), anularCodigo, guardarApodo,
+                           # quitarMiembro — todo de admin; la base lo rechaza si no
     useActividad.ts        # items, loading, fetchActividad(establecimientoId) — altas + eventos + caja
                            # unificados. Cada item trae `etiqueta` (ALTA/VENTA/PARTO…), el tipo crudo
                            # que antes quedaba enterrado dentro de `titulo`
@@ -158,6 +169,9 @@ src/
                      # "¿Qué querés hacer?" de Inicio, cuándo se apaga y si
                      # al paso 1 de la bienvenida le falta algo que pedir
   pago.ts            # CBU, alias, WhatsApp y mail de soporte — fuente única
+  codigoCampo.ts     # el CÓDIGO DEL CAMPO — PURO. Formato "482 913", mensaje de
+                     # WhatsApp, vencimiento en hora argentina y el texto de cada
+                     # rechazo. Quién entra lo decide la base, nunca esto
   validaciones.ts    # esquemas Zod de TODOS los formularios + validar()
   supabase.ts        # cliente único de Supabase — NO TOCAR
   App.tsx            # coordinador liviano
@@ -201,10 +215,14 @@ true si el usuario es dueño del establecimiento o miembro en `campo_miembros`.
 | `caja` | fecha, tipo (INGRESO/EGRESO), categoria, detalle, monto, caballo_nombre_en_momento | establecimiento_id, caballo_id (SET NULL), labor_id (CASCADE) |
 | `suscripciones` | plan_nombre (default PRUEBA), estado (DERIVADO por trigger), fecha_vencimiento (default hoy+30), limite_caballos (20), limite_establecimientos (1); UNIQUE(user_id); **sólo SELECT** | user_id → auth.users |
 | `planes` | nombre (PK), titulo, precio_mensual, limite_caballos, limite_establecimientos, tagline, color, orden (unique); **vacía a propósito**, sólo SELECT | — |
-| `campo_miembros` | rol (VETERINARIO/CUIDADOR), apodo, invitado_por; UNIQUE(establecimiento, user) | establecimiento_id, user_id |
-| `campo_invitaciones` | rol, token único, usado, expires_at (7 días) | establecimiento_id, creado_por |
+| `campo_miembros` | rol (ADMINISTRADOR/PEON/VETERINARIO), apodo, invitado_por; UNIQUE(establecimiento, user); **sin INSERT** (entra sólo por la RPC), UPDATE sólo de `apodo` | establecimiento_id, user_id |
+| `campo_invitaciones` | rol, codigo (6 dígitos, único entre los vigentes), token (de la época del link, ya no se usa), usado (no se revive), expires_at (48 h) | establecimiento_id, creado_por |
+| `intentos_codigo_campo` | user_id, created_at — los intentos FALLIDOS de entrar con código; sin grants: sólo la RPC la toca | user_id → auth.users |
 
-RPCs (SECURITY DEFINER): `aceptar_invitacion(p_token)`, `obtener_miembros_campo(p_campo_id)`,
+RPCs (SECURITY DEFINER): `aceptar_invitacion(p_token)` (muerta: ver "Equipo y roles"),
+`obtener_miembros_campo(p_campo_id)` (sólo a un admin; trae email, nombre y teléfono),
+`generar_codigo_campo(p_establecimiento_id, p_rol)`, `entrar_con_codigo_campo(p_codigo)`,
+`es_admin_del_campo(p_id)`,
 `eliminar_establecimiento(p_establecimiento_id)` y `cupo_caballos(p_establecimiento_id)`
 (migración 022: límite + animales activos de TODOS los campos del dueño).
 
@@ -352,7 +370,7 @@ establecimiento sino del usuario y sobrevive a propósito.
 - **Excel y PDF comparten `COLUMNAS_HACIENDA` y `filasDeHacienda()`.** Es lo que impide que las dos exportaciones digan cosas distintas del mismo campo.
 - **El Excel declara los filtros ARRIBA de la tabla, y sólo si hay alguno puesto.** Misma regla y mismo motivo que el PDF: quien recibe una planilla de tres animales sin saber que estaba filtrada entiende que el campo tiene tres. Sin filtros no se escribe nada encima, así la exportación completa —el caso normal— queda como una tabla limpia desde la fila 1, lista para ordenar y filtrar dentro de Excel.
 - **La librería de Excel es `write-excel-file`, NO `xlsx` (SheetJS).** La versión de SheetJS publicada en npm quedó congelada con vulnerabilidades conocidas y los arreglos sólo salen por su CDN propio. Se importa por `write-excel-file/browser` —el build de Node escribe al disco y el de navegador devuelve un objeto con `toFile()`— y va con `import()` dinámico como jsPDF: queda en su propio chunk de ~14 KB gzip.
-- **Suscripción:** el DUEÑO del establecimiento paga; veterinarios y cuidadores acceden por invitación bajo la suscripción del dueño. `useSuscripcion().verificarLimite(establecimientoId)` consulta contra el `user_id` del dueño del campo, no del usuario logueado, y devuelve `{ permitido, limite, actual }`.
+- **Suscripción:** el DUEÑO del establecimiento paga; administradores, veterinarios y peones entran con el código del campo y trabajan bajo la suscripción del dueño. `useSuscripcion().verificarLimite(establecimientoId)` consulta contra el `user_id` del dueño del campo, no del usuario logueado, y devuelve `{ permitido, limite, actual }`.
 - **Límites de suscripción:** verificar `limite_caballos` / `limite_establecimientos` ANTES de crear, con `verificarLimite`.
 - **`limite_caballos` es el TOTAL de la cuenta, no POR establecimiento** (migración 022, decisión de Gero del 05/12/2026, que revierte la del 13/08). Los planes se venden por tamaño de hacienda: un Pro de 100 animales y 3 campos admite 100 **entre los tres**. Con la regla anterior admitía 300 por el precio de 100. **El conteo lo hace la RPC `cupo_caballos`, nunca una query del cliente**: un veterinario invitado a uno solo de los campos del dueño no ve los otros por RLS, y contando desde el navegador le daría un total más bajo que el real. La usan el alta, Mi Plan y la campana — los tres tienen que decir el mismo número. "Activo" adentro de la función es el espejo de `ESTADOS_INACTIVOS`: si se agrega un estado allá, va también acá. Si la RPC falla, el alta **no se bloquea** (mismo criterio que `verificarLimiteEstablecimientos`).
 - **El catálogo (migración 022): Básico $60.000 (50 animales · 1 campo) · Pro $80.000 (100 · 3) · Profesional $150.000 (300 · 7)**, por mes. Las suscripciones que ya existían **no se tocaron** al cargarlo (pedido de Gero): conservan sus límites aunque no coincidan con ningún plan. Un cambio de precio se hace en la tabla, nunca en el código.
@@ -365,7 +383,7 @@ establecimiento sino del usuario y sobrevive a propósito.
 - **Precios: `planes.precio_mensual` es la única fuente.** Ningún componente puede hardcodear ni recalcular un monto. Si el catálogo viene vacío o falla la consulta, se muestra la card "Planes a definir" — **nunca precios de relleno**: un precio inventado termina en una transferencia por el monto equivocado, que es peor que no mostrar nada. `PRUEBA` no está en el catálogo a propósito (no se vende, no tiene precio).
 - **Datos de cobro sólo en `src/pago.ts`.** CBU, alias, WhatsApp y mail viven ahí y en ningún otro lado: duplicar la cadena es cómo se termina con un CBU viejo en una pantalla y una transferencia perdida. Hoy son los mismos de RodeoControl, por decisión de Gero.
 - **Mi Plan entra en pantalla sin scrollear**: encabezado contenido, una tarjeta grande con el plan y tres columnas parejas abajo (uso del cupo / contacto / datos de cobro). La vista toma el alto disponible y las tarjetas se estiran hasta el pie. **NO se corta el desborde a la fuerza**: en una pantalla chica o con zoom es preferible scrollear a que el CBU quede recortado fuera de la caja sin que nadie lo note.
-- **Roles:** `DUENO` (implícito: `establecimientos.user_id`), `VETERINARIO` y `CUIDADOR` (en `campo_miembros`). `useEstablecimientos` ya calcula `rolesPorCampo` y `rolActual` — están disponibles pero **todavía no se usan para gatear nada en la UI** (matriz de permisos pendiente de definir).
+- **Roles:** `DUENO` (implícito: `establecimientos.user_id`), `ADMINISTRADOR`, `VETERINARIO` y `PEON` (en `campo_miembros`). La matriz y el código del campo están en **"Equipo y roles"**, más abajo.
 - **Urgencia de tareas:** `urgenciaTarea()`, `colorUrgencia`, `labelUrgencia` y `textoCountdown` de `types.ts` son la única fuente del semáforo de la agenda. Una tarea pasa a `proxima` cuando entra en su ventana `dias_anticipacion` (la define el usuario tarea por tarea). No recalcular días dentro de una vista. La Agenda ya no pinta un semáforo por tarea —va por secciones de `agenda.ts`—, pero la campana y el Inicio siguen usando éste.
 - **Sanidad vencida:** se DERIVA del historial de `eventos` (`VACUNACION` / `DESPARASITACION`), no de la agenda — la agenda muestra lo que alguien se acordó de cargar; esto muestra lo que nadie se acordó. Lógica pura en `sanidad.ts`. **Nunca contar "sin registro" como "vencida"**: un campo que recién empieza no tiene historial y decirle que tiene 80 prácticas vencidas es falso. Los dos estados se muestran por separado y, si nadie tiene nada cargado, el título es "Sin historial sanitario" (neutro), no "Sanidad al día" (verde).
 - **Plazos de sanidad — SUPUESTO A CONFIRMAR:** `PLAZOS_SANIDAD` en `sanidad.ts` (vacunación 365 días, desparasitación 120). Elegidos hacia el extremo largo del rango a propósito: una lista que grita todos los días se deja de mirar. Varía por establecimiento y por vacuna; el día que se vuelva configurable por campo, esa constante es lo que se reemplaza.
@@ -385,7 +403,23 @@ establecimiento sino del usuario y sobrevive a propósito.
 - **Lo que se hace primero vive en Inicio: la tarjeta "¿Qué querés hacer?"** (`GuiaPrimerosPasos` + `src/bienvenida.ts`). Renglones: cargar un animal · crear un potrero · anotar una tarea · registrar un evento a varios · armar un lote · mirar mi plan. **Sólo los pendientes**, cada uno se va cuando el dato existe. **Sólo al dueño.** Se apaga sola con el campo armado o a los **20 eventos** (`ACTIVIDAD_PARA_OCULTAR`). "Mirar mi plan" es el único con marca por dispositivo (`cd_guia_plan_visto`), y con el campo armado se ignora — si no, quedaría una guía de un solo renglón en el aparato nuevo.
 - **"Registrar un evento" sin animales lleva al ALTA y lo dice**: mandarlo a Masivos vacío es un callejón sin salida.
 - **Potrero, lote y tarea abren su formulario ya abierto** (`abrirFormAlEntrar` en App, ex `agendaConModal`; prop `abrirNuevo` de `PotrerosView`/`LotesView`). En Potreros y Lotes va como **estado inicial** del `useDisclosure`, no con un efecto (el lint rechaza el setState síncrono adentro de un efecto).
-- **No hay "Invitar a alguien"** como en RodeoControl: CabalData todavía no tiene pantalla de invitaciones. Cuando exista, entra como un renglón más.
+- **Todavía no hay renglón "Invitar a alguien"** como en RodeoControl, aunque la pantalla de Equipo ya existe (migración 023). Entraría como un renglón más, pero necesita saber si el campo tiene miembros, y eso es un fetch más en el gate de Inicio: se decide cuando se pida.
+
+## Equipo y roles (migración 023, portado de RodeoControl, 05/12/2026)
+
+- **Cuatro roles: DUEÑO · ADMINISTRADOR · VETERINARIO · PEÓN.** El dueño es implícito (`establecimientos.user_id`); los otros tres viven en `campo_miembros`. **CUIDADOR desapareció** y en su lugar entró PEON, con etiqueta "Peón" (decisión de Gero). No había ningún miembro cargado, así que no hubo nada que migrar.
+- **El ADMINISTRADOR tiene los permisos del dueño salvo lo estructural**: editar y borrar el establecimiento siguen siendo del dueño solo (`MisEstablecimientosView` mira `rolesPorCampo === 'DUENO'`, y `eliminar_establecimiento` lo verifica en el servidor). Todo lo demás —caja, ventas, Mi Plan, Equipo, borrar labores y potreros— lo hace igual que el dueño.
+- **Un permiso se chequea SIEMPRE con `esAdminDelCampo(rol)` de `types.ts`** (y en SQL con `es_admin_del_campo()`), nunca con `rol === 'DUENO'` suelto: con la comparación cruda el administrador queda afuera de todo lo que el dueño puede, que es exactamente el bug que hay que evitar. `null` (rol todavía sin cargar) NO administra: mejor no mostrar la caja un instante que mostrársela a un peón.
+- **La matriz:** todos ven la hacienda, lotes, agenda, potreros, masivos y el registro, y cargan eventos, labores y tareas. **Sólo admin:** Caja, Mi Plan, Equipo, el evento VENTA, borrar una labor o un potrero, y los avisos del cupo y del "por vencer" en la campana. **Editar una labor:** el admin cualquiera, los demás sólo las que cargaron ellos (`puedeEditarLabor()`; una labor sin autor es sólo de admin).
+- **"Carga la plata pero no la ve" (decisión de Gero).** El peón y el veterinario cargan el costo de un evento o de una labor —el dato lo tiene quien estuvo en el campo—, pero después no lo ven: ni en el historial de la ficha, ni en el Registro de actividad (sin columna Importe y sin la opción "Caja" del filtro), ni en Inicio, ni en el total de labores del potrero, ni en los PDF (`sinPlata` de `pdf.ts` saca la columna entera: vacía se leería "no costó nada"). Se corta en `useActividad` (`verPlata`) y no en cada vista. Al EDITAR una labor el costo no aparece y viaja sin tocar.
+- **La base es la que garantiza; la UI sólo no ofrece.** `caja` tiene la RLS partida por comando: SELECT/UPDATE/DELETE para admin, **INSERT para cualquier miembro** —es lo que deja que un peón registre un evento con costo—. Por eso los inserts en caja van **sin `.select()`**: pedir la fila de vuelta es un SELECT y el peón no lo tiene. La VENTA de un no-admin la frena un trigger (`trg_eventos_venta_solo_admin`, 42501) aunque el formulario ya no la ofrezca.
+- **El movimiento de caja de una labor EDITADA lo sincroniza un trigger** (`trg_labores_sincronizar_caja`, SECURITY DEFINER), ya no `useLabores.updateLabor`. Desde el cliente un peón no puede leer la caja: no encontraba el movimiento de su labor y le metía uno duplicado. El alta de la labor sigue insertando desde el cliente (INSERT sí tiene).
+- **Se OCULTA, no se deshabilita** (`ocultas` de `SidebarNav`/`BottomNav`, `DESTINOS_SOLO_ADMIN` en `navegacion.ts`): no hay nada que el peón pueda hacer para que se le habilite Caja, y un ítem gris es una pregunta que termina en una llamada. El candado sigue siendo sólo para el plan vencido, que sí tiene arreglo. App **deriva** la vista (`vistaEfectiva`) igual que con el plan: un veterinario parado en Caja de su campo que cambia a uno ajeno cae en Inicio, y al volver vuelve a Caja. Con el plan vencido, Mi Plan lo ve todo el mundo: es la pantalla que explica el corte.
+- **En un campo ajeno el header lleva el rol al lado del nombre del campo** (badge con su palabra). En los propios no: diría "Dueño" siempre y no informa nada.
+- **Se entra SÓLO con el código de 6 números, no hay link** (decisión de Gero). Lo saca un admin en **Equipo** eligiendo el rol ANTES (el código lleva el rol adentro: quien entra no elige con qué mano), y se manda por WhatsApp con el mensaje armado o se dicta ("482 913"). Se tipea en la **bienvenida** ("Tengo un código del campo") o en **Mis Establecimientos** ("Entrar a otro campo"), en UN campo grande y no seis cajitas.
+- **Los límites son los de RodeoControl:** dura **48 h**, sirve para **una persona**, **5 intentos fallidos por hora** por usuario y **20 códigos sin usar** por campo. El código lo sortea la base con `gen_random_bytes` (nunca el cliente) y es único entre los vigentes por un índice parcial. Un rechazo por código inválido dice lo mismo si no existe, venció o ya se usó: distinguirlos le diría a quien prueba números cuáles existieron. Un código usado o anulado **no se revive** (trigger): si no, anular uno dado por error no garantizaba nada.
+- **Cambiar el rol de alguien = sacarlo del equipo y mandarle otro código.** No hay UPDATE del rol desde el cliente (sólo de `apodo`): un admin que se "baja" a peón a otro admin sin pasar por una decisión explícita es justo lo que no tiene que poder pasar con un toque.
+- **`scripts/pruebas-codigo-campo.sql` es la prueba de verdad de todo esto** (63 casos: cada rol contra cada tabla, los límites, el no-revivir). Va contra la base y termina en `RAISE`, así que no deja nada. Si se toca la RLS de caja, labores, eventos o del equipo, se corre.
 
 ## Patrones de código
 
@@ -537,7 +571,7 @@ estructuralmente imposible, no "improbable". Si alguna vez hace falta, va con
 ## NO tocar
 
 - `src/supabase.ts` (cliente único; usa `VITE_SUPABASE_URL` y `VITE_SUPABASE_PUBLISHABLE_KEY` del `.env`).
-- Función SQL `aceptar_invitacion` (flujo completo de invitaciones depende de ella).
+- Función SQL `aceptar_invitacion`. **Desde la 023 ya no la usa nadie**: no se puede crear una invitación con token (el cliente no tiene INSERT en `campo_invitaciones`, sólo `generar_codigo_campo` escribe ahí y deja el token vacío), así que el camino del link quedó muerto sin tocar la función. Si algún día se borra, va en una migración propia.
 - Función SQL `tiene_acceso_a_campo` (impacta TODAS las políticas RLS).
 
 ## Comandos
@@ -570,6 +604,7 @@ estructuralmente imposible, no "improbable". Si alguna vez hace falta, va con
   npx esbuild scripts/verificar-agenda.ts       --bundle --platform=node --format=esm --outfile=tmp.mjs && node tmp.mjs
   npx esbuild scripts/verificar-errores.ts      --bundle --platform=node --format=esm --outfile=tmp.mjs && node tmp.mjs
   npx esbuild scripts/verificar-bienvenida.ts   --bundle --platform=node --format=esm --outfile=tmp.mjs && node tmp.mjs
+  npx esbuild scripts/verificar-codigo-campo.ts --bundle --platform=node --format=esm --outfile=tmp.mjs && node tmp.mjs
   npx esbuild scripts/verificar-contraste.ts    --bundle --platform=node --format=esm --outfile=tmp.mjs && node tmp.mjs
   ```
 - `node scripts/auditar-ui.mjs` — candidatos de UI de toda la app (ícono sin texto, toque chico, error crudo, espera sin texto, botón que no dice qué hace…), resumidos por archivo; con un archivo de argumento da el detalle. **No da veredictos**: cada candidato se confirma leyendo el código, y un comentario que explique el porqué lo cancela. Correrlo al terminar un cambio de UI y mirar que no suban M11 ni M12, que hoy están en cero.

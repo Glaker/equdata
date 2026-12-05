@@ -234,7 +234,45 @@ export type TipoEvento =
   | 'BAJA'
   | 'VENTA';
 
-export type RolCampo = 'DUENO' | 'VETERINARIO' | 'CUIDADOR';
+/**
+ * El rol de alguien en un campo. Los mismos cuatro de RodeoControl
+ * (migración 023): el DUEÑO no tiene fila en `campo_miembros` —es
+ * `establecimientos.user_id`— y los otros tres entran con el código del campo.
+ */
+export type RolCampo = 'DUENO' | 'ADMINISTRADOR' | 'PEON' | 'VETERINARIO';
+
+/** Los roles que se pueden dar al invitar: todos menos el de dueño. */
+export type RolMiembro = Exclude<RolCampo, 'DUENO'>;
+
+/** En el orden en que se ofrecen al invitar: del que menos ve al que más. */
+export const ROLES_MIEMBRO: RolMiembro[] = ['PEON', 'VETERINARIO', 'ADMINISTRADOR'];
+
+/**
+ * ¿Administra este campo? Dueño o ADMINISTRADOR.
+ *
+ * Es la ÚNICA forma de chequear un permiso: nunca `rol === 'DUENO'`. El
+ * ADMINISTRADOR tiene la misma mano que el dueño —caja, plan, ventas, equipo,
+ * borrar labores—; la diferencia es estructural (no es el `user_id` del campo),
+ * así que crear, editar o borrar el establecimiento siguen siendo del dueño, y
+ * ahí sí se compara contra 'DUENO'. Espejo de `es_admin_del_campo()` en la base.
+ *
+ * `null` (todavía no se sabe el rol) es NO: mostrar la caja un instante a quien
+ * no la puede ver es peor que tardar un instante en mostrársela a quien sí.
+ */
+export const esAdminDelCampo = (rol: RolCampo | null | undefined): boolean =>
+  rol === 'DUENO' || rol === 'ADMINISTRADOR';
+
+/**
+ * ¿Puede editar esta labor? El admin, cualquiera; el resto, la que cargó él.
+ * Espejo de la policy `labores_update` (migración 023). Borrarla es sólo de
+ * admin y se pregunta con `esAdminDelCampo`.
+ */
+export const puedeEditarLabor = (
+  rol: RolCampo | null | undefined,
+  labor: { creado_por?: string | null },
+  userId: string | null | undefined,
+): boolean =>
+  esAdminDelCampo(rol) || (!!userId && labor.creado_por === userId);
 
 /**
  * En qué anda un potrero. Dos valores y ninguno más, igual que el CHECK de la
@@ -649,12 +687,36 @@ export interface Plan {
   orden: number;
 }
 
-export interface CampoMiembro {
+/**
+ * Una persona del equipo de un campo, como la devuelve la RPC
+ * `obtener_miembros_campo` (sólo a un admin). Nombre, apellido y teléfono son
+ * los de su "Mi cuenta" y pueden venir vacíos; el apodo lo pone el admin.
+ */
+export interface MiembroCampo {
+  user_id: string;
+  email: string;
+  rol: RolMiembro;
+  apodo: string | null;
+  nombre: string | null;
+  apellido: string | null;
+  telefono: string | null;
+  /** Cuándo entró al campo. */
+  created_at: string;
+}
+
+/**
+ * Un código del campo sin usar (`campo_invitaciones`, migración 023). Lo ve
+ * sólo un admin: se muestra para volver a dictarlo y para anularlo.
+ */
+export interface InvitacionCampo {
   id: string;
   establecimiento_id: string;
-  user_id: string;
-  rol: RolCampo;
-  apodo?: string | null;
+  rol: RolMiembro;
+  codigo: string | null;
+  usado: boolean;
+  creado_por: string | null;
+  created_at: string;
+  expires_at: string;
 }
 
 /**
@@ -801,13 +863,16 @@ export const colorCalificacion = (calificacion: Calificacion): string =>
   })[calificacion];
 
 // Color del badge de rol en un campo. Única fuente de verdad, igual que
-// colorEstado: el dueño se distingue del resto (es el único que puede editar
-// o borrar el campo), veterinario y cuidador se leen como participantes.
+// colorEstado. Dueño y administrador en la familia de la marca (manejan el
+// campo), veterinario en azul (manejo e información, el papel del azul en la
+// paleta) y peón en gris. Ningún rojo ni naranja: un rol no es una alerta. Y
+// el color nunca va solo: el badge lleva siempre `LABEL_ROL`.
 export const colorRol = (rol: RolCampo): string =>
   ({
     DUENO: 'petroleo',
-    VETERINARIO: 'suela',
-    CUIDADOR: 'gray',
+    ADMINISTRADOR: 'suela',
+    VETERINARIO: 'blue',
+    PEON: 'gray',
   })[rol];
 
 /**

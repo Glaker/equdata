@@ -17,11 +17,12 @@ import {
 } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import { notifications } from '@mantine/notifications';
-import { IconEdit, IconPlus, IconTrash } from '@tabler/icons-react';
+import { IconEdit, IconKey, IconPlus, IconTrash } from '@tabler/icons-react';
 import CamposEstablecimiento from '../components/CamposEstablecimiento';
+import EntrarConCodigo from '../components/EntrarConCodigo';
 import type { FormEstablecimiento } from '../components/CamposEstablecimiento';
 import { useEstablecimientos } from '../hooks/useEstablecimientos';
-import type { DependenciasCampo } from '../hooks/useEstablecimientos';
+import type { DependenciasCampo, ResultadoEntrarConCodigo } from '../hooks/useEstablecimientos';
 import { useSuscripcion } from '../hooks/useSuscripcion';
 import { LABEL_ROL } from '../formato';
 import { colorRol } from '../types';
@@ -35,16 +36,19 @@ interface Props {
   rolesPorCampo: Record<string, RolCampo>;
   /** Recarga la lista del hook global de App (y reacomoda el campo activo). */
   onCambios: () => void | Promise<void>;
+  /** Sumarse al campo de otro con su código (el `entrarConCodigo` de App). */
+  onEntrarConCodigo: (codigo: string) => Promise<ResultadoEntrarConCodigo>;
 }
 
 function MisEstablecimientosView({
-  userId, establecimientos, rolesPorCampo, onCambios,
+  userId, establecimientos, rolesPorCampo, onCambios, onEntrarConCodigo,
 }: Props) {
   const {
     crearEstablecimiento, updateEstablecimiento,
     contarDependencias, eliminarEstablecimiento,
   } = useEstablecimientos();
   const { verificarLimiteEstablecimientos } = useSuscripcion();
+  const [codigoAbierto, { open: abrirCodigo, close: cerrarCodigo }] = useDisclosure();
 
   // --- Alta y edición (mismo modal, mismos campos) -------------------------
   const [modalOpened, { open: openModal, close: closeModal }] = useDisclosure();
@@ -158,9 +162,18 @@ function MisEstablecimientosView({
           titulo="Mis Establecimientos"
           cifra={establecimientos.length > 0 ? establecimientos.length : undefined}
           acciones={(
-            <Button leftSection={<IconPlus size={18} />} onClick={() => void abrirCrear()}>
-              Crear nuevo establecimiento
-            </Button>
+            <>
+              {/* Sumarse al campo de otro en cualquier momento, no sólo la
+                  primera vez: el veterinario que atiende varios haras entra
+                  a cada uno con su código. Secundario: lo principal de esta
+                  pantalla sigue siendo administrar los propios. */}
+              <Button variant="default" leftSection={<IconKey size={18} />} onClick={abrirCodigo}>
+                Entrar a otro campo
+              </Button>
+              <Button leftSection={<IconPlus size={18} />} onClick={() => void abrirCrear()}>
+                Crear nuevo establecimiento
+              </Button>
+            </>
           )}
         />
 
@@ -171,9 +184,11 @@ function MisEstablecimientosView({
         ) : (
           <SimpleGrid cols={{ base: 1, sm: 2, md: 3 }} spacing="sm">
             {establecimientos.map((e) => {
-              // Gateo por ownership directo, no por la matriz de permisos
-              // (sigue pendiente): editar y borrar son del dueño y de nadie
-              // más. Se ocultan, no se deshabilitan.
+              // Gateo por ownership directo y NO por `esAdminDelCampo`: editar
+              // y borrar el campo es lo ESTRUCTURAL, y eso queda del dueño
+              // aunque un administrador tenga su misma mano en todo lo demás.
+              // La RLS de `establecimientos` dice lo mismo. Se ocultan, no se
+              // deshabilitan.
               const esPropio = e.user_id === userId;
               const rol = rolesPorCampo[e.id];
 
@@ -241,6 +256,21 @@ function MisEstablecimientosView({
               {editando ? 'Guardar cambios' : 'Crear establecimiento'}
             </Button>
           </Group>
+        </Stack>
+      </ModalFormulario>
+
+      <ModalFormulario
+        opened={codigoAbierto}
+        onClose={cerrarCodigo}
+        sucio={false}
+        title="Entrar a otro campo"
+      >
+        <Stack gap="md">
+          <Text c="gray.7">
+            Pedile el código al dueño o al administrador de ese campo: lo saca
+            en <b>Equipo</b>. Sirve 48 horas y para una sola persona.
+          </Text>
+          <EntrarConCodigo onEntrar={onEntrarConCodigo} dentroDeLaApp />
         </Stack>
       </ModalFormulario>
 

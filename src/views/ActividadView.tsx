@@ -60,6 +60,12 @@ interface Props {
    * al toque se lee como que la app se colgó.
    */
   onVerFicha: (caballoId: string) => void;
+  /**
+   * Dueño o administrador. El peón y el veterinario no ven la plata
+   * (migración 023): sin columna de importe, sin el filtro "Caja" —que para
+   * ellos siempre daría vacío— y sin montos en el PDF.
+   */
+  verPlata: boolean;
 }
 
 const colorCategoria: Record<'ALTA' | 'EVENTO' | 'CAJA', string> = {
@@ -131,7 +137,7 @@ function Medallon({ item, chico }: { item: ActividadItem; chico?: boolean }) {
  */
 const PASO = 10;
 
-function ActividadView({ campoId, nombreCampo, onVerFicha }: Props) {
+function ActividadView({ campoId, nombreCampo, onVerFicha, verPlata }: Props) {
   const { items, loading, fetchActividad } = useActividad();
   const { caballos, fetchCaballos } = useCaballos();
 
@@ -141,8 +147,8 @@ function ActividadView({ campoId, nombreCampo, onVerFicha }: Props) {
   const enCelular = useMediaQuery('(max-width: 48em)', false, { getInitialValueInEffect: false });
 
   useEffect(() => {
-    void fetchActividad(campoId);
-  }, [campoId]);
+    void fetchActividad(campoId, verPlata);
+  }, [campoId, verPlata]);
 
   useEffect(() => {
     void fetchCaballos(campoId);
@@ -215,6 +221,7 @@ function ActividadView({ campoId, nombreCampo, onVerFicha }: Props) {
       const { descargarInformeActividad } = await import('../pdf');
       await descargarInformeActividad(filtrados, {
         campo: nombreCampo,
+        sinPlata: !verPlata,
         sufijoArchivo: sufijoDeArchivo(periodo),
         descripcion: descripcionActividad(
           etiquetaPeriodo,
@@ -248,7 +255,7 @@ function ActividadView({ campoId, nombreCampo, onVerFicha }: Props) {
         data={[
           { value: 'ALTA', label: 'Altas' },
           { value: 'EVENTO', label: 'Eventos' },
-          { value: 'CAJA', label: 'Caja' },
+          ...(verPlata ? [{ value: 'CAJA', label: 'Caja' }] : []),
         ]}
         value={filtroCategoria}
         onChange={(v) => cambiarCategoria(v as ActividadItem['categoria'] | null)}
@@ -450,7 +457,7 @@ function ActividadView({ campoId, nombreCampo, onVerFicha }: Props) {
                   <Table.Th w="28%">Actividad</Table.Th>
                   <Table.Th>Detalle</Table.Th>
                   <Table.Th w="17%">Cargado</Table.Th>
-                  <Table.Th w="16%" ta="right">Importe</Table.Th>
+                  {verPlata && <Table.Th w="16%" ta="right">Importe</Table.Th>}
                   <Table.Th w={44} aria-label="Ir a la ficha" />
                 </Table.Tr>
               </Table.Thead>
@@ -461,7 +468,7 @@ function ActividadView({ campoId, nombreCampo, onVerFicha }: Props) {
                     {/* La banda del día cruza las cinco columnas: separa sin
                         agregar una caja ni repetir la fecha en cada fila. */}
                     <Table.Tr className={planillaCss.banda}>
-                      <Table.Td colSpan={5}>
+                      <Table.Td colSpan={verPlata ? 5 : 4}>
                         <Text fw={700} size="sm" c="petroleo.8">{grupo.etiqueta}</Text>
                       </Table.Td>
                     </Table.Tr>
@@ -494,11 +501,13 @@ function ActividadView({ campoId, nombreCampo, onVerFicha }: Props) {
                               {textoDeCarga(i.fecha, i.registradoEn)}
                             </Text>
                           </Table.Td>
-                          <Table.Td ta="right">
-                            <Text fw={700} size="sm" c={monto ? colorMontoDe(i) : undefined}>
-                              {monto ?? ''}
-                            </Text>
-                          </Table.Td>
+                          {verPlata && (
+                            <Table.Td ta="right">
+                              <Text fw={700} size="sm" c={monto ? colorMontoDe(i) : undefined}>
+                                {monto ?? ''}
+                              </Text>
+                            </Table.Td>
+                          )}
                           <Table.Td>
                             {/* La flecha marca cuáles filas llevan a algún lado:
                                 sin ella, un movimiento de caja cargado a mano

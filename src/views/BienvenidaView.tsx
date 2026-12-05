@@ -19,6 +19,7 @@ import {
   IconCash,
   IconClipboardPlus,
   IconHorse,
+  IconKey,
   IconMap,
   IconPhone,
   IconReportAnalytics,
@@ -26,6 +27,7 @@ import {
   IconUsersGroup,
 } from '@tabler/icons-react';
 import CamposEstablecimiento from '../components/CamposEstablecimiento';
+import EntrarConCodigo from '../components/EntrarConCodigo';
 import type { FormEstablecimiento } from '../components/CamposEstablecimiento';
 import LogoCabalData from '../components/LogoCabalData';
 import { useEstablecimientos } from '../hooks/useEstablecimientos';
@@ -35,6 +37,7 @@ import { LIENZO } from '../theme';
 import { esquemaDatosBienvenida, esquemaEstablecimiento, sinError, validar } from '../validaciones';
 import type { ErroresCampo } from '../validaciones';
 import type { PerfilUsuario } from '../types';
+import type { ResultadoEntrarConCodigo } from '../hooks/useEstablecimientos';
 
 interface Props {
   userId: string;
@@ -43,9 +46,20 @@ interface Props {
   signOut: () => Promise<void>;
   /** Recarga los campos de App: recién ahí se sale de la bienvenida. */
   onTerminar: () => void;
+  /**
+   * Entrar al campo de OTRO con el código de 6 números (migración 023). Es el
+   * `entrarConCodigo` de App: si entra, App recarga los campos y la bienvenida
+   * se va sola, porque el gate es el dato.
+   */
+  onEntrarConCodigo: (codigo: string) => Promise<ResultadoEntrarConCodigo>;
 }
 
-type Paso = 'datos' | 'campo' | 'listo';
+/**
+ * `codigo` es la alternativa al paso 2: quien no es dueño de nada sino que
+ * trabaja en el campo de otro (el peón, el veterinario) no tiene que crear un
+ * campo vacío para poder entrar al que le corresponde.
+ */
+type Paso = 'datos' | 'campo' | 'codigo' | 'listo';
 
 /**
  * Lo que tiene la app, con el nombre EXACTO del menú: es lo que después va a
@@ -84,7 +98,7 @@ const QUE_TIENE = [
  * Si cierra la pestaña en el paso 3, la próxima vez entra directo a Inicio,
  * que es lo correcto — el campo ya está.
  */
-function BienvenidaView({ userId, perfil, actualizarPerfil, signOut, onTerminar }: Props) {
+function BienvenidaView({ userId, perfil, actualizarPerfil, signOut, onTerminar, onEntrarConCodigo }: Props) {
   const { crearEstablecimiento } = useEstablecimientos();
 
   // Quien ya cargó sus datos y cerró antes de crear el campo arranca en el
@@ -145,7 +159,8 @@ function BienvenidaView({ userId, perfil, actualizarPerfil, signOut, onTerminar 
   const enviar = () => {
     if (paso === 'datos') void guardarDatos();
     else if (paso === 'campo') void crearCampo();
-    else onTerminar();
+    // El código tiene su propio botón y su Enter: acá no hay nada que mandar.
+    else if (paso === 'listo') onTerminar();
   };
 
   const numeroDePaso = paso === 'datos' ? 1 : 2;
@@ -266,6 +281,48 @@ function BienvenidaView({ userId, perfil, actualizarPerfil, signOut, onTerminar 
                   style={{ alignSelf: 'center' }}
                 >
                   Volver a mis datos
+                </Button>
+
+                {/* La otra puerta: quien trabaja en el campo de otra persona.
+                    Abajo y en gris a propósito: el que llega solo a la app es
+                    casi siempre un dueño, y la acción principal es la suya. */}
+                <Paper radius="md" p="sm" bg="gray.0">
+                  <Stack gap="xs">
+                    <Text size="sm" c="gray.8">
+                      ¿Trabajás en el campo de otra persona? No crees uno: pedile el
+                      código del campo al dueño.
+                    </Text>
+                    <Button
+                      type="button"
+                      variant="default"
+                      leftSection={<IconKey size={18} />}
+                      onClick={() => { setErrores({}); setPaso('codigo'); }}
+                    >
+                      Tengo un código del campo
+                    </Button>
+                  </Stack>
+                </Paper>
+              </>
+            )}
+
+            {paso === 'codigo' && (
+              <>
+                <Box>
+                  <Title order={2} fz="1.75rem">Entrá al campo donde trabajás</Title>
+                  <Text c="dimmed" mt={4}>
+                    El dueño o el administrador del campo lo saca en <b>Equipo</b> y
+                    te lo pasa. Sirve 48 horas y para una sola persona.
+                  </Text>
+                </Box>
+                <EntrarConCodigo onEntrar={onEntrarConCodigo} />
+                <Button
+                  type="button"
+                  variant="subtle"
+                  leftSection={<IconArrowLeft size={18} />}
+                  onClick={() => setPaso('campo')}
+                  style={{ alignSelf: 'center' }}
+                >
+                  Volver: quiero crear mi campo
                 </Button>
               </>
             )}

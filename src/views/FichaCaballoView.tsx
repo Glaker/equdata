@@ -109,6 +109,13 @@ interface Props {
   textoVolver: string;
   onVolver: () => void;
   onBaja: () => void;
+  /**
+   * Dueño o administrador (migración 023). Quien no lo es no VENDE —la venta
+   * mete plata en la caja; la base igual la rechaza— y no ve importes: los
+   * carga al registrar un evento, pero no los vuelve a ver ni en el
+   * historial ni en el PDF (decisión de Gero, 05/12/2026).
+   */
+  esAdmin: boolean;
 }
 
 const TIPOS_EVENTO: TipoEvento[] = [
@@ -210,7 +217,7 @@ function Dato({ rotulo, children }: { rotulo: string; children: ReactNode }) {
 }
 
 function FichaCaballoView({
-  caballoId, campoId, nombreCampo, textoVolver, onVolver, onBaja,
+  caballoId, campoId, nombreCampo, textoVolver, onVolver, onBaja, esAdmin,
 }: Props) {
   const { caballos, loading, fetchCaballos } = useCaballos();
   const {
@@ -320,6 +327,7 @@ function FichaCaballoView({
         genealogiaDeFicha(caballo),
         {
           campo: nombreCampo,
+          sinPlata: !esAdmin,
           sufijoArchivo: dayjs().format('YYYY-MM-DD'),
           descripcion: {
             titulo: 'Ficha del animal',
@@ -1132,7 +1140,7 @@ function FichaCaballoView({
                       {ev.resultado && (
                         <Text size="sm" c="dimmed">Resultado: {ev.resultado}</Text>
                       )}
-                      {ev.costo && (
+                      {esAdmin && ev.costo && (
                         <Text size="sm" fw={700} c={entra ? 'verde.7' : 'red.6'}>
                           {entra ? '+' : '-'}{formatoARS(Number(ev.costo))}
                         </Text>
@@ -1154,7 +1162,7 @@ function FichaCaballoView({
                       <Text size="sm" c="dimmed">Resultado: {ev.resultado}</Text>
                     )}
                   </Box>
-                  {ev.costo && (
+                  {esAdmin && ev.costo && (
                     <Text
                       size="sm"
                       fw={700}
@@ -1576,7 +1584,11 @@ function FichaCaballoView({
             label="Tipo"
             required
             placeholder="Seleccioná"
-            data={TIPOS_EVENTO.map((t) => ({ value: t, label: LABEL_EVENTO[t] }))}
+            // La VENTA no se le ofrece a quien no administra: se oculta, no se
+            // deshabilita (no hay nada que él pueda hacer para habilitarla).
+            data={TIPOS_EVENTO
+              .filter((t) => esAdmin || t !== 'VENTA')
+              .map((t) => ({ value: t, label: LABEL_EVENTO[t] }))}
             value={eForm.tipo || null}
             onChange={(v) => cambiarTipoEvento((v ?? '') as TipoEvento | '')}
             error={eErrores.tipo}

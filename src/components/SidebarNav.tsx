@@ -29,6 +29,13 @@ interface Props {
    * datos con ellas — que es la lectura que hay que evitar.
    */
   deshabilitadas?: Vista[];
+  /**
+   * Destinos que NO se dibujan: los `soloAdmin` para el peón y el
+   * veterinario. Se ocultan y no se deshabilitan porque a diferencia del plan
+   * vencido no hay nada que el usuario pueda hacer para abrirlos. Una sección
+   * que queda sin ningún ítem se va entera, con su título.
+   */
+  ocultas?: Vista[];
 }
 
 /**
@@ -36,10 +43,11 @@ interface Props {
  * En mobile se reusa tal cual dentro del panel "Más" del BottomNav — no
  * duplicar esta lista en ningún otro componente.
  */
-function SidebarNav({ vista, onNavegar, deshabilitadas = [] }: Props) {
+function SidebarNav({ vista, onNavegar, deshabilitadas = [], ocultas = [] }: Props) {
+  const visibles = DESTINOS.filter(([clave]) => !ocultas.includes(clave));
   return (
     <Stack gap="md">
-      {SECCIONES.map((seccion) => (
+      {SECCIONES.filter((seccion) => visibles.some(([, v]) => v.seccion === seccion)).map((seccion) => (
         <Stack key={seccion} gap={4}>
           <Text
             size="xs" fw={700} px="xs"
@@ -47,7 +55,7 @@ function SidebarNav({ vista, onNavegar, deshabilitadas = [] }: Props) {
           >
             {seccion}
           </Text>
-          {DESTINOS
+          {visibles
             .filter(([, v]) => v.seccion === seccion)
             .map(([clave, v]) => {
               const activo = destinoActivo(vista) === clave;

@@ -19,7 +19,7 @@ const LIMITE_CABALLOS_DEFAULT = 20;
 
 /**
  * Límites del plan del DUEÑO del campo, no del usuario logueado
- * (veterinarios/cuidadores acceden bajo la suscripción del dueño).
+ * (administradores, veterinarios y peones acceden bajo la suscripción del dueño).
  *
  * **`limite_caballos` es el TOTAL de la cuenta, la suma de todos los campos del
  * dueño** (migración 022, decisión de Gero del 05/12/2026, que revierte la del
@@ -140,7 +140,7 @@ export function useSuscripcion() {
   /**
    * Límite de establecimientos PROPIOS del usuario. A diferencia de
    * `verificarLimite`, acá el dueño es el propio usuario logueado: los campos
-   * en los que participa como veterinario o cuidador no cuentan contra su plan
+   * en los que participa como miembro (administrador, veterinario o peón) no cuentan contra su plan
    * (los paga el dueño de cada uno).
    *
    * Desde la migración 007 la fila de `suscripciones` la crea un trigger al

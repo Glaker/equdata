@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import {
   ActionIcon,
   AppShell,
+  Badge,
   Center,
   Group,
   Menu,
@@ -34,12 +35,14 @@ import AgendaView from './views/AgendaView';
 import ActividadView from './views/ActividadView';
 import MisEstablecimientosView from './views/MisEstablecimientosView';
 import MiPlanView from './views/MiPlanView';
+import EquipoView from './views/EquipoView';
 import SidebarNav from './components/SidebarNav';
 import BottomNav from './components/BottomNav';
 import CampanaNotificaciones from './components/CampanaNotificaciones';
 import LogoCabalData from './components/LogoCabalData';
 import AvatarUsuario from './components/AvatarUsuario';
-import { nombreParaMostrar, tituloPestana } from './formato';
+import { LABEL_ROL, nombreParaMostrar, tituloPestana } from './formato';
+import { colorRol, esAdminDelCampo } from './types';
 import { LIENZO } from './theme';
 // Estado de UI puro: qué vista está activa. Los datos viven en hooks.
 // El catálogo de destinos vive en ./navegacion (fuente única para sidebar
@@ -48,6 +51,7 @@ import {
   ALTO_HEADER,
   ANCHO_NAVBAR,
   DESTINOS_BLOQUEABLES,
+  DESTINOS_SOLO_ADMIN,
   NAV_ACENTO,
   NAV_COLOR_INACTIVO,
   nombreDePantalla,
@@ -77,8 +81,8 @@ function App() {
     actualizarPerfil, cambiarEmail, enviarResetPassword, cambiarPassword,
   } = useAuth();
   const {
-    establecimientos, rolesPorCampo, campoId, setCampoId,
-    loadEstablecimientos, loading: estLoading,
+    establecimientos, rolesPorCampo, rolActual, campoId, setCampoId,
+    loadEstablecimientos, entrarConCodigo, loading: estLoading,
   } = useEstablecimientos();
   const {
     suscripcion, planes, cargarSuscripcion, cargarPlanes,
@@ -220,8 +224,30 @@ function App() {
    * cambia a otro campo con el selector— vuelve solo a esa pantalla en vez de
    * quedar varado en "Mi Plan".
    */
-  const vistaEfectiva: VistaKey =
+  const vistaPorPlan: VistaKey =
     planVencido && !VISTAS_SIN_SUSCRIPCION.includes(vista) ? 'miPlan' : vista;
+
+  /**
+   * ¿Administra el campo ACTIVO? Dueño o ADMINISTRADOR (migración 023). Es el
+   * rol en el campo activo, así que cambiar de campo en el selector cambia qué
+   * se ve.
+   */
+  const esAdmin = esAdminDelCampo(rolActual);
+
+  /**
+   * Quien no administra no entra a Caja, Equipo ni Mi Plan, y se deriva igual
+   * que el plan vencido, sin `setVista` en un efecto: un veterinario que
+   * estaba en Caja de su propio campo y cambia a uno donde es invitado cae en
+   * Inicio, y al volver al suyo vuelve a Caja.
+   *
+   * La excepción es Mi Plan con el plan VENCIDO: es la pantalla que explica
+   * el corte, y la ve todo el mundo (para quien no es el titular ya dice "el
+   * plan de este campo venció").
+   */
+  const vistaEfectiva: VistaKey =
+    !esAdmin && !planVencido && (DESTINOS_SOLO_ADMIN as VistaKey[]).includes(vistaPorPlan)
+      ? 'inicio'
+      : vistaPorPlan;
 
   if (authLoading || estLoading) {
     return (
@@ -254,6 +280,7 @@ function App() {
         actualizarPerfil={actualizarPerfil}
         signOut={signOut}
         onTerminar={() => void loadEstablecimientos(user!.id)}
+        onEntrarConCodigo={(codigo) => entrarConCodigo(user!.id, codigo)}
       />
     );
   }
@@ -263,6 +290,8 @@ function App() {
 
   // Vacío mientras el plan esté al día: no hay nada bloqueado que mostrar.
   const destinosBloqueados = planVencido ? DESTINOS_BLOQUEABLES : [];
+  // Se ocultan (no se bloquean): no hay nada que el usuario pueda hacer para abrirlos.
+  const destinosOcultos = esAdmin ? [] : DESTINOS_SOLO_ADMIN;
 
   const selectorCampo = (
     <Select
@@ -350,6 +379,15 @@ function App() {
             >
               {nombreCampo}
             </Text>
+            {/* El rol, sólo en un campo ajeno: dice con qué mano se está
+                adentro (por qué no hay Caja, por ejemplo). En los propios
+                sería la misma etiqueta siempre y no informa nada. El color
+                va con su palabra, nunca solo. */}
+            {rolActual && rolActual !== 'DUENO' && (
+              <Badge color={colorRol(rolActual)} variant="white" ml="sm" style={{ flexShrink: 0 }}>
+                {LABEL_ROL[rolActual]}
+              </Badge>
+            )}
           </Group>
 
           {/* Mobile: título de la vista actual, o el selector de campo si hay
@@ -379,6 +417,7 @@ function App() {
                 key={campoId}
                 campoId={campoId}
                 userId={user.id}
+                esAdmin={esAdmin}
                 onNavegar={navegar}
               />
             )}
@@ -440,6 +479,7 @@ function App() {
             vista={vistaEfectiva}
             onNavegar={navegar}
             deshabilitadas={destinosBloqueados}
+            ocultas={destinosOcultos}
           />
         </ScrollArea>
 
@@ -484,6 +524,7 @@ function App() {
           vista={vistaEfectiva}
           onNavegar={navegar}
           deshabilitadas={destinosBloqueados}
+          ocultas={destinosOcultos}
         />
       </AppShell.Footer>
 
@@ -497,6 +538,7 @@ function App() {
             caballoId={caballoId}
             campoId={campoId!}
             nombreCampo={nombreCampo}
+            esAdmin={esAdmin}
             // El enlace dice a DÓNDE vuelve: la ficha se abre desde Hacienda,
             // Bajas, Agenda y Actividad, y un "Volver a Hacienda Activa" fijo
             // mentía en las otras tres.
@@ -523,6 +565,7 @@ function App() {
               campoId={campoId}
               nombreUsuario={perfil.nombre}
               esDueno={rolesPorCampo[campoId] === 'DUENO'}
+              verPlata={esAdmin}
               onElegirGuia={elegirAccionGuia}
               onNavegar={navegar}
               onNuevoAnimal={() => setVista('altaCaballo')}
@@ -582,6 +625,7 @@ function App() {
           campoId ? (
             <PotrerosView
               campoId={campoId}
+              rol={rolActual}
               onVerFicha={(id) => abrirFicha(id)}
               abrirNuevo={abrirFormAlEntrar}
             />
@@ -591,6 +635,12 @@ function App() {
         ) : vistaEfectiva === 'caja' ? (
           campoId ? (
             <CajaView campoId={campoId} nombreCampo={nombreCampo} />
+          ) : (
+            <Center py="xl"><Text c="dimmed">Seleccioná un campo.</Text></Center>
+          )
+        ) : vistaEfectiva === 'equipo' ? (
+          campoId ? (
+            <EquipoView key={campoId} campoId={campoId} nombreCampo={nombreCampo} />
           ) : (
             <Center py="xl"><Text c="dimmed">Seleccioná un campo.</Text></Center>
           )
@@ -613,6 +663,7 @@ function App() {
             establecimientos={establecimientos}
             rolesPorCampo={rolesPorCampo}
             onCambios={() => loadEstablecimientos(user!.id)}
+            onEntrarConCodigo={(codigo) => entrarConCodigo(user!.id, codigo)}
           />
         ) : vistaEfectiva === 'miPlan' ? (
           campoId ? (
@@ -641,6 +692,7 @@ function App() {
             <ActividadView
               campoId={campoId}
               nombreCampo={nombreCampo}
+              verPlata={esAdmin}
               // La ficha recuerda desde dónde se entró: el "volver" tiene que
               // devolver al registro, no a Hacienda.
               onVerFicha={(id) => abrirFicha(id, 'actividad')}

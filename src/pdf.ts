@@ -268,7 +268,17 @@ interface ContextoInforme {
   /** Identifica el periodo en el nombre del archivo. */
   sufijoArchivo: string;
   descripcion: DescripcionInforme;
+  /**
+   * Quien lo genera no administra el campo (peón o veterinario, migración
+   * 023): carga costos pero no los ve, y el papel tampoco. La columna "Monto"
+   * —siempre la última— y el total se sacan enteros: vacíos se leerían como
+   * "esto no costó nada", y un total en $0 es un número falso.
+   */
+  sinPlata?: boolean;
 }
+
+/** Saca la última columna (el monto) de un encabezado o de las filas. */
+const sinUltima = <T,>(fila: T[]): T[] => fila.slice(0, -1);
 
 export async function descargarInformeCaja(
   movimientos: MovimientoCaja[],
@@ -354,13 +364,21 @@ export async function descargarInformeActividad(
   let y = dibujarEncabezado(doc, logo, ctx.campo);
   y = dibujarTitulo(doc, ctx.descripcion, y);
 
-  autoTable(doc, {
-    ...opcionesDeTabla(COLUMNAS_ACTIVIDAD.length - 1),
-    startY: y,
-    head: [COLUMNAS_ACTIVIDAD],
-    body: filasDeActividad(items),
-    foot: [['Total', '', '', '', '', formatoARS(totalDeActividad(items))]],
-  });
+  autoTable(doc, ctx.sinPlata
+    ? {
+      // Sin columna de monto no hay a qué alinear a la derecha: -1 no toca ninguna.
+      ...opcionesDeTabla(-1),
+      startY: y,
+      head: [sinUltima(COLUMNAS_ACTIVIDAD)],
+      body: filasDeActividad(items).map(sinUltima),
+    }
+    : {
+      ...opcionesDeTabla(COLUMNAS_ACTIVIDAD.length - 1),
+      startY: y,
+      head: [COLUMNAS_ACTIVIDAD],
+      body: filasDeActividad(items),
+      foot: [['Total', '', '', '', '', formatoARS(totalDeActividad(items))]],
+    });
 
   dibujarPies(doc);
   doc.save(nombreDeArchivo('actividad', ctx.sufijoArchivo));
@@ -447,10 +465,10 @@ export async function descargarFichaCaballo(
     doc.text('Sin eventos registrados.', MARGEN, y + 2);
   } else {
     autoTable(doc, {
-      ...opcionesDeTabla(COLUMNAS_EVENTOS_FICHA.length - 1),
+      ...opcionesDeTabla(ctx.sinPlata ? -1 : COLUMNAS_EVENTOS_FICHA.length - 1),
       startY: y,
-      head: [COLUMNAS_EVENTOS_FICHA],
-      body: filasDeEventosFicha(eventos),
+      head: [ctx.sinPlata ? sinUltima(COLUMNAS_EVENTOS_FICHA) : COLUMNAS_EVENTOS_FICHA],
+      body: ctx.sinPlata ? filasDeEventosFicha(eventos).map(sinUltima) : filasDeEventosFicha(eventos),
     });
   }
 

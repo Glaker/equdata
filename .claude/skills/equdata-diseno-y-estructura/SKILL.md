@@ -14,9 +14,9 @@ description: >
 
 # Diseño y Estructura — CabalData
 
-> **Estado**: la matriz de permisos por rol (DUENO / VETERINARIO / CUIDADOR) todavía no
-> está definida. Las reglas que dependen de ella quedan marcadas **PENDIENTE** más abajo,
-> con el criterio a aplicar el día que se cierre.
+> **Estado**: la matriz de permisos por rol (DUENO / ADMINISTRADOR / VETERINARIO / PEON)
+> quedó definida en la migración 023 (05/12/2026). La tabla completa está en CLAUDE.md,
+> sección "Equipo y roles".
 
 ---
 
@@ -39,12 +39,14 @@ mantenerlo como regla no negociable, no solo como estilo actual.
   usuario (baja alfabetización tecnológica) es más sensible a un diálogo nativo del
   navegador que no reconoce.
 
-### 1.3 Visibilidad condicional por rol — PENDIENTE (bloqueado por matriz de permisos)
-Principio a aplicar en cuanto exista la matriz: **ocultar, no deshabilitar**. Un botón
+### 1.3 Visibilidad condicional por rol
+Principio: **ocultar, no deshabilitar** (aplicado en la 023: `ocultas` en la navegación,
+VENTA fuera del desplegable, Editar/Borrar de labores según el rol). Un botón
 gris "disabled" genera la pregunta "¿por qué no anda esto?" en un usuario que no va a
 googlear la respuesta — te llama. La condición usa un helper central
-(`esAdminDelCampo(rol)` o el que se defina), nunca comparaciones sueltas
-`rol === 'DUENO'` repetidas por archivo.
+(`esAdminDelCampo(rol)` de `types.ts`, y `puedeEditarLabor()` para las labores), nunca
+comparaciones sueltas `rol === 'DUENO'` repetidas por archivo. La única excepción es lo
+estructural del establecimiento (editarlo, borrarlo), que es del dueño solo.
 
 ### 1.4 Comunicación honesta de estados degradados o vacíos
 Nunca mostrar un genérico "Sin datos" cuando en realidad hay datos pero mal cargados o
@@ -160,7 +162,7 @@ dato futuro que se muestre en un reporte histórico y pueda cambiar de nombre o 
 depender de un JOIN en vivo).
 
 ### 2.3 Autoría resuelta server-side, nunca confiar en el cliente
-Con VETERINARIO y CUIDADOR accediendo bajo la suscripción del DUEÑO, conviene un trigger
+Con ADMINISTRADOR, VETERINARIO y PEON accediendo bajo la suscripción del DUEÑO, conviene un trigger
 `BEFORE INSERT` en `eventos` (y cualquier tabla nueva con escritura multi-usuario) que
 setee `creado_por := auth.uid()` del lado del servidor, ignorando lo que mande el cliente.
 Recomendado implementarlo **antes** de que el equipo de un establecimiento crezca.
@@ -193,7 +195,8 @@ desincronizarse.** Cualquier fila nueva que se agregue a esa tabla debe explicar
 
 ## 4. Pendiente explícito
 
-- **Matriz de permisos por rol (DUENO / VETERINARIO / CUIDADOR)**: cuando se defina, volver
-  al punto 1.3 (visibilidad condicional) y agregar un punto nuevo de **RLS separado por
-  comando** para `caja` (SELECT restringido a roles con acceso financiero, INSERT abierto
-  a cualquier miembro para permitir que un CUIDADOR registre un evento con costo).
+- **Autoría server-side en `eventos`** (punto 2.3): las labores ya validan
+  `creado_por = auth.uid()` en la RLS de INSERT (migración 023); los eventos todavía no
+  guardan autor.
+- La RLS separada por comando de `caja` que figuraba acá **ya está hecha** (023): SELECT,
+  UPDATE y DELETE para admin, INSERT para cualquier miembro.

@@ -32,7 +32,8 @@ import {
 } from '../geo';
 import { formatoARS, nombreParaMostrar } from '../formato';
 import { LABEL_ACTIVIDAD, gastoDeLabores } from '../potrero';
-import type { Labor, LaborPayload, Parcela, Potrero } from '../types';
+import type { Labor, LaborPayload, Parcela, Potrero, RolCampo } from '../types';
+import { esAdminDelCampo } from '../types';
 import { esquemaPotrero, sinError, validar } from '../validaciones';
 import type { ErroresCampo } from '../validaciones';
 
@@ -41,6 +42,8 @@ interface Props {
   onVerFicha?: (id: string) => void;
   /** Llegada desde la guía de Inicio ("Crear un potrero"): el formulario ya abierto. */
   abrirNuevo?: boolean;
+  /** El rol en el campo activo: decide quién edita y borra labores y quién ve costos. */
+  rol: RolCampo | null;
 }
 
 /** En qué pantalla de la sección está parado el usuario. */
@@ -58,7 +61,7 @@ type Pantalla = 'lista' | 'ficha' | 'mapa';
  * fetch por pantalla se desincronizan — se registra una labor en la ficha y la
  * lista sigue mostrando "sin labores hace 40 días" al volver.
  */
-function PotrerosView({ campoId, onVerFicha, abrirNuevo }: Props) {
+function PotrerosView({ campoId, onVerFicha, abrirNuevo, rol }: Props) {
   const {
     potreros,
     loading,
@@ -302,7 +305,7 @@ function PotrerosView({ campoId, onVerFicha, abrirNuevo }: Props) {
         <>
           Se va a borrar <b>{p.nombre}</b> con sus {laboresDelPotrero.length} labores y{' '}
           {parcelasDelPotrero.length} parcelas.
-          {gasto > 0 && (
+          {gasto > 0 && esAdminDelCampo(rol) && (
             <> Se van también {formatoARS(gasto)} de gastos, que desaparecen de Caja.</>
           )}
           {animales > 0 && (
@@ -390,7 +393,7 @@ function PotrerosView({ campoId, onVerFicha, abrirNuevo }: Props) {
     if (!potreroSel) return false;
 
     if (id) {
-      const ok = await updateLabor(id, payload, campoId);
+      const ok = await updateLabor(id, payload);
       if (!ok) return false;
       notifications.show({ message: 'Labor actualizada', color: 'verde' });
       recargarLabores();
@@ -496,6 +499,8 @@ function PotrerosView({ campoId, onVerFicha, abrirNuevo }: Props) {
           onBorrarParcela={pedirBorrarParcela}
           onAsignarParcela={moverDeParcela}
           onVerFicha={(id) => onVerFicha?.(id)}
+          rol={rol}
+          userId={user?.id ?? null}
         />
       ) : (
         <VistaPotreros

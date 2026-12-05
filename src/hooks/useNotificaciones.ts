@@ -68,7 +68,7 @@ export function useNotificaciones() {
   const [loading, setLoading] = useState(false);
 
   const fetchNotificaciones = useCallback(
-    async (establecimientoId: string, userId: string): Promise<void> => {
+    async (establecimientoId: string, userId: string, esAdmin = true): Promise<void> => {
       setLoading(true);
 
       // Two-query pattern: nada de joins anidados contra RLS.
@@ -149,7 +149,11 @@ export function useNotificaciones() {
         const limite = cupoRes.data?.limite ?? 0;
         const actual = cupoRes.data?.actual ?? 0;
 
-        if (limite > 0 && actual >= limite * AVISO_LIMITE) {
+        // El cupo y el "por vencer" son de quien maneja el plan (dueño o
+        // administrador, como en RodeoControl): al peón no le sirve saber que
+        // el plan se llena, no puede hacer nada con eso. El VENCIDO sí lo ven
+        // todos: explica por qué la app se cortó.
+        if (esAdmin && limite > 0 && actual >= limite * AVISO_LIMITE) {
           const lleno = actual >= limite;
           deSuscripcion = [{
             id: `suscripcion-${lleno ? 'lleno' : 'cerca'}-${limite}`,
@@ -176,7 +180,7 @@ export function useNotificaciones() {
         const vencimiento = susRes.data?.fecha_vencimiento ?? null;
         const urgencia = urgenciaSuscripcion(vencimiento, hoy);
 
-        if (urgencia === 'vencida' || urgencia === 'porVencer') {
+        if (urgencia === 'vencida' || (esAdmin && urgencia === 'porVencer')) {
           const vencido = urgencia === 'vencida';
           deSuscripcion = [...deSuscripcion, {
             id: `suscripcion-${vencido ? 'vencido' : 'porVencer'}-${vencimiento}`,
