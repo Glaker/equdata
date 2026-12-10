@@ -1,0 +1,62 @@
+/*
+ * Barra de scroll de la PÁGINA, flotando sobre el contenido (ver
+ * BarraScroll.tsx). La nativa se esconde sólo con puntero fino (mouse): en el
+ * celular la del sistema ya flota y no come ancho, y esconderla dejaría al
+ * usuario sin saber cuánto le falta.
+ */
+@media (pointer: fine) {
+  html {
+    scrollbar-width: none;
+  }
+  html::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/*
+ * El carril: debajo del header y arriba del footer (las variables las pone el
+ * AppShell en :root; fuera de la app —login— valen 0). 14px de ancho para
+ * agarrarla sin puntería, aunque la barra que se ve sea más fina. Arriba del
+ * contenido (y de las barras sticky, z 2) y debajo de los popovers y modales
+ * de Mantine (200+).
+ */
+.carril {
+  position: fixed;
+  top: var(--app-shell-header-offset, 0px);
+  bottom: var(--app-shell-footer-offset, 0px);
+  right: 0;
+  width: 14px;
+  z-index: 150;
+  touch-action: none;
+}
+
+/* visibility y no display: con display:none el carril mide 0 y no hay contra
+   qué calcular el alto de la barra cuando la página vuelve a necesitarla. */
+.carril[data-oculta] {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/*
+ * La barra que se ve: fina en reposo, más ancha y más oscura al pasar el mouse
+ * o arrastrar. Cambia de COLOR y no de opacidad (regla de la app). En reposo
+ * va en petroleo.4, 3:1 contra el lienzo — el piso de un elemento gráfico.
+ */
+.barra {
+  position: absolute;
+  top: 0;
+  right: 3px;
+  width: 6px;
+  border-radius: 999px;
+  background-color: var(--mantine-color-petroleo-4);
+  transition:
+    width 120ms ease,
+    background-color 120ms ease;
+  cursor: default;
+}
+
+.carril:hover .barra,
+.carril[data-arrastrando] .barra {
+  width: 10px;
+  background-color: var(--mantine-color-petroleo-6);
+}

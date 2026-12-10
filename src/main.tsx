@@ -18,6 +18,7 @@ import '@mantine/charts/styles.css'
 import './index.css'
 import App from './App.tsx'
 import LimiteDeError from './components/LimiteDeError'
+import BarraScroll from './components/BarraScroll'
 import { resolverVariables, theme } from './theme'
 
 createRoot(document.getElementById('root')!).render(
@@ -45,6 +46,9 @@ createRoot(document.getElementById('root')!).render(
         <LimiteDeError>
           <Notifications />
           <App />
+          {/* Acá y no en App: la barra de la página vale también en el login,
+              que no tiene AppShell. */}
+          <BarraScroll />
         </LimiteDeError>
       </DatesProvider>
     </MantineProvider>
