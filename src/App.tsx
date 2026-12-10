@@ -16,6 +16,7 @@ import { IconLogout, IconUserCircle, IconUserCog } from '@tabler/icons-react';
 import dayjs from 'dayjs';
 import { useAuth } from './hooks/useAuth';
 import { useEstablecimientos } from './hooks/useEstablecimientos';
+import { useRuta } from './hooks/useRuta';
 import { useSuscripcion } from './hooks/useSuscripcion';
 import { estaVencida } from './suscripcion';
 import LoginView from './views/LoginView';
@@ -87,9 +88,13 @@ function App() {
   const {
     suscripcion, planes, cargarSuscripcion, cargarPlanes,
   } = useSuscripcion();
-  const [vista, setVista] = useState<VistaKey>('inicio');
+  // La pantalla abierta vive en la dirección (`/hacienda`, `/agenda`…): F5,
+  // atrás y un link compartido llegan a la misma pantalla. Sólo se escribe en
+  // la barra ya adentro de la app — el login necesita su `?registro` intacto.
+  const { vista, caballoId, ir: setVista } = useRuta(
+    !authLoading && !estLoading && !!session && !recuperandoPassword && establecimientos.length > 0,
+  );
   const [refreshKey, setRefreshKey] = useState(0);
-  const [caballoId, setCaballoId] = useState<string | null>(null);
   // A dónde vuelve el botón "Volver" de la ficha: quien entró desde los
   // Archivados espera volver a los Archivados, no a una lista donde ese animal
   // no está. Es `VistaKey` y no `Vista` justamente por los Archivados, que no
@@ -160,9 +165,8 @@ function App() {
 
   /** Abre la ficha recordando desde qué listado se entró. */
   const abrirFicha = (id: string, origen: VistaKey = 'hacienda') => {
-    setCaballoId(id);
     setOrigenFicha(origen);
-    setVista('fichaCaballo');
+    setVista('fichaCaballo', id);
   };
 
   useEffect(() => {

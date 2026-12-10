@@ -12,6 +12,14 @@ function landingSinIndex(): Plugin {
   return {
     name: 'landing-sin-index',
     configureServer(server) {
+      // public/ no pasa por el grafo de módulos: sin esto, editar la landing no
+      // recarga nada y hay que darle F5 a mano.
+      server.watcher.add('public/inicio');
+      server.watcher.on('change', (archivo) => {
+        if (archivo.replace(/\\/g, '/').includes('/public/inicio/')) {
+          server.ws.send({ type: 'full-reload' });
+        }
+      });
       server.middlewares.use((req, _res, next) => {
         const [ruta, consulta] = (req.url ?? '').split('?');
         if (ruta === '/inicio' || ruta === '/inicio/') {

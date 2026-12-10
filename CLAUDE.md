@@ -93,6 +93,7 @@ scripts/
   verificar-bienvenida.ts    # ejercita src/bienvenida.ts (ver Comandos)
   verificar-contraste.ts     # contraste WCAG de la paleta de src/theme.ts
   verificar-telefono.ts      # ejercita src/telefono.ts (ver Comandos)
+  verificar-rutas.ts         # ejercita src/rutas.ts (ver Comandos)
   verificar-codigo-campo.ts  # ejercita src/codigoCampo.ts + esAdminDelCampo() y
                              # puedeEditarLabor() (ver Comandos)
   pruebas-codigo-campo.sql   # pruebas de la 023 CONTRA LA BASE: un DO que termina
@@ -137,6 +138,8 @@ src/
                            # deleteLote, asignarLote(ids, loteId | null) — un solo UPDATE
     useSanidad.ts          # eventosSanidad, fetchSanidad(establecimientoId) — sólo los eventos, NO los caballos
     useNotificaciones.ts   # avisos, noLeidas, fetchNotificaciones(campoId, userId), marcarTodasLeidas
+    useRuta.ts             # vista + caballoId sincronizados con la dirección
+                           # (pushState al navegar, popstate para atrás)
     useSuscripcion.ts      # suscripcion (la del DUEÑO del campo activo), planes,
                            # cargarSuscripcion(ownerUserId), cargarPlanes()
                            # verificarLimite(establecimientoId) → { permitido, limite, actual }
@@ -145,6 +148,7 @@ src/
                            # contra los campos PROPIOS del usuario
   views/             # una vista por sección del navbar
   components/        # componentes reutilizables
+  rutas.ts           # la DIRECCIÓN de cada pantalla, en los dos sentidos — PURO
   navegacion.ts      # VISTAS, DESTINOS, SECCIONES + colores de nav — fuente única
   types.ts           # TODOS los tipos del dominio + esCaballoActivo()
   busqueda.ts        # filtrado puro de la hacienda (texto + filtros)
@@ -383,7 +387,8 @@ establecimiento sino del usuario y sobrevive a propósito.
 - **Las dos tarjetas de indicadores de Inicio van en UNA columna en el celular** (`base: 1`, dos desde `xs`). En dos columnas cada tarjeta queda en ~185px y el medallón más la flecha se comen 96: no alcanza ni achicando la tipografía, y la fecha de "Próxima tarea" se salía del borde.
 - **El cuerpo de la cifra de un indicador depende de cuánto mide** (`cuerpoValor()` en `InicioView.tsx`). "75%" y "18/08/2026" no pueden ir al mismo tamaño. Y va con `truncate` como último recurso: una cifra cortada adentro de la tarjeta se lee como que falta algo, una que se sale por encima del borde se lee como que la app se rompió.
 - **`Vista` son los destinos del navbar; `VistaKey` suma las pantallas a las que se entra desde adentro de otra** (`altaCaballo`, `fichaCaballo`, `miCuenta`). **Mi cuenta NO va al navbar**: se entra por el menú del círculo del header, que es donde se la busca, y tenerla en los dos lados la duplicaba.
-- Navegación: agregar un destino es tocar SOLO `navegacion.ts`. `primario: true` lo pone en la barra de mobile; el resto vive en el panel "Más". La barra no banca más de 4 primarios + "Más" sin comerse el ancho de los labels.
+- **Cada pantalla tiene su dirección** (`/hacienda`, `/agenda`, `/hacienda/animal/<id>`…, `src/rutas.ts` + `hooks/useRuta.ts`, 10/12/2026): F5, atrás y un link compartido llegan a la misma pantalla. **Inicio es `/panel`, no `/inicio`**: `/inicio/` es la landing y un F5 abriría la propaganda. La dirección se escribe sólo ya adentro de la app (el login necesita su `?registro`); una que no es de la app (`/`, `/?ingresar`) se REEMPLAZA, no se apila. En Vercel lo sostiene el rewrite de `vercel.json`, que deja afuera `/inicio`. Una vista nueva suma su dirección en `RUTA_DE_VISTA`.
+- Navegación: agregar un destino es tocar `navegacion.ts` y su dirección en `rutas.ts`. `primario: true` lo pone en la barra de mobile; el resto vive en el panel "Más". La barra no banca más de 4 primarios + "Más" sin comerse el ancho de los labels.
 - Lógica de agregación o parseo: función pura exportada en su propio módulo (`sanidad.ts`, `busqueda.ts`, `informes.ts`), ejercitada por un script de `scripts/`. No enterrarla en el render.
 - **Un color por categoría de caballo, FIJO** (`COLOR_CATEGORIA` en `types.ts`, junto a los demás colores semánticos del dominio). Atado a la categoría y no a la posición en el gráfico: con colores por orden de aparición, la misma categoría cambia de color entre dos campos y el gráfico deja de poder leerse de memoria. Vive en `types.ts` y no en el componente del gráfico por dos motivos: un archivo de componente que exporta constantes rompe el fast refresh de Vite, y el validador tiene que poder leerlos sin arrastrar recharts. Los DIEZ salen de las escalas de `theme.ts` y pasan el validador de daltonismo (ΔE ≥ 8 en protan/deuteran/tritan), que **ahora es un script real** —`scripts/verificar-colores.ts`— y no una instrucción sin comando: si se agrega una categoría, se corre. **Ningún rojo en esa lista, a propósito**: en esta app el rojo significa "requiere atención". Y la referencia siempre lleva el número al lado del color.
 - **Librerías pesadas SIEMPRE diferidas.** `jspdf` con `import()` dinámico y los gráficos con `lazy()` + `Suspense`. Cada una queda en su propio chunk (~100 KB gzip cada una) y sólo baja cuando el usuario la usa. Metidas en el bundle principal, las descarga hasta el que nunca entra a esa pantalla — y la app se usa a campo con mala señal.

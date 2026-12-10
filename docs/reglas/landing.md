@@ -13,6 +13,9 @@
   contraseña cae en la landing y el usuario queda a pie; sin la de `?ingresar`/`?registro`, los
   botones de la landing rebotan para siempre; sin la de `standalone`, la app instalada abre
   propaganda.
+- **`/inicio` es SÓLO de la landing**: por eso el Inicio de la app vive en `/panel` (`src/rutas.ts`)
+  y el rewrite de `vercel.json` (todo a `index.html` para que el F5 en `/hacienda` ande) la deja
+  afuera.
 - **"Ingresar" es `/?ingresar` y "Probar gratis" es `/?registro`**, parámetros y no rutas: así
   no dependen de rewrites del servidor. `LoginView` arranca en el registro con `?registro`.
 - **Del login se vuelve a la landing** con el link "Volver a la página de CabalData" del panel
