@@ -1,5 +1,6 @@
 import Cargando from './components/Cargando';
 import { useEffect, useState } from 'react';
+import { useDisclosure } from '@mantine/hooks';
 import {
   ActionIcon,
   AppShell,
@@ -37,6 +38,7 @@ import MisEstablecimientosView from './views/MisEstablecimientosView';
 import MiPlanView from './views/MiPlanView';
 import EquipoView from './views/EquipoView';
 import SelectorCampo from './components/SelectorCampo';
+import ModalContacto from './components/ModalContacto';
 import SidebarNav from './components/SidebarNav';
 import BottomNav from './components/BottomNav';
 import CampanaNotificaciones from './components/CampanaNotificaciones';
@@ -69,6 +71,14 @@ import type { AccionGuia } from './bienvenida';
 const PADDING_HEADER = 16;
 
 /**
+ * Ancho de la barra separadora del header. Se descuenta del ancho de la marca
+ * para que la barra ocupe los ÚLTIMOS píxeles del sidebar (no los primeros del
+ * cuerpo) y el nombre del campo arranque en ANCHO_NAVBAR + PADDING_HEADER, el
+ * mismo x que los títulos de las vistas.
+ */
+const ANCHO_BARRA = 2;
+
+/**
  * El `p="sm"` del navbar, en píxeles (Mantine: sm = 12px). Hace falta como
  * número para que el pie del sidebar cancele ese padding con márgenes
  * negativos y llegue a los bordes: si cambia el padding del navbar, cambia acá.
@@ -95,6 +105,7 @@ function App() {
     !authLoading && !estLoading && !!session && !recuperandoPassword && establecimientos.length > 0,
   );
   const [refreshKey, setRefreshKey] = useState(0);
+  const [contactoAbierto, { open: abrirContacto, close: cerrarContacto }] = useDisclosure(false);
   // A dónde vuelve el botón "Volver" de la ficha: quien entró desde los
   // Archivados espera volver a los Archivados, no a una lista donde ese animal
   // no está. Es `VistaKey` y no `Vista` justamente por los Archivados, que no
@@ -356,7 +367,23 @@ function App() {
       footer={{ height: { base: 76, sm: 0 } }}
       padding="md"
     >
-      <AppShell.Header bg="petroleo.8">
+      {/* Filo suela abajo del header: lo separa del cuerpo con el mismo
+          acento de la rayita de al lado y del filo de las planillas (la suela
+          es filo, nunca fondo). 2px, el ancho de la rayita separadora: con 3
+          se leía pesada sobre el petróleo oscuro del menú.
+          Cabe adentro de los 64px: el logo de 52 sigue entrando. */}
+      <AppShell.Header
+        bg="petroleo.8"
+        style={{
+          borderBottom: `2px solid ${NAV_ACENTO}`,
+          // Sombra suave debajo del filo: sobre el sidebar no se ve (oscuro
+          // sobre oscuro), sobre el lienzo le marca el borde de abajo a la
+          // línea. Sin ella el dorado se funde con el gris claro y la línea
+          // PARECE más fina sobre el cuerpo que sobre el menú, aunque mide
+          // 2px en los dos lados.
+          boxShadow: '0 1px 3px rgba(0, 0, 0, 0.10)',
+        }}
+      >
         <Group h="100%" px="md" justify="space-between" wrap="nowrap" gap="sm">
           {/* Desktop: marca | campo actual.
               La marca ocupa exactamente el ancho del sidebar menos el padding
@@ -366,18 +393,30 @@ function App() {
               de un glifo dentro de su caja depende de la fuente y no se puede
               clavar al pixel. */}
           <Group wrap="nowrap" visibleFrom="sm" gap={0} style={{ minWidth: 0 }}>
+            {/* Marca: logo a 52px (el máximo con aire en los 64 del header) y
+                el nombre a 27px, un escalón por encima de los títulos de la
+                app. "Cabal" pesado en blanco y "Data" liviano en la suela del
+                acento (pedido de Gero, 10/12/2026): la palabra se lee como
+                logotipo y no como un texto más del header. */}
             <Group
-              wrap="nowrap" gap="xs"
-              style={{ width: ANCHO_NAVBAR - PADDING_HEADER, flexShrink: 0 }}
+              wrap="nowrap" gap={10}
+              style={{ width: ANCHO_NAVBAR - PADDING_HEADER - ANCHO_BARRA, flexShrink: 0 }}
             >
-              <LogoCabalData size={44} sobreOscuro />
-              <Title order={4} c="white">CabalData</Title>
+              <LogoCabalData size={52} sobreOscuro />
+              <Text
+                component="span"
+                c="white"
+                style={{ fontSize: 27, lineHeight: 1, letterSpacing: '-0.01em' }}
+              >
+                <span style={{ fontWeight: 800 }}>Cabal</span>
+                <span style={{ fontWeight: 400, color: NAV_ACENTO }}>Data</span>
+              </Text>
             </Group>
 
             <div
               aria-hidden
               style={{
-                width: 2,
+                width: ANCHO_BARRA,
                 height: 32,
                 flexShrink: 0,
                 backgroundColor: NAV_ACENTO,
@@ -505,9 +544,14 @@ function App() {
       {/* Columna flex: la lista de secciones scrollea y el pie queda anclado
           abajo. Sin el flex, el pie flota pegado al último ítem y arriba del
           hueco vacío, que se lee como un ítem más de la lista. */}
+      {/* Sin borde: el de Mantine es una línea gris clara (gray.3) en el
+          último píxel del petróleo, que hacía que el cuerpo pareciera empezar
+          un píxel antes y la barra del header quedara corrida respecto del
+          corte. El petróleo contra el lienzo ya recorta solo. */}
       <AppShell.Navbar
         p="sm"
         bg="petroleo.9"
+        withBorder={false}
         style={{ display: 'flex', flexDirection: 'column' }}
       >
         <ScrollArea style={{ flex: 1 }} offsetScrollbars>
@@ -516,6 +560,7 @@ function App() {
             onNavegar={navegar}
             deshabilitadas={destinosBloqueados}
             ocultas={destinosOcultos}
+            onContacto={abrirContacto}
           />
         </ScrollArea>
 
@@ -529,8 +574,16 @@ function App() {
           deshabilitadas={destinosBloqueados}
           ocultas={destinosOcultos}
           pie={pieSelectorCampo}
+          onContacto={abrirContacto}
         />
       </AppShell.Footer>
+
+      <ModalContacto
+        opened={contactoAbierto}
+        onClose={cerrarContacto}
+        nombreCampo={nombreCampo}
+        nombreUsuario={[perfil.nombre, perfil.apellido].filter(Boolean).join(' ')}
+      />
 
       {/* Lienzo apenas gris: sin esto las tarjetas blancas no tienen contra
           qué recortarse y todo se lee como una sola hoja. Afecta a todas las

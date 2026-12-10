@@ -45,7 +45,7 @@ import {
   usoDelPlan,
 } from '../suscripcion';
 import { formatoARS } from '../formato';
-import { ALIAS_COBRO, CBU_COBRO, EMAIL_SOPORTE, linkWhatsApp } from '../pago';
+import { ALIAS_COBRO, CBU_COBRO, linkMailSoporte, linkWhatsApp } from '../pago';
 import { useSuscripcion } from '../hooks/useSuscripcion';
 import type { LimiteResultado } from '../hooks/useSuscripcion';
 import type { Plan, Suscripcion } from '../types';
@@ -277,7 +277,7 @@ function BotonesContacto({
       </Button>
       <Button
         component="a"
-        href={`mailto:${EMAIL_SOPORTE}?subject=${encodeURIComponent('Plan CabalData')}&body=${encodeURIComponent(mensaje)}`}
+        href={linkMailSoporte('Plan CabalData', mensaje)}
         leftSection={<IconMail size={20} />}
         variant="default"
         size="md"

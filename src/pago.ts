@@ -16,7 +16,13 @@ export const ALIAS_COBRO = 'Rodeocontrol';
 /** Número de soporte en formato wa.me (sin +, sin espacios, sin guiones). */
 export const WHATSAPP_SOPORTE = '5492345416162';
 
-export const EMAIL_SOPORTE = 'rodeocontrol.app@gmail.com';
+/** Casilla propia de CabalData desde el 10/12/2026 (antes era la de RodeoControl).
+ *  La landing la repite a mano: si cambia, cambiar también public/inicio/index.html. */
+export const EMAIL_SOPORTE = 'cabaldata.app@gmail.com';
+
+/** Link `mailto:` al soporte con asunto y mensaje ya escritos. */
+export const linkMailSoporte = (asunto: string, mensaje: string) =>
+  `mailto:${EMAIL_SOPORTE}?subject=${encodeURIComponent(asunto)}&body=${encodeURIComponent(mensaje)}`;
 
 /** Link de WhatsApp al soporte con el mensaje ya escrito. */
 export const linkWhatsApp = (mensaje: string) =>

@@ -4,9 +4,9 @@ import { NAV_ACENTO } from '../navegacion';
 
 interface Props {
   /**
-   * Alto y ancho en px. El header usa 44: es el máximo que entra en sus 64px
-   * de alto dejando aire arriba y abajo, así que agrandarlo más obliga a subir
-   * la altura del header. El login no usa este prop para el tamaño final —lo
+   * Alto y ancho en px. El header usa 52: con sus 64px de alto quedan 6px de
+   * aire arriba y abajo, y es el máximo — agrandarlo más obliga a subir la
+   * altura del header. El login no usa este prop para el tamaño final —lo
    * gobierna `login.module.css`, que necesita cambiarlo por breakpoint.
    */
   size?: number;

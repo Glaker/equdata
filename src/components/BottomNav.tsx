@@ -25,6 +25,8 @@ interface Props {
    * scrollea. Recibe con qué cerrar el panel, para cerrarlo al cambiar de campo.
    */
   pie?: (cerrarPanel: () => void) => ReactNode;
+  /** Abre el contacto con soporte. Ver SidebarNav. */
+  onContacto?: () => void;
 }
 
 interface ItemProps {
@@ -86,7 +88,7 @@ function ItemBarra({
  * completo de desktop (mismas secciones, mismos ítems).
  */
 function BottomNav({
-  vista, onNavegar, deshabilitadas = [], ocultas = [], pie,
+  vista, onNavegar, deshabilitadas = [], ocultas = [], pie, onContacto,
 }: Props) {
   const [masAbierto, { toggle: toggleMas, close: cerrarMas }] = useDisclosure(false);
 
@@ -147,6 +149,10 @@ function BottomNav({
               onNavegar(v);
               cerrarMas();
             }}
+            onContacto={onContacto && (() => {
+              cerrarMas();
+              onContacto();
+            })}
           />
         </ScrollArea>
         {pie?.(cerrarMas)}
