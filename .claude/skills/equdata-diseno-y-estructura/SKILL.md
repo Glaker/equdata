@@ -112,9 +112,10 @@ duplicar la lista de destinos.
   mala.
 - Estado activo, igual en los dos: fondo pill `rgba(255,255,255,0.16)`, barra de acento
   suela `#c08a4a` (`NAV_ACENTO`) de 3px (izquierda en sidebar, arriba en bottom nav) y peso bold.
-- Header de mobile: título de la vista actual + ícono de cuenta. Si hay más de un
-  establecimiento, el selector de campo ocupa el lugar del título (la vista actual ya se
-  ve marcada en el bottom nav).
+- Header de mobile: nombre del campo (sólo texto, + badge del rol en un campo ajeno) +
+  campana + ícono de cuenta. Si hay más de un establecimiento, el selector de campo va
+  fijo en el pie del panel "Secciones" (botón "Más"), igual que en el sidebar
+  de escritorio. La vista actual ya se ve marcada en el bottom nav.
 
 ### 1.9 Componente de lista compartido
 **`src/components/ItemLista.tsx`** exporta `ItemLista` (fila) y `Lista` (contenedor con

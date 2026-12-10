@@ -21,8 +21,9 @@
   background-color: rgba(255, 255, 255, 0.2);
 }
 
-/* En el header del celular el alto lo pone el header (64px): ahí va al piso
-   táctil de 44 y no a 56, o se come los bordes de la barra. */
+/* Compacto: para cuando el alto lo pone el contenedor; va al piso táctil de
+   44 y no a 56. Hoy no lo usa nadie (el celular lo lleva en el pie del panel
+   "Secciones", a 56 como el sidebar). */
 .trigger[data-compacto='true'] {
   min-height: 44px;
   padding: 6px 10px;

@@ -1,4 +1,5 @@
-import { Drawer, Group, Stack, Text, UnstyledButton } from '@mantine/core';
+import type { ReactNode } from 'react';
+import { Drawer, Group, ScrollArea, Stack, Text, UnstyledButton } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import { IconDotsCircleHorizontal, IconLock } from '@tabler/icons-react';
 import {
@@ -19,6 +20,11 @@ interface Props {
   deshabilitadas?: Vista[];
   /** Destinos que no se dibujan (los `soloAdmin` para quien no administra). */
   ocultas?: Vista[];
+  /**
+   * Pie fijo del panel "Secciones" (el selector de campo), fuera de lo que
+   * scrollea. Recibe con qué cerrar el panel, para cerrarlo al cambiar de campo.
+   */
+  pie?: (cerrarPanel: () => void) => ReactNode;
 }
 
 interface ItemProps {
@@ -79,7 +85,9 @@ function ItemBarra({
  * navegacion.ts; el resto vive en el panel "Más", que reusa el SidebarNav
  * completo de desktop (mismas secciones, mismos ítems).
  */
-function BottomNav({ vista, onNavegar, deshabilitadas = [], ocultas = [] }: Props) {
+function BottomNav({
+  vista, onNavegar, deshabilitadas = [], ocultas = [], pie,
+}: Props) {
   const [masAbierto, { toggle: toggleMas, close: cerrarMas }] = useDisclosure(false);
 
   return (
@@ -116,22 +124,32 @@ function BottomNav({ vista, onNavegar, deshabilitadas = [], ocultas = [] }: Prop
         size={300}
         title="Secciones"
         padding="sm"
+        // Columna flex, como el sidebar de escritorio: la lista scrollea y el
+        // pie (selector de campo) queda anclado abajo, siempre a la vista.
         styles={{
-          content: { backgroundColor: 'var(--mantine-color-petroleo-9)' },
+          content: {
+            backgroundColor: 'var(--mantine-color-petroleo-9)',
+            display: 'flex',
+            flexDirection: 'column',
+          },
+          body: { flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' },
           header: { backgroundColor: 'var(--mantine-color-petroleo-9)' },
           title: { color: 'white', fontWeight: 700 },
           close: { color: 'white' },
         }}
       >
-        <SidebarNav
-          vista={vista}
-          deshabilitadas={deshabilitadas}
-          ocultas={ocultas}
-          onNavegar={(v) => {
-            onNavegar(v);
-            cerrarMas();
-          }}
-        />
+        <ScrollArea style={{ flex: 1, minHeight: 0 }} offsetScrollbars>
+          <SidebarNav
+            vista={vista}
+            deshabilitadas={deshabilitadas}
+            ocultas={ocultas}
+            onNavegar={(v) => {
+              onNavegar(v);
+              cerrarMas();
+            }}
+          />
+        </ScrollArea>
+        {pie?.(cerrarMas)}
       </Drawer>
     </>
   );

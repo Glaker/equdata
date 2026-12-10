@@ -293,15 +293,51 @@ function App() {
   // Se ocultan (no se bloquean): no hay nada que el usuario pueda hacer para abrirlos.
   const destinosOcultos = esAdmin ? [] : DESTINOS_SOLO_ADMIN;
 
-  const selectorCampo = (compacto: boolean) => (
-    <SelectorCampo
-      establecimientos={establecimientos}
-      rolesPorCampo={rolesPorCampo}
-      campoId={campoId}
-      onCambiarCampo={setCampoId}
-      compacto={compacto}
-    />
-  );
+  // Selector de campo en el pie del menú — igual que RodeoControl. Lo usan
+  // el sidebar de escritorio y el panel "Secciones" del celular (el que abre
+  // "Más"), fijo abajo en los dos. Sólo si hay más de uno: con un solo
+  // establecimiento es un desplegable que no despliega nada, y el nombre ya
+  // está en el header. Los márgenes negativos cancelan el padding del menú
+  // (12px en los dos) para que el pie llegue a los bordes; el fondo apenas
+  // más oscuro y la línea de arriba lo separan de la lista sin agregar un
+  // color nuevo a la paleta. NO va dentro de SidebarNav: el panel del celular
+  // lo reusa y necesita el pie FUERA de lo que scrollea.
+  // `alCambiar`: en el celular cierra el panel "Secciones" al elegir otro
+  // campo — cambiarlo recarga la pantalla de atrás, y con el panel encima no
+  // se ve que el cambio entró.
+  const pieSelectorCampo = (alCambiar?: () => void) => (variosCampos ? (
+    <div
+      style={{
+        flexShrink: 0,
+        margin: `0 ${-PADDING_NAVBAR}px ${-PADDING_NAVBAR}px`,
+        // Más aire arriba que abajo del selector: contra el borde inferior de
+        // la ventana el ojo ya tiene un límite, contra la lista de secciones
+        // no — sin ese respiro el pie se lee pegado al último ítem.
+        padding: `18px ${PADDING_NAVBAR}px 16px`,
+        borderTop: '1px solid rgba(255,255,255,0.15)',
+        backgroundColor: 'rgba(0,0,0,0.12)',
+      }}
+    >
+      <Text
+        size="xs"
+        fw={700}
+        mb={10}
+        px={4}
+        style={{ color: NAV_COLOR_INACTIVO, letterSpacing: '0.06em' }}
+      >
+        ESTABLECIMIENTO
+      </Text>
+      <SelectorCampo
+        establecimientos={establecimientos}
+        rolesPorCampo={rolesPorCampo}
+        campoId={campoId}
+        onCambiarCampo={(id) => {
+          alCambiar?.();
+          setCampoId(id);
+        }}
+      />
+    </div>
+  ) : null);
 
   return (
     <AppShell
@@ -381,24 +417,29 @@ function App() {
             )}
           </Group>
 
-          {/* Mobile: título de la vista actual, o el selector de campo si hay
-              más de un establecimiento (la vista actual ya se ve marcada en el
-              bottom nav). */}
-          <Group wrap="nowrap" hiddenFrom="sm" style={{ flex: 1, minWidth: 0 }}>
-            {variosCampos ? (
-              <div style={{ flex: 1, minWidth: 0 }}>{selectorCampo(true)}</div>
-            ) : (
-              <Title
-                order={4}
-                c="white"
-                style={{
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                {tituloVista}
-              </Title>
+          {/* Mobile: el nombre del campo, sólo texto — mismo criterio que el
+              header de escritorio (pedido de Gero, 10/12/2026). CAMBIARLO se
+              hace en el pie del panel "Secciones" (botón "Más"), igual que en
+              el sidebar de escritorio: el dato más leído de la pantalla no
+              tiene que vivir adentro de un desplegable. La vista actual ya se
+              ve marcada en la barra de abajo. */}
+          <Group wrap="nowrap" hiddenFrom="sm" gap="xs" style={{ flex: 1, minWidth: 0 }}>
+            <Title
+              order={4}
+              c="white"
+              style={{
+                minWidth: 0,
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {nombreCampo}
+            </Title>
+            {rolActual && rolActual !== 'DUENO' && (
+              <Badge color={colorRol(rolActual)} variant="white" style={{ flexShrink: 0 }}>
+                {LABEL_ROL[rolActual]}
+              </Badge>
             )}
           </Group>
 
@@ -474,40 +515,7 @@ function App() {
           />
         </ScrollArea>
 
-        {/* Selector de campo, abajo a la izquierda — igual que RodeoControl.
-            Sólo si hay más de uno: con un solo establecimiento es un
-            desplegable que no despliega nada, y el nombre ya está en el header.
-            Los márgenes negativos cancelan el p="sm" del navbar para que el pie
-            llegue a los bordes; el fondo apenas más oscuro y la línea de arriba
-            lo separan de la lista sin agregar un color nuevo a la paleta.
-            NO va dentro de SidebarNav: ese componente lo reusa tal cual el
-            panel "Más" de mobile, donde el selector ya vive en el header y
-            quedaría duplicado. */}
-        {variosCampos && (
-          <div
-            style={{
-              margin: `0 ${-PADDING_NAVBAR}px ${-PADDING_NAVBAR}px`,
-              // Más aire arriba que abajo del selector: contra el borde
-              // inferior de la ventana el ojo ya tiene un límite, contra la
-              // lista de secciones no — sin ese respiro el pie se lee pegado
-              // al último ítem del navbar.
-              padding: `18px ${PADDING_NAVBAR}px 16px`,
-              borderTop: '1px solid rgba(255,255,255,0.15)',
-              backgroundColor: 'rgba(0,0,0,0.12)',
-            }}
-          >
-            <Text
-              size="xs"
-              fw={700}
-              mb={10}
-              px={4}
-              style={{ color: NAV_COLOR_INACTIVO, letterSpacing: '0.06em' }}
-            >
-              ESTABLECIMIENTO
-            </Text>
-            {selectorCampo(false)}
-          </div>
-        )}
+        {pieSelectorCampo()}
       </AppShell.Navbar>
 
       <AppShell.Footer hiddenFrom="sm" bg="petroleo.9" withBorder={false}>
@@ -516,6 +524,7 @@ function App() {
           onNavegar={navegar}
           deshabilitadas={destinosBloqueados}
           ocultas={destinosOcultos}
+          pie={pieSelectorCampo}
         />
       </AppShell.Footer>
 

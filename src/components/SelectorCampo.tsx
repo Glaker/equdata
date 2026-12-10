@@ -15,7 +15,7 @@ interface Props {
   rolesPorCampo: Record<string, RolCampo>;
   campoId: string | null;
   onCambiarCampo: (id: string) => void;
-  /** En el header del celular: más bajo, porque el alto lo pone el header. */
+  /** Más bajo (44px): para cuando el alto lo pone el contenedor. Hoy no se usa. */
   compacto?: boolean;
 }
 
@@ -24,8 +24,8 @@ const tonoTexto = (color: string) => (color === 'gray' ? 'gray.7' : `${color}.6`
 
 /**
  * El selector del campo activo, con el formato de RodeoControl (pedido de
- * Gero, 05/12/2026). Reemplaza al `Select` de Mantine del pie del menú y del
- * header del celular.
+ * Gero, 05/12/2026). Reemplaza al `Select` de Mantine del pie del menú. En el
+ * celular vive en el pie del panel "Secciones" que abre "Más" (10/12/2026).
  *
  * - **Cada campo lleva el ícono de su rol** (`ICONO_ROL`): el edificio en los
  *   propios, maletín / estetoscopio / caballo en los ajenos. El disparador
@@ -138,8 +138,8 @@ export default function SelectorCampo({
       <Group gap="xs" wrap="nowrap" align="center" w="100%">
         <IconoActivo size={22} style={{ flexShrink: 0 }} />
         <div style={{ flex: 1, minWidth: 0 }}>
-          {/* En el header del celular sí se corta: es una sola línea de 64px
-              y el nombre entero está en la lista. */}
+          {/* En modo compacto sí se corta: es una sola línea y el nombre
+              entero está en la lista. */}
           <Text fw={700} truncate={compacto} style={compacto ? undefined : { wordBreak: 'break-word' }}>
             {activo?.nombre ?? 'Elegí un campo'}
           </Text>
