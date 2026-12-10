@@ -16,58 +16,66 @@
  */
 .panel {
   position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: var(--mantine-spacing-md) var(--mantine-spacing-lg) var(--mantine-spacing-xl);
   border-bottom: 3px solid var(--filo);
-  /* Un halo apenas más claro detrás del logo, y no el petróleo plano de
-     antes: el panel entero era un bloque liso y la marca flotaba sin anclaje.
-     Va de petróleo 7 a 9 —los dos extremos oscuros—, así el blanco de encima
-     queda siempre muy por encima de 4,5:1. */
-  background:
-    radial-gradient(ellipse 70% 55% at 50% 38%,
-      var(--mantine-color-petroleo-7) 0%,
-      var(--mantine-color-petroleo-8) 55%,
-      var(--mantine-color-petroleo-9) 100%);
+  /* Respaldo si la foto no carga: el panel sigue siendo petróleo. */
+  background: var(--mantine-color-petroleo-9);
+  color: #fff;
 }
 
-/* El medallón de cada renglón de "qué hace": un recuadro blanco traslúcido
-   con borde, que se ve sin competir con el logo. */
-.medallon {
-  background: rgba(255, 255, 255, 0.1);
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  flex-shrink: 0;
+/* La foto de la portada de la landing, de fondo. */
+.foto {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 58% 45%;
+  z-index: -2;
+}
+
+/*
+ * Lo que hace legible el texto encima de la foto: el MISMO petróleo de la
+ * landing (rgb 17,43,48 = petróleo 9), parejo y casi opaco, más oscuro abajo.
+ * Parejo y no lateral como en la portada porque acá el texto va centrado: no
+ * hay un costado libre donde dejar ver el caballo. A 78% como mínimo, ni el
+ * cielo más claro de la foto baja el blanco de 4,5:1.
+ */
+.panel::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(180deg,
+    rgba(17, 43, 48, 0.78) 0%,
+    rgba(17, 43, 48, 0.84) 55%,
+    rgba(17, 43, 48, 0.94) 100%);
+}
+
+.marca {
+  text-shadow: 0 1px 12px rgba(0, 0, 0, 0.3);
 }
 
 /*
  * El tamaño del logo va por CSS y no por la prop `size` del componente porque
  * tiene que cambiar con el breakpoint, y esa prop no acepta valores
  * responsive. El CSS le gana a los atributos width/height del <img>.
- * En mobile va más chico para que la banda no empuje el formulario fuera de
+ * En mobile va chico para que la banda no empuje el formulario fuera de
  * pantalla.
  *
  * Apunta a img Y a svg: el logo es un <img> (public/logo-cabaldata.png) pero
- * cae a un <svg> de tabler si la imagen no carga. Con el selector sólo en
- * svg —como estaba— el tamaño de mobile no se aplicaba.
+ * cae a un <svg> de tabler si la imagen no carga.
  */
 .logo img,
 .logo svg {
-  width: 108px;
-  height: 108px;
-}
-
-@media (min-width: 48em) {
-  .logo img,
-  .logo svg {
-    width: 168px;
-    height: 168px;
-  }
-}
-
-@media (min-width: 48em) {
-  .panel {
-    /* Mitad y mitad: la divisoria cae en el centro exacto de la pantalla. */
-    flex: 0 0 50%;
-    border-bottom: none;
-    border-right: 3px solid var(--filo);
-  }
+  width: 84px;
+  height: 84px;
 }
 
 /* Link de vuelta a la landing, arriba a la izquierda del panel. En el celular
@@ -87,10 +95,66 @@
   color: #fff;
 }
 
+/* Instagram. En el celular, en el renglón de "Volver", del otro lado. */
+.redes {
+  position: absolute;
+  top: var(--mantine-spacing-md);
+  right: var(--mantine-spacing-lg);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  color: rgba(255, 255, 255, 0.82);
+  font-weight: 600;
+  font-size: var(--mantine-font-size-sm);
+}
+
+.redes:hover {
+  color: #fff;
+}
+
+/* Sólo el logo en el celular (ver LoginView); 44px de ancho para el dedo. */
+.redes {
+  min-width: 44px;
+  justify-content: center;
+}
+
+.redesTexto {
+  display: none;
+}
+
 @media (min-width: 48em) {
+  .panel {
+    /* Mitad y mitad: la divisoria cae en el centro exacto de la pantalla. */
+    flex: 0 0 50%;
+    justify-content: center;
+    padding: 2.5rem var(--mantine-spacing-xl);
+    border-bottom: none;
+    border-right: 3px solid var(--filo);
+  }
+
+  .logo img,
+  .logo svg {
+    width: 148px;
+    height: 148px;
+  }
+
   .volver {
     position: absolute;
     top: var(--mantine-spacing-lg);
     left: var(--mantine-spacing-xl);
+  }
+
+  /* En escritorio, abajo a la izquierda: alineado con "Volver", que está
+     arriba en el mismo borde (pedido de Gero, 10/12/2026). */
+  .redes {
+    top: auto;
+    right: auto;
+    bottom: var(--mantine-spacing-lg);
+    left: var(--mantine-spacing-xl);
+  }
+
+  .redesTexto {
+    display: inline;
   }
 }

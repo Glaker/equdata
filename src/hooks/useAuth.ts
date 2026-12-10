@@ -68,7 +68,13 @@ export function useAuth() {
   };
 
   const signUp = async (email: string, password: string) => {
-    const { error } = await supabase.auth.signUp({ email, password });
+    // Con `emailRedirectTo`, el link de "confirmá tu cuenta" vuelve a donde
+    // se creó la cuenta (igual que el de recuperar la contraseña). Sin él cae
+    // en la Site URL del dashboard: desde localhost, el mail mandaba a
+    // producción.
+    const { error } = await supabase.auth.signUp({
+      email, password, options: { emailRedirectTo: urlDeRetorno() },
+    });
     return { error };
   };
 

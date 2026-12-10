@@ -101,9 +101,13 @@ function App() {
   // La pantalla abierta vive en la dirección (`/hacienda`, `/agenda`…): F5,
   // atrás y un link compartido llegan a la misma pantalla. Sólo se escribe en
   // la barra ya adentro de la app — el login necesita su `?registro` intacto.
-  const { vista, caballoId, ir: setVista } = useRuta(
+  const { vista, caballoId, ir: setVista, salir } = useRuta(
     !authLoading && !estLoading && !!session && !recuperandoPassword && establecimientos.length > 0,
   );
+  const cerrarSesion = async () => {
+    await signOut();
+    salir();
+  };
   const [refreshKey, setRefreshKey] = useState(0);
   const [contactoAbierto, { open: abrirContacto, close: cerrarContacto }] = useDisclosure(false);
   // A dónde vuelve el botón "Volver" de la ficha: quien entró desde los
@@ -293,7 +297,7 @@ function App() {
         userId={user!.id}
         perfil={perfil}
         actualizarPerfil={actualizarPerfil}
-        signOut={signOut}
+        signOut={cerrarSesion}
         onTerminar={() => void loadEstablecimientos(user!.id)}
         onEntrarConCodigo={(codigo) => entrarConCodigo(user!.id, codigo)}
       />
@@ -531,7 +535,7 @@ function App() {
                 <Menu.Item
                   color="red"
                   leftSection={<IconLogout size={18} />}
-                  onClick={() => void signOut()}
+                  onClick={() => void cerrarSesion()}
                 >
                   Cerrar sesión
                 </Menu.Item>

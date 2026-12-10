@@ -46,5 +46,21 @@ export function useRuta(activa: boolean) {
     setRuta({ vista, caballoId });
   }, []);
 
-  return { vista: ruta.vista, caballoId: ruta.caballoId, ir };
+  /**
+   * Al cerrar sesión: la dirección vuelve a la raíz y la pantalla a Inicio.
+   * Si no, el login queda diciendo `/caja` —la última sección abierta— y quien
+   * entra después (otra persona en el mismo aparato) arranca parado ahí. Se
+   * REEMPLAZA y no se apila: atrás desde el login no tiene que volver a una
+   * pantalla de la sesión que se cerró. Un F5 en `/` sigue en el login por la
+   * marca `cd_cerro_sesion` de useAuth, no salta a la landing.
+   *
+   * Va DESPUÉS del signOut: con la sesión todavía abierta, el efecto de arriba
+   * escribiría `/panel` encima.
+   */
+  const salir = useCallback(() => {
+    setRuta(INICIO);
+    window.history.replaceState(null, '', '/');
+  }, []);
+
+  return { vista: ruta.vista, caballoId: ruta.caballoId, ir, salir };
 }

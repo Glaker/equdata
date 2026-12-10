@@ -20,6 +20,11 @@ export const WHATSAPP_SOPORTE = '5492345416162';
  *  La landing la repite a mano: si cambia, cambiar también public/inicio/index.html. */
 export const EMAIL_SOPORTE = 'cabaldata.app@gmail.com';
 
+/** Cuenta de Instagram de CabalData (10/12/2026). Se muestra en el panel del
+ *  login; la landing la repite a mano en el pie: si cambia, cambiar las dos. */
+export const INSTAGRAM_USUARIO = 'cabaldata';
+export const INSTAGRAM_URL = `https://www.instagram.com/${INSTAGRAM_USUARIO}`;
+
 /** Link `mailto:` al soporte con asunto y mensaje ya escritos. */
 export const linkMailSoporte = (asunto: string, mensaje: string) =>
   `mailto:${EMAIL_SOPORTE}?subject=${encodeURIComponent(asunto)}&body=${encodeURIComponent(mensaje)}`;

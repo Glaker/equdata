@@ -18,6 +18,10 @@
   afuera.
 - **"Ingresar" es `/?ingresar` y "Probar gratis" es `/?registro`**, parámetros y no rutas: así
   no dependen de rewrites del servidor. `LoginView` arranca en el registro con `?registro`.
+- **El panel del login usa la MISMA foto y la misma frase que la portada** ("Cada caballo, con
+  toda su historia.", la segunda mitad en suela), con un velo petróleo parejo —no lateral: ahí el
+  texto va centrado—. Si se cambia la foto o la frase de la portada, se cambian también en
+  `LoginView` (`FOTO`). El login ya no repite qué hace la app: eso es de la landing.
 - **Del login se vuelve a la landing** con el link "Volver a la página de CabalData" del panel
   (`URL_LANDING` en `LoginView`): en la app instalada no hay botón de atrás del navegador.
 - **Quien cerró sesión vuelve al login, no a la landing**: `signOut` escribe `cd_cerro_sesion`
@@ -41,7 +45,7 @@
 - **Las maquetas de la app (hacienda en la compu y ficha en el celular) van en "Así se ve"**,
   la sección que sigue a la portada. Son HTML con datos de ejemplo, no capturas. Salieron de la
   portada porque iban a tapar al caballo.
-- **WhatsApp y mail son los de `src/pago.ts`**, repetidos a mano (la landing no importa módulos):
+- **WhatsApp, mail e Instagram son los de `src/pago.ts`**, repetidos a mano (la landing no importa módulos):
   si cambian allá, se cambian acá.
 - **En la computadora, una sección = una pantalla** (desde 980px): `min-height: calc(100svh - 75px)`
   —el alto de la ventana menos el encabezado— con el contenido centrado y `scroll-snap` en
