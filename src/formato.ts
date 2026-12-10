@@ -19,9 +19,15 @@ import type {
   TipoEvento,
 } from './types';
 
-/** Monto en pesos, sin decimales cuando son enteros. */
+/**
+ * Monto en pesos, sin decimales cuando son enteros.
+ *
+ * El signo va ANTES del peso: "-$1.570.000", nunca "$-1.570.000". Pegándole
+ * el `$` al número crudo salía la segunda forma, y en la misma pantalla de
+ * Caja el balance decía "$-…" mientras la lista decía "-$…".
+ */
 export const formatoARS = (n: number): string =>
-  `$${n.toLocaleString('es-AR', { minimumFractionDigits: 0 })}`;
+  `${n < 0 ? '-' : ''}$${Math.abs(n).toLocaleString('es-AR', { minimumFractionDigits: 0 })}`;
 
 // Marcas diacríticas Unicode, escritas con escapes ASCII a propósito: el
 // rango literal se corrompe en cuanto un editor reescribe el archivo.

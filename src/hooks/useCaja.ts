@@ -52,5 +52,41 @@ export function useCaja() {
     return true;
   };
 
-  return { movimientos, loading, fetchMovimientos, addMovimiento };
+  /**
+   * Corrige un movimiento cargado a mano. Los automáticos (de un evento o de
+   * una labor) no pasan por acá: ver `esEditableDesdeCaja()` en `caja.ts`.
+   * La RLS deja el UPDATE sólo al admin, que es el único que ve Caja.
+   */
+  const updateMovimiento = async (
+    id: string,
+    cambios: Omit<AddMovimientoPayload, 'establecimiento_id'>,
+  ): Promise<boolean> => {
+    const { error } = await supabase.from('caja').update({
+      fecha: cambios.fecha,
+      tipo: cambios.tipo,
+      categoria: cambios.categoria,
+      detalle: cambios.detalle || null,
+      monto: cambios.monto,
+    }).eq('id', id);
+
+    if (error) {
+      notifications.show({ color: 'red', message: mensajeDeError(error) });
+      return false;
+    }
+    return true;
+  };
+
+  /** Borra un movimiento cargado a mano. Mismo criterio que `updateMovimiento`. */
+  const deleteMovimiento = async (id: string): Promise<boolean> => {
+    const { error } = await supabase.from('caja').delete().eq('id', id);
+    if (error) {
+      notifications.show({ color: 'red', message: mensajeDeError(error) });
+      return false;
+    }
+    return true;
+  };
+
+  return {
+    movimientos, loading, fetchMovimientos, addMovimiento, updateMovimiento, deleteMovimiento,
+  };
 }

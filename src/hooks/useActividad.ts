@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { notifications } from '@mantine/notifications';
 import { supabase } from '../supabase';
 import { LABEL_EVENTO } from '../formato';
+import { LABEL_TIPO_MOVIMIENTO, textoCategoriaCaja } from '../caja';
 import { tipoMovimientoDeEvento } from '../types';
 import type { TipoEvento } from '../types';
 
@@ -106,7 +107,7 @@ export function useActividad() {
       registradoEn: m.created_at,
       categoria: 'CAJA' as const,
       etiqueta: m.tipo,
-      titulo: `${m.tipo === 'INGRESO' ? 'Ingreso' : 'Egreso'}: ${m.categoria}`,
+      titulo: `${LABEL_TIPO_MOVIMIENTO[m.tipo as 'INGRESO' | 'EGRESO']}: ${textoCategoriaCaja(m.categoria)}`,
       detalle: m.detalle,
       monto: m.monto,
       tipoCaja: m.tipo,

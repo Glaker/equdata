@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { Center, Group, Paper, SegmentedControl, Stack, Text, Title } from '@mantine/core';
 import { BarChart } from '@mantine/charts';
 import { formatoARS } from '../formato';
+import { montoCorto } from '../caja';
+import { MESES } from '../periodo';
 import {
   RANGOS_MESES,
   RANGO_POR_DEFECTO,
@@ -14,13 +16,21 @@ import type { MovimientoCaja } from '../types';
 interface Props {
   /** TODOS los movimientos del campo, sin filtrar por mes. */
   movimientos: MovimientoCaja[];
-  /** Mes elegido arriba ('YYYY-MM'). Marca dónde está parado el usuario. */
+  /** Mes del período elegido ('YYYY-MM'). Es la ÚLTIMA barra del gráfico. */
   mesActual: string;
 }
 
 type Modo = 'movimientos' | 'balance';
 
-const ALTO_GRAFICO = 230;
+/**
+ * Bajo a propósito: va al final de la pantalla, debajo de la planilla, y es
+ * contexto, no lo que se viene a mirar. A 230px más el encabezado se comía la
+ * mitad de la pantalla antes del primer movimiento.
+ */
+const ALTO_GRAFICO = 190;
+
+/** El piso de la app (14px) también para los rótulos del gráfico. */
+const TICK = { fontSize: 14 };
 
 const ETIQUETA_RANGO: Record<RangoMeses, string> = {
   3: '3 meses',
@@ -29,13 +39,16 @@ const ETIQUETA_RANGO: Record<RangoMeses, string> = {
 };
 
 /**
- * Evolución mensual de la caja.
+ * Evolución mensual de la caja: los N meses que TERMINAN en el mes del
+ * período elegido. Por eso no lleva una línea marcando "el mes visto": es
+ * siempre la última barra, y el subtítulo lo dice con el nombre del mes. La
+ * línea anterior caía encima de la barra de egresos y su rótulo gris sobre
+ * rojo no se leía.
  *
- * NO responde al filtro de mes de la página, y eso es deliberado: un gráfico
- * de un solo mes es una barra sola y no sirve para nada. Éste da el contexto
- * alrededor del mes que se está mirando — por eso el rango se elige DENTRO de
- * la tarjeta y no arriba, junto a los filtros: así queda claro que ese control
- * gobierna sólo el gráfico, y el de arriba los totales y la lista.
+ * El buscador y el filtro de tipo NO lo tocan: un gráfico de "sólo alimento"
+ * de seis meses no es la evolución de la caja. El rango (3 / 6 / 12) se
+ * elige DENTRO de la tarjeta, así queda claro que ese control gobierna sólo
+ * el gráfico.
  */
 function EvolucionCaja({ movimientos, mesActual }: Props) {
   const [rango, setRango] = useState<RangoMeses>(RANGO_POR_DEFECTO);
@@ -44,10 +57,8 @@ function EvolucionCaja({ movimientos, mesActual }: Props) {
   const serie = serieMensual(movimientos, mesActual, rango);
   const vacia = serieVacia(serie);
 
-  // El mes que se está mirando arriba, sólo si cae dentro del rango elegido.
-  // Si el usuario mira marzo con el gráfico en "3 meses", marzo no está y no
-  // hay nada que marcar: mejor eso que estirar el rango por su cuenta.
-  const puntoActual = serie.find((p) => p.clave === mesActual);
+  const [anio, numero] = mesActual.split('-');
+  const nombreMes = `${MESES[Number(numero) - 1] ?? mesActual} ${anio}`;
 
   const series = modo === 'movimientos'
     ? [
@@ -61,25 +72,23 @@ function EvolucionCaja({ movimientos, mesActual }: Props) {
       <Stack gap="sm">
         <Group justify="space-between" align="flex-start" wrap="wrap" gap="sm">
           <div>
-            <Title order={5}>Evolución</Title>
+            <Title order={5}>Evolución mes a mes</Title>
             <Text size="sm" c="dimmed">
-              Últimos {ETIQUETA_RANGO[rango]} · no depende del filtro de arriba
+              Los {rango} meses hasta {nombreMes}
             </Text>
           </div>
 
           <Group gap="xs" wrap="wrap">
             <SegmentedControl
-              size="xs"
               value={String(rango)}
               onChange={(v) => setRango(Number(v) as RangoMeses)}
               data={RANGOS_MESES.map((r) => ({
                 value: String(r),
                 label: ETIQUETA_RANGO[r],
               }))}
-              aria-label="Rango del gráfico"
+              aria-label="Cuántos meses muestra el gráfico"
             />
             <SegmentedControl
-              size="xs"
               value={modo}
               onChange={(v) => setModo(v as Modo)}
               data={[
@@ -96,43 +105,33 @@ function EvolucionCaja({ movimientos, mesActual }: Props) {
           // la app se rompió. Mejor decirlo con palabras.
           <Center py="xl">
             <Text c="dimmed" ta="center">
-              Todavía no hay movimientos en este período.
+              No hay movimientos en estos meses.
             </Text>
           </Center>
         ) : (
-          <>
-            <BarChart
-              h={ALTO_GRAFICO}
-              data={serie}
-              dataKey="mes"
-              series={series}
-              // El valor arriba de cada barra, no sólo en el globito: los
-              // tooltips son hover y en un celular el hover no existe.
-              withBarValueLabel
-              // Sin rótulo en las barras en cero: con seis meses y dos series,
-              // doce "$0" en fila se encimaban ("$0$0$100…") y tapaban el
-              // único monto que importaba. El cero ya lo dice la barra vacía.
-              valueLabelProps={{
-                formatter: (v: unknown) => (Number(v) ? formatoARS(Number(v)) : ''),
-              }}
-              valueFormatter={formatoARS}
-              withLegend={modo === 'movimientos'}
-              gridAxis="y"
-              yAxisProps={{ width: 74 }}
-              // Marca el mes que se está viendo arriba. Se resalta con una
-              // línea y no bajándole opacidad al resto: diferenciar por
-              // opacidad baja el contraste justo donde hay que subirlo.
-              referenceLines={puntoActual
-                ? [{ x: puntoActual.mes, color: 'gray.6', label: 'Mes visto' }]
-                : []}
-            />
-
-            {!puntoActual && (
-              <Text size="sm" c="dimmed">
-                El mes que estás viendo arriba queda fuera de este rango.
-              </Text>
-            )}
-          </>
+          <BarChart
+            h={ALTO_GRAFICO}
+            data={serie}
+            dataKey="mes"
+            series={series}
+            // El valor arriba de cada barra, no sólo en el globito: los
+            // tooltips son hover y en un celular el hover no existe. Va
+            // ABREVIADO ("$4,5 M"): entero no entra a 14px arriba de la barra,
+            // y el exacto queda en el globito y en la planilla.
+            withBarValueLabel
+            // Sin rótulo en las barras en cero: doce "$0" en fila se encimaban
+            // y tapaban el único monto que importaba.
+            valueLabelProps={{
+              formatter: (v: unknown) => (Number(v) ? montoCorto(Number(v)) : ''),
+              fontSize: 14,
+            }}
+            valueFormatter={formatoARS}
+            withLegend={modo === 'movimientos'}
+            legendProps={{ verticalAlign: 'top', height: 36 }}
+            gridAxis="y"
+            xAxisProps={{ tick: TICK }}
+            yAxisProps={{ width: 72, tick: TICK, tickFormatter: (v: number) => montoCorto(v) }}
+          />
         )}
       </Stack>
     </Paper>

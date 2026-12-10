@@ -5,6 +5,7 @@
 // es capricho: esto es lo que hay que verificar (los números y los textos), y
 // se puede ejercitar desde un script sin abrir un visor de PDF.
 import { cargaCompacta } from './actividad';
+import { LABEL_TIPO_MOVIMIENTO, textoCategoriaCaja } from './caja';
 import {
   LABEL_CATEGORIA, LABEL_CONDICION, LABEL_ESTADO_REPRODUCTIVO, LABEL_TIPO,
   formatoARS, LABEL_ESTADO, textoCategoria, textoOrigen, textoPelaje,
@@ -79,8 +80,8 @@ export const COLUMNAS_CAJA = ['Fecha', 'Tipo', 'Categoría', 'Detalle', 'Animal'
 export function filasDeCaja(movimientos: MovimientoCaja[]): string[][] {
   return movimientos.map((m) => [
     fechaCorta(m.fecha),
-    m.tipo === 'INGRESO' ? 'Ingreso' : 'Egreso',
-    m.categoria,
+    LABEL_TIPO_MOVIMIENTO[m.tipo],
+    textoCategoriaCaja(m.categoria),
     m.detalle ?? '',
     m.caballo_nombre_en_momento ?? '',
     montoConSigno(Number(m.monto), m.tipo === 'INGRESO'),

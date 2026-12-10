@@ -43,9 +43,7 @@ interface Props {
    * UNA sola forma, siempre, y lo único que cambia es el texto del botón.
    *
    * Es opcional y no el default porque cambia el gesto: sin esto se elige un
-   * mes de un campito. Hoy lo usa el Registro de actividad; Agenda y Caja
-   * siguen con el selector de siempre hasta que alguien decida cambiarlas, y
-   * ese día es esta misma prop.
+   * mes de un campito. Lo usan el Registro de actividad y Caja (10/12/2026).
    */
   calendario?: boolean;
 }
