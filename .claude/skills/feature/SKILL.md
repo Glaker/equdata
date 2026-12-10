@@ -7,7 +7,9 @@ Antes de tocar código: leer completo cada archivo mencionado
 en el pedido, sin asumir su contenido de memoria.
 
 Seguir las convenciones de CLAUDE.md sin excepción, salvo que
-el pedido explícitamente las contradiga.
+el pedido explícitamente las contradiga. Si el cambio toca un área
+con archivo en `docs/reglas/` (ver el índice "Reglas por área" de
+CLAUDE.md), leer ese archivo entero antes de empezar: valen igual.
 
 No tocar archivos fuera del scope pedido, salvo que sea
 estrictamente necesario para que el cambio funcione (en ese
