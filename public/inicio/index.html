@@ -1,0 +1,812 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CabalData · La gestión de tu haras, caballo por caballo</title>
+  <meta name="description" content="Gestión veterinaria y de manejo para haras, cabañas y campos de cría: ficha con genealogía, embriones y clones, tactos y preñeces, sanidad que avisa, potreros, caja e informes. Probalo gratis 30 días.">
+  <meta name="theme-color" content="#1a3f46">
+  <link rel="icon" href="/favicon.png" type="image/png">
+  <meta property="og:title" content="CabalData · La gestión de tu haras, caballo por caballo">
+  <meta property="og:description" content="Cada caballo con toda su historia: genealogía, reproducción, sanidad y potrero. Probalo gratis 30 días, sin tarjeta.">
+  <meta property="og:locale" content="es_AR">
+
+  <!--
+    Landing de CabalData. Portada del patrón de RodeoControl (ggc/public/inicio/):
+    HTML estático aparte de src/, publicado en /inicio/ del mismo dominio que la app.
+      - `index.html` de la app manda acá a quien entra a la raíz SIN sesión guardada.
+        Quien tiene sesión, la app instalada o viene de un link de mail entra directo.
+        Las condiciones están en el <script> de /index.html.
+      - "Ingresar" lleva a /?ingresar y "Probar gratis" a /?registro: con esos
+        parámetros el salto no corre, y LoginView arranca en el modo pedido. Son
+        parámetros y no rutas para no depender de rewrites del servidor.
+      - Nada de esto entra al bundle: carga al instante con mala señal y Google la indexa.
+      - FOTO DE LA PORTADA: "Caballo marrón en el campo", de Lucas Vidart, en Unsplash
+        (https://unsplash.com/photos/IdNzHsYIYEc). Licencia Unsplash: uso comercial
+        libre, sin pedir permiso; el crédito no es obligatorio pero va igual, chico, al
+        pie de la portada. Se sirve desde el CDN de Unsplash (images.unsplash.com) con
+        srcset, así el celular baja la de 800px y no la de 2400. Arriba va un degradé
+        petróleo, fuerte a la izquierda (donde está el texto) y casi nada a la derecha
+        (donde está el caballo): el texto blanco tiene que leerse sobre el cielo claro.
+      - Lo que se ve en "Así se ve" son MAQUETAS en HTML de pantallas reales de la app
+        (ficha y hacienda), dibujadas con la misma paleta: no son capturas.
+      - SIN PRECIOS a propósito: `planes.precio_mensual` es la única fuente de precios
+        (docs/reglas/suscripcion.md) y esta página no puede leer la base (anon no tiene
+        nada en public). Un monto copiado acá queda viejo el día que se cambie la tabla.
+      - Ninguna promesa que la app no cumpla: CabalData NO anda sin señal (eso es de
+        RodeoControl), no importa planillas y no tiene login con Google.
+
+    Colores: los de src/theme.ts (petróleo = marca, suela = filo y acento, verde /
+    naranja = estado). WhatsApp y mail: los de src/pago.ts — si cambian allá, se
+    cambian acá (WHATSAPP más abajo y el pie).
+  -->
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,500..900&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <style>
+    :root {
+      --petroleo-0: #eef5f6; --petroleo-1: #d5e6e9; --petroleo-2: #abcdd3;
+      --petroleo-5: #357782; --petroleo-6: #255f69; --petroleo-7: #22515a;
+      --petroleo-8: #1a3f46; --petroleo-9: #112b30;
+      --suela-0: #fbf5ee; --suela-1: #f3e4d2; --suela-4: #c08a4a; --suela-6: #8c5d2e;
+      --verde-0: #edf7f0; --verde-6: #2b7a43;
+      --naranja-0: #fbf3f0; --naranja-6: #b93c0b;
+      --uva-0: #f7f1f9; --uva-6: #7a3a91;
+      --azul-0: #f1f6fa; --azul-6: #1864ab;
+      --lienzo: #f2f5f5;
+      --tinta: #1d2427;
+      --tinta-2: #4a5257; /* 8,3:1 sobre blanco: nada de gris medio */
+      --blanco-82: rgba(255,255,255,0.82);
+      --borde: #dfe6e7;
+      --radio: 14px;
+      --titulos: 'Archivo', 'Public Sans', system-ui, sans-serif;
+      --sans: 'Public Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html { scroll-behavior: smooth; scroll-padding-top: 88px; }
+    body {
+      margin: 0; font-family: var(--sans); font-size: 18px; line-height: 1.6;
+      color: var(--tinta); background: var(--lienzo); -webkit-font-smoothing: antialiased;
+    }
+    img { max-width: 100%; display: block; }
+    a { color: inherit; }
+    h1, h2, h3 { margin: 0; line-height: 1.15; }
+    /* Títulos en Archivo ANCHA y pesada (no una serif en cursiva, que es la cara de
+       landing genérica): se lee como cartel de remate, firme y de campo. */
+    h1, h2 { font-family: var(--titulos); font-weight: 800; font-stretch: 115%;
+      letter-spacing: -0.025em; line-height: 1.02; }
+    p { margin: 0; }
+    .contenedor { width: min(1280px, 100% - 40px); margin-inline: auto; }
+    .icono { width: 24px; height: 24px; flex: none; fill: none; stroke: currentColor;
+      stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+    .salto { position: absolute; left: -9999px; top: 8px; z-index: 100; background: #fff;
+      padding: 12px 16px; border-radius: 8px; }
+    .salto:focus { left: 8px; }
+    :focus-visible { outline: 3px solid var(--suela-4); outline-offset: 3px; }
+
+    /* ── Botones: 56px de alto, siempre con palabras ── */
+    .boton { display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+      min-height: 56px; padding: 0 26px; border-radius: 12px; font-weight: 700;
+      font-size: 18px; text-decoration: none; border: 2px solid transparent;
+      transition: background .15s, border-color .15s, transform .15s; }
+    .boton:hover { transform: translateY(-1px); }
+    .boton-principal { background: var(--suela-4); color: var(--petroleo-9); }
+    .boton-principal:hover { background: #cf9a5a; }
+    .boton-claro { background: transparent; color: #fff; border-color: rgba(255,255,255,.5); }
+    .boton-claro:hover { border-color: #fff; background: rgba(255,255,255,.06); }
+    .boton-marca { background: var(--petroleo-7); color: #fff; }
+    .boton-marca:hover { background: var(--petroleo-8); }
+    .boton-borde { background: #fff; color: var(--petroleo-8); border-color: var(--petroleo-2); }
+    .boton-borde:hover { border-color: var(--petroleo-6); }
+    .boton-chico { min-height: 46px; padding: 0 18px; font-size: 16px; }
+
+    /* ── Encabezado ── */
+    .encabezado { position: sticky; top: 0; z-index: 50; background: var(--petroleo-8);
+      border-bottom: 3px solid var(--suela-4); }
+    .encabezado .contenedor { display: flex; align-items: center; gap: 28px; min-height: 72px; }
+    .marca { display: inline-flex; align-items: center; gap: 12px; text-decoration: none;
+      color: #fff; font-weight: 700; font-size: 22px; letter-spacing: -0.01em; }
+    /* El PNG es petróleo: sobre el header va en blanco, igual que en la app
+       (LogoCabalData sobreOscuro). */
+    .marca img { width: 40px; height: 40px; object-fit: contain; filter: brightness(0) invert(1); }
+    .nav { display: flex; gap: 26px; margin-left: auto; }
+    .nav a { color: var(--blanco-82); text-decoration: none; font-weight: 600; font-size: 16px; }
+    .nav a:hover { color: #fff; }
+    .ingresar { color: #fff; font-weight: 700; font-size: 16px; text-decoration: none;
+      padding: 10px 4px; }
+    .ingresar:hover { text-decoration: underline; }
+
+    /* ── Portada ── */
+    .portada { background: var(--petroleo-9); color: #fff; position: relative; overflow: hidden;
+      isolation: isolate; }
+    .portada-foto { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+      object-position: 62% 40%; z-index: -2; }
+    /* Lo que hace legible el texto: petróleo casi opaco detrás del texto y transparente
+       sobre el caballo, más un piso oscuro abajo para el "Ver qué hace" y el crédito. */
+    .portada::after { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+      background:
+        linear-gradient(90deg, rgba(17,43,48,.94) 0%, rgba(17,43,48,.86) 34%, rgba(17,43,48,.45) 58%, rgba(17,43,48,.08) 80%),
+        linear-gradient(0deg, rgba(17,43,48,.75) 0%, rgba(17,43,48,0) 28%); }
+    .portada-grilla { position: relative; padding: 72px 0 96px; }
+    .portada-texto { max-width: 680px; text-shadow: 0 1px 12px rgba(0,0,0,.25); }
+    .credito { position: absolute; right: 20px; bottom: 14px; font-size: 13px; color: rgba(255,255,255,.7);
+      text-decoration: none; }
+    .credito:hover { color: #fff; text-decoration: underline; }
+
+    /* ── Así se ve ── */
+    .vista-grilla { display: grid; grid-template-columns: .8fr 1.2fr; gap: 64px; align-items: center; }
+    .vista-grilla .seccion-titulo { margin-bottom: 0; }
+    .rotulo { display: inline-flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 700;
+      letter-spacing: .08em; text-transform: uppercase; color: var(--suela-1); }
+    .rotulo::before { content: ''; width: 28px; height: 3px; background: var(--suela-4); border-radius: 2px; }
+    .portada h1 { font-size: clamp(40px, 5.2vw, 76px); margin: 20px 0 26px; }
+    .portada h1 em { font-style: normal; color: var(--suela-4); }
+    .bajada { font-size: 20px; color: var(--blanco-82); max-width: 33em; }
+    .bajada b { color: #fff; }
+    .acciones { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 34px; }
+    .tranquilidad { display: flex; flex-wrap: wrap; gap: 10px 26px; margin-top: 22px;
+      font-size: 16px; color: var(--blanco-82); }
+    .tranquilidad span { display: inline-flex; align-items: center; gap: 8px; }
+    .tranquilidad .icono { width: 20px; height: 20px; color: var(--suela-4); stroke-width: 2.4; }
+
+    /* Maquetas de la app */
+    .maquetas { position: relative; min-height: 620px; }
+    .ventana { position: absolute; top: 0; left: 0; width: 96%; background: #fff; color: var(--tinta);
+      border-radius: 12px; overflow: hidden; box-shadow: 0 30px 60px -20px rgba(0,0,0,.5); }
+    .ventana-barra { display: flex; align-items: center; gap: 6px; padding: 10px 14px;
+      background: var(--lienzo); border-bottom: 1px solid var(--borde); font-size: 12px; color: var(--tinta-2); }
+    .ventana-barra i { width: 10px; height: 10px; border-radius: 50%; background: #cfd8d9; }
+    .ventana-barra span { margin-left: 10px; }
+    .app-cabeza { display: flex; align-items: center; justify-content: space-between;
+      padding: 14px 18px 10px; }
+    .app-cabeza b { font-size: 17px; }
+    .app-cabeza small { font-size: 12px; color: var(--tinta-2); }
+    .tabla { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .tabla th { background: var(--petroleo-7); color: #fff; text-align: left; font-weight: 600;
+      font-size: 11px; letter-spacing: .06em; text-transform: uppercase; padding: 8px 12px; }
+    .tabla thead tr:last-child th { border-bottom: 2px solid var(--suela-4); }
+    .tabla td { padding: 8px 12px; border-bottom: 1px solid #edf1f1; white-space: nowrap; }
+    .tabla tbody tr:nth-child(even) td { background: var(--petroleo-0); }
+    .chip { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 8px;
+      border-radius: 99px; white-space: nowrap; }
+    .chip-verde { background: var(--verde-0); color: var(--verde-6); }
+    .chip-naranja { background: var(--naranja-0); color: var(--naranja-6); }
+    .chip-uva { background: var(--uva-0); color: var(--uva-6); }
+    .chip-azul { background: var(--azul-0); color: var(--azul-6); }
+    .chip-petroleo { background: var(--petroleo-0); color: var(--petroleo-6); }
+
+    .celular { position: absolute; right: -24px; bottom: 0; width: 260px; background: var(--petroleo-9);
+      border-radius: 34px; padding: 10px; box-shadow: 0 30px 60px -18px rgba(0,0,0,.6); }
+    .pantalla { background: var(--lienzo); border-radius: 26px; overflow: hidden; color: var(--tinta); }
+    .pantalla-cabeza { background: var(--petroleo-8); color: #fff; padding: 22px 14px 12px;
+      border-bottom: 2px solid var(--suela-4); font-size: 12px; font-weight: 700; }
+    .ficha { padding: 12px; display: grid; gap: 8px; }
+    .tarjeta-m { background: #fff; border-radius: 10px; padding: 10px 12px; font-size: 12px; }
+    .tarjeta-m h4 { margin: 0 0 2px; font-size: 17px; font-family: var(--titulos); }
+    .tarjeta-m .fila { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0; }
+    .tarjeta-m .fila span:first-child { color: var(--tinta-2); }
+    .tarjeta-m .fila span:last-child { font-weight: 600; text-align: right; }
+    .chips { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0 2px; }
+    .aviso-m { background: var(--naranja-0); border-left: 3px solid var(--naranja-6);
+      border-radius: 8px; padding: 8px 10px; font-size: 12px; }
+    .aviso-m b { color: var(--naranja-6); }
+
+    /* ── Secciones ── */
+    .seccion { padding: 96px 0; }
+    .fondo-blanco { background: #fff; }
+    .fondo-tinte { background: var(--petroleo-0); }
+    .seccion-titulo { max-width: 900px; margin-bottom: 48px; }
+    .seccion-titulo.centrado { margin-inline: auto; text-align: center; }
+    .antetitulo { font-size: 15px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
+      color: var(--suela-6); margin-bottom: 12px; }
+    .seccion-titulo h2 { font-size: clamp(30px, 3.4vw, 48px); color: var(--petroleo-8); }
+    .seccion-titulo p:not(.antetitulo) { margin-top: 16px; font-size: 20px; color: var(--tinta-2); }
+
+    .fuertes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+    .fuerte { background: #fff; border-radius: var(--radio); padding: 32px 30px;
+      border-top: 4px solid var(--petroleo-7); box-shadow: 0 1px 2px rgba(17,43,48,.06); }
+    .fuerte > .icono { width: 44px; height: 44px; padding: 10px; border-radius: 12px;
+      background: var(--petroleo-0); color: var(--petroleo-7); box-sizing: content-box; }
+    .fuerte h3 { font-size: 23px; margin: 20px 0 10px; color: var(--petroleo-8); }
+    .fuerte p { color: var(--tinta-2); }
+    .fuerte ul { list-style: none; padding: 0; margin: 20px 0 0; display: grid; gap: 8px;
+      border-top: 1px solid var(--borde); padding-top: 18px; font-size: 16px; font-weight: 600; }
+    .fuerte li { display: flex; gap: 10px; align-items: center; }
+    .fuerte li .icono { width: 20px; height: 20px; color: var(--verde-6); stroke-width: 2.4; }
+
+    .funciones { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px;
+      background: var(--petroleo-1); border-radius: var(--radio); overflow: hidden;
+      border: 1px solid var(--petroleo-1); }
+    .funcion { background: #fff; padding: 28px; display: flex; gap: 18px; }
+    .funcion > .icono { width: 28px; height: 28px; color: var(--suela-6); margin-top: 2px; }
+    .funcion h3 { font-size: 19px; margin-bottom: 6px; color: var(--petroleo-8); }
+    .funcion p { font-size: 16px; color: var(--tinta-2); }
+
+    /* Reproducción: el ciclo de la yegua */
+    .ciclo-grilla { display: grid; grid-template-columns: 1fr 1.1fr; gap: 64px; align-items: center; }
+    .ciclo { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+    .ciclo li { display: grid; grid-template-columns: 150px 32px 1fr; align-items: center; gap: 12px;
+      background: #fff; border-radius: 12px; padding: 16px 20px; font-size: 17px; }
+    .ciclo .evento { font-weight: 700; color: var(--petroleo-8); }
+    .ciclo .flecha { color: var(--suela-4); }
+    .ciclo .chip { font-size: 14px; padding: 4px 12px; justify-self: start; }
+    .ciclo-texto p:not(.antetitulo) { color: var(--tinta-2); font-size: 19px; }
+    .ciclo-texto p + p { margin-top: 18px; }
+    .ciclo-texto .seccion-titulo p { margin-top: 0; }
+    .ciclo-texto b { color: var(--tinta); }
+
+    /* Equipo */
+    .roles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; }
+    .rol { background: #fff; border-radius: var(--radio); padding: 24px; border: 1px solid var(--borde); }
+    .rol .icono { width: 30px; height: 30px; color: var(--petroleo-6); }
+    .rol h3 { font-size: 20px; margin: 14px 0 8px; color: var(--petroleo-8); }
+    .rol p { font-size: 16px; color: var(--tinta-2); }
+    .codigo { margin-top: 28px; display: flex; flex-wrap: wrap; align-items: center; gap: 24px 40px;
+      background: var(--petroleo-8); color: #fff; border-radius: var(--radio); padding: 28px 32px;
+      border-left: 6px solid var(--suela-4); }
+    .codigo-numero { font-family: var(--titulos); font-size: 44px; letter-spacing: .12em; font-weight: 700; }
+    .codigo p { color: var(--blanco-82); max-width: 40em; }
+    .codigo p b { color: #fff; }
+
+    /* Pasos */
+    .pasos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; counter-reset: paso; }
+    .paso { counter-increment: paso; background: #fff; border-radius: var(--radio); padding: 34px 32px 36px;
+      border-top: 4px solid var(--petroleo-7); box-shadow: 0 1px 2px rgba(17,43,48,.06); }
+    .paso::before { content: counter(paso); display: block; font-family: var(--titulos); font-weight: 900;
+      font-stretch: 115%; font-size: 88px; line-height: .9; color: var(--suela-4); margin-bottom: 22px; }
+    .pasos-accion { margin-top: 40px; display: flex; flex-wrap: wrap; align-items: center; gap: 14px 24px; }
+    .pasos-accion p { color: var(--tinta-2); font-size: 17px; }
+    .paso h3 { font-size: 23px; margin-bottom: 10px; color: var(--petroleo-8); }
+    .paso p { color: var(--tinta-2); }
+
+    /* Planes */
+    .prueba { display: grid; grid-template-columns: 1.3fr 1fr; gap: 0; border-radius: 18px; overflow: hidden;
+      border: 1px solid var(--petroleo-1);
+      box-shadow: 0 1px 2px rgba(17,43,48,.08); }
+    .prueba-principal { background: var(--petroleo-8); color: #fff; padding: 44px; }
+    .prueba-principal h3 { font-family: var(--titulos); font-size: 36px; }
+    .prueba-principal p { color: var(--blanco-82); margin: 14px 0 28px; font-size: 19px; max-width: 30em; }
+    .prueba-lista { background: var(--petroleo-0); padding: 44px; display: grid; gap: 22px; align-content: center; }
+    .nota { display: flex; gap: 16px; }
+    .nota .icono { width: 28px; height: 28px; color: var(--suela-6); margin-top: 2px; }
+    .nota p { color: var(--tinta-2); font-size: 17px; }
+    .nota b { color: var(--tinta); display: block; font-size: 18px; }
+
+    /* Preguntas */
+    .preguntas { display: grid; gap: 12px; }
+    .preguntas-grilla { display: grid; grid-template-columns: 0.8fr 1.2fr; gap: 64px; align-items: start; }
+    .preguntas-grilla .seccion-titulo { margin-bottom: 0; }
+    details { background: #fff; border-radius: 12px; border: 1px solid var(--borde); }
+    details[open] { border-color: var(--petroleo-2); }
+    summary { list-style: none; cursor: pointer; padding: 20px 24px; font-weight: 700; font-size: 19px;
+      display: flex; justify-content: space-between; gap: 16px; align-items: center; color: var(--petroleo-8); }
+    summary::-webkit-details-marker { display: none; }
+    summary .ver { flex: none; font-size: 15px; font-weight: 600; color: var(--suela-6); }
+    summary .ver::after { content: 'Ver'; }
+    details[open] summary .ver::after { content: 'Cerrar'; }
+    details p { padding: 0 24px 22px; color: var(--tinta-2); }
+
+    /* Cierre y pie */
+    .cierre { background: var(--petroleo-8); color: #fff; border-radius: 20px; padding: 64px 48px;
+      text-align: center; border-bottom: 6px solid var(--suela-4); }
+    .cierre h2 { font-size: clamp(30px, 3.4vw, 44px); }
+    .cierre p { color: var(--blanco-82); margin: 16px auto 0; max-width: 34em; font-size: 19px; }
+    .cierre .acciones { justify-content: center; }
+    .pie { padding: 56px 0 36px; margin-top: 0; background: #fff; border-top: 1px solid var(--borde); }
+    .pie .contenedor { display: grid; grid-template-columns: 2fr 1.4fr; gap: 40px; }
+    .pie .marca { color: var(--petroleo-8); }
+    .pie .marca img { filter: none; }
+    .pie h3 { font-size: 15px; letter-spacing: .08em; text-transform: uppercase; color: var(--suela-6); margin-bottom: 14px; }
+    .pie ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+    .pie ul a { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; font-weight: 600; }
+    .pie ul a:hover { text-decoration: underline; }
+    .pie ul .icono { color: var(--petroleo-6); }
+    .legal { grid-column: 1 / -1; border-top: 1px solid var(--borde); padding-top: 22px;
+      font-size: 15px; color: var(--tinta-2); }
+
+    .final { padding: 96px 0; }
+    .bajar { display: none; }
+
+    /* ── UNA SECCIÓN = UNA PANTALLA, en la computadora ──
+       Cada bloque llena el alto de la ventana menos el encabezado (72 + 3 de filo) y
+       centra su contenido: así nunca se ve medio bloque y el principio del otro.
+       Es min-height y no height: si el contenido no entra (pantalla baja, zoom), la
+       sección crece en vez de cortar. El snap es `proximity`, no `mandatory`: ayuda a
+       caer en el borde de la sección pero no secuestra la rueda del mouse. Sólo desde
+       980px: en el celular las secciones son más largas que la pantalla y forzarlas
+       dejaría huecos. svh y no vh, por la barra de direcciones que aparece y se va. */
+    @media (min-width: 980px) {
+      html { scroll-snap-type: y proximity; scroll-padding-top: 75px; }
+      .portada, .seccion { min-height: calc(100svh - 75px); display: flex; flex-direction: column;
+        justify-content: center; scroll-snap-align: start; }
+      .seccion { padding: 72px 0; }
+      .portada-grilla { padding: 48px 0 88px; }
+      .ultima { min-height: calc(100svh - 75px); display: flex; flex-direction: column;
+        scroll-snap-align: start; }
+      .final { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 64px 0; }
+      .bajar { position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%);
+        display: inline-flex; flex-direction: column; align-items: center; gap: 4px;
+        color: var(--blanco-82); font-size: 15px; font-weight: 600; text-decoration: none; }
+      .bajar:hover { color: #fff; }
+      .bajar .icono { width: 22px; height: 22px; animation: bajar 1.8s ease-in-out infinite; }
+      @keyframes bajar { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(5px); } }
+    }
+
+    /* Notebooks (pantalla baja): menos aire, para que cada sección siga entrando
+       entera en una pantalla en vez de pasarse por unos pocos renglones. */
+    @media (min-width: 980px) and (max-height: 880px) {
+      .seccion { padding: 44px 0; }
+      .seccion-titulo { margin-bottom: 30px; }
+      .seccion-titulo p:not(.antetitulo) { margin-top: 10px; font-size: 18px; }
+      .funcion { padding: 20px 24px; }
+      .fuerte { padding: 26px 26px; }
+      .fuerte h3 { margin: 14px 0 8px; }
+      .rol { padding: 20px; }
+      .codigo { margin-top: 20px; padding: 22px 28px; }
+      .paso::before { font-size: 68px; margin-bottom: 14px; }
+      .portada-grilla { padding: 32px 0 72px; }
+    }
+
+    /* ── Celular ── */
+    @media (max-width: 979px) {
+      .nav, .solo-escritorio { display: none; }
+      .encabezado .contenedor { justify-content: space-between; min-height: 64px; }
+      .portada-grilla, .ciclo-grilla, .prueba, .preguntas-grilla, .vista-grilla { grid-template-columns: 1fr; }
+      .vista-grilla { gap: 40px; }
+      /* En el celular el texto ocupa todo el ancho: el degradé lateral dejaría la
+         mitad derecha del texto sobre la foto clara. Va parejo, y más oscuro abajo. */
+      .portada-foto { object-position: 58% 50%; }
+      .portada::after { background: linear-gradient(180deg, rgba(17,43,48,.72) 0%, rgba(17,43,48,.82) 55%, rgba(17,43,48,.95) 100%); }
+      .preguntas-grilla { gap: 32px; }
+      .paso::before { font-size: 64px; }
+      .portada-grilla { padding: 44px 0 64px; gap: 40px; }
+      .bajada { font-size: 19px; }
+      .acciones .boton { flex: 1 1 100%; }
+      /* En el celular la ventana de escritorio no entra legible: queda sólo el celular. */
+      .maquetas { min-height: 0; display: flex; justify-content: center; }
+      .ventana { display: none; }
+      .celular { position: relative; bottom: auto; width: min(290px, 100%); }
+      .fuertes, .funciones, .pasos { grid-template-columns: 1fr; }
+      .roles { grid-template-columns: 1fr 1fr; }
+      .seccion { padding: 64px 0; }
+      .seccion-titulo { margin-bottom: 32px; }
+      .ciclo li { grid-template-columns: 1fr auto; padding: 14px 16px; }
+      .ciclo .flecha { display: none; }
+      .ciclo .chip { justify-self: end; }
+      .prueba-principal, .prueba-lista { padding: 30px 24px; }
+      .codigo { padding: 24px; }
+      .codigo-numero { font-size: 36px; }
+      .cierre { padding: 44px 22px; }
+      .final { padding: 64px 0; }
+      .pie .contenedor { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 560px) {
+      .roles { grid-template-columns: 1fr; }
+      .marca span { font-size: 20px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      .boton { transition: none; }
+      .boton:hover { transform: none; }
+      .bajar .icono { animation: none; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- Íconos de Tabler (los mismos que usa la app), en un solo sprite. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12l5 5l10 -10"/></symbol>
+  <symbol id="i-arrow-down" viewBox="0 0 24 24"><path d="M12 5l0 14"/><path d="M18 13l-6 6"/><path d="M6 13l6 6"/></symbol>
+  <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12l14 0"/><path d="M13 18l6 -6"/><path d="M13 6l6 6"/></symbol>
+  <symbol id="i-whatsapp" viewBox="0 0 24 24"><path d="M3 21l1.65 -3.8a9 9 0 1 1 3.4 2.9l-5.05 .9"/><path d="M9 10a.5 .5 0 0 0 1 0v-1a.5 .5 0 0 0 -1 0v1a5 5 0 0 0 5 5h1a.5 .5 0 0 0 0 -1h-1a.5 .5 0 0 0 0 1"/></symbol>
+  <symbol id="i-mail" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10"/><path d="M3 7l9 6l9 -6"/></symbol>
+  <symbol id="i-sitemap" viewBox="0 0 24 24"><path d="M3 15m0 2a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v2a2 2 0 0 1 -2 2h-2a2 2 0 0 1 -2 -2z"/><path d="M15 15m0 2a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v2a2 2 0 0 1 -2 2h-2a2 2 0 0 1 -2 -2z"/><path d="M9 3m0 2a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v2a2 2 0 0 1 -2 2h-2a2 2 0 0 1 -2 -2z"/><path d="M6 15v-1a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v1"/><path d="M12 9l0 3"/></symbol>
+  <symbol id="i-heart" viewBox="0 0 24 24"><path d="M19.5 12.572l-7.5 7.428l-7.5 -7.428a5 5 0 1 1 7.5 -6.566a5 5 0 1 1 7.5 6.572"/></symbol>
+  <symbol id="i-stethoscope" viewBox="0 0 24 24"><path d="M6 4h-1a2 2 0 0 0 -2 2v3.5h0a5.5 5.5 0 0 0 11 0v-3.5a2 2 0 0 0 -2 -2h-1"/><path d="M8 15a6 6 0 1 0 12 0v-3"/><path d="M11 3v2"/><path d="M6 3v2"/><path d="M20 10m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/></symbol>
+  <symbol id="i-horse" viewBox="0 0 24 24"><path d="M7 10l-.85 8.507a1.357 1.357 0 0 0 1.35 1.493h.146a2 2 0 0 0 1.857 -1.257l.994 -2.486a2 2 0 0 1 1.857 -1.257h1.292a2 2 0 0 1 1.857 1.257l.994 2.486a2 2 0 0 0 1.857 1.257h.146a1.37 1.37 0 0 0 1.364 -1.494l-.864 -9.506h-8c0 -3 -3 -5 -6 -5l-3 6l2 2l3 -2"/><path d="M22 14v-2a3 3 0 0 0 -3 -3"/></symbol>
+  <symbol id="i-calendar" viewBox="0 0 24 24"><path d="M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12"/><path d="M16 3v4"/><path d="M8 3v4"/><path d="M4 11h16"/><path d="M11 15h1"/><path d="M12 15v3"/></symbol>
+  <symbol id="i-map" viewBox="0 0 24 24"><path d="M3 7l6 -3l6 3l6 -3v13l-6 3l-6 -3l-6 3v-13"/><path d="M9 4v13"/><path d="M15 7v13"/></symbol>
+  <symbol id="i-cash" viewBox="0 0 24 24"><path d="M7 15h-3a1 1 0 0 1 -1 -1v-8a1 1 0 0 1 1 -1h12a1 1 0 0 1 1 1v3"/><path d="M7 10a1 1 0 0 1 1 -1h12a1 1 0 0 1 1 1v8a1 1 0 0 1 -1 1h-12a1 1 0 0 1 -1 -1l0 -8"/><path d="M12 14a2 2 0 1 0 4 0a2 2 0 0 0 -4 0"/></symbol>
+  <symbol id="i-report" viewBox="0 0 24 24"><path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2"/><path d="M9 17v-5"/><path d="M12 17v-1"/><path d="M15 17v-3"/></symbol>
+  <symbol id="i-stack" viewBox="0 0 24 24"><path d="M12 4l-8 4l8 4l8 -4l-8 -4"/><path d="M4 12l8 4l8 -4"/><path d="M4 16l8 4l8 -4"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><path d="M5 7a4 4 0 1 0 8 0a4 4 0 1 0 -8 0"/><path d="M3 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/><path d="M21 21v-2a4 4 0 0 0 -3 -3.85"/></symbol>
+  <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4"/><path d="M13.5 6.5l4 4"/></symbol>
+  <symbol id="i-building" viewBox="0 0 24 24"><path d="M3 21l18 0"/><path d="M9 8l1 0"/><path d="M9 12l1 0"/><path d="M9 16l1 0"/><path d="M14 8l1 0"/><path d="M14 12l1 0"/><path d="M14 16l1 0"/><path d="M5 21v-16a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v16"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3a12 12 0 0 0 8.5 3a12 12 0 0 1 -8.5 15a12 12 0 0 1 -8.5 -15a12 12 0 0 0 8.5 -3"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><path d="M8 7a4 4 0 1 0 8 0a4 4 0 0 0 -8 0"/><path d="M6 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2"/></symbol>
+  <symbol id="i-history" viewBox="0 0 24 24"><path d="M12 8l0 4l2 2"/><path d="M3.05 11a9 9 0 1 1 .5 4m-.5 5v-5h5"/></symbol>
+  <symbol id="i-device-mobile" viewBox="0 0 24 24"><path d="M6 5a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2v-14"/><path d="M11 4h2"/><path d="M12 17v.01"/></symbol>
+  <symbol id="i-transfer" viewBox="0 0 24 24"><path d="M20 10h-16l5.5 -6"/><path d="M4 14h16l-5.5 6"/></symbol>
+</svg>
+
+<a class="salto" href="#contenido">Saltar al contenido</a>
+
+<!-- ═════════ Encabezado ═════════ -->
+<header class="encabezado">
+  <div class="contenedor">
+    <a class="marca" href="#" aria-label="CabalData, inicio">
+      <img src="/logo-cabaldata.png" alt="" width="40" height="40">
+      <span>CabalData</span>
+    </a>
+    <nav class="nav" aria-label="Secciones">
+      <a href="#que-hace">Qué hace</a>
+      <a href="#reproduccion">Reproducción</a>
+      <a href="#equipo">Equipo</a>
+      <a href="#planes">Planes</a>
+      <a href="#preguntas">Preguntas</a>
+    </nav>
+    <a class="ingresar" href="/?ingresar">Ingresar</a>
+    <a class="boton boton-principal boton-chico solo-escritorio" href="/?registro">Probar gratis</a>
+  </div>
+</header>
+
+<main id="contenido">
+
+<!-- ═════════ Portada ═════════ -->
+<section class="portada">
+  <img class="portada-foto"
+    src="https://images.unsplash.com/photo-1613902717487-6b064c6525c4?auto=format&fit=crop&w=1600&q=70"
+    srcset="https://images.unsplash.com/photo-1613902717487-6b064c6525c4?auto=format&fit=crop&w=800&q=70 800w,
+            https://images.unsplash.com/photo-1613902717487-6b064c6525c4?auto=format&fit=crop&w=1600&q=70 1600w,
+            https://images.unsplash.com/photo-1613902717487-6b064c6525c4?auto=format&fit=crop&w=2400&q=70 2400w"
+    sizes="100vw" alt="" fetchpriority="high">
+  <div class="contenedor portada-grilla">
+    <div class="portada-texto">
+      <p class="rotulo">Para haras, cabañas y campos de cría</p>
+      <h1>Cada caballo,<br><em>con toda su historia.</em></h1>
+      <p class="bajada">Genealogía, reproducción, sanidad y potrero de cada animal, en un solo lugar. Lo carga quien está en el campo (el veterinario, el peón, vos) y <b>lo ves al día desde el celular o la computadora</b>.</p>
+      <div class="acciones">
+        <a class="boton boton-principal" href="/?registro">
+          Probar gratis 30 días
+          <svg class="icono" aria-hidden="true"><use href="#i-arrow-right"/></svg>
+        </a>
+        <a class="boton boton-claro" data-wsp="Hola, quiero saber más de CabalData" href="https://wa.me/5492345416162" target="_blank" rel="noopener">
+          <svg class="icono" aria-hidden="true"><use href="#i-whatsapp"/></svg>
+          Consultar por WhatsApp
+        </a>
+      </div>
+      <div class="tranquilidad">
+        <span><svg class="icono" aria-hidden="true"><use href="#i-check"/></svg>No se pide tarjeta</span>
+        <span><svg class="icono" aria-hidden="true"><use href="#i-check"/></svg>Sin bajar nada de la tienda</span>
+        <span><svg class="icono" aria-hidden="true"><use href="#i-check"/></svg>Hecho en Argentina</span>
+      </div>
+    </div>
+  </div>
+  <a class="bajar" href="#asi-se-ve">Ver cómo es<svg class="icono" aria-hidden="true"><use href="#i-arrow-down"/></svg></a>
+  <a class="credito solo-escritorio" href="https://unsplash.com/photos/IdNzHsYIYEc" target="_blank" rel="noopener">Foto: Lucas Vidart · Unsplash</a>
+</section>
+
+<!-- ═════════ Así se ve ═════════ -->
+<section class="seccion fondo-blanco" id="asi-se-ve">
+  <div class="contenedor vista-grilla">
+    <div class="seccion-titulo">
+      <p class="antetitulo">Así se ve</p>
+      <h2>La hacienda en la compu, la ficha en el bolsillo.</h2>
+      <p>La misma cuenta en los dos lados. Lo que carga el peón en el potrero desde el celular, vos lo ves en la computadora al rato, con el estado de cada animal a la vista.</p>
+    </div>
+    <!-- Maquetas en HTML de dos pantallas de la app (no capturas): la hacienda en
+         la computadora y la ficha de un animal en el celular. Los datos son de
+         ejemplo. aria-hidden porque repiten lo que ya dice el texto. -->
+    <div class="maquetas" aria-hidden="true">
+      <div class="ventana">
+        <div class="ventana-barra"><i></i><i></i><i></i><span>CabalData | Haras La Esperanza</span></div>
+        <div class="app-cabeza"><b>Hacienda</b><small>48 animales activos</small></div>
+        <table class="tabla">
+          <thead><tr><th>Nombre</th><th>Estado</th><th>Categoría</th><th>Gen.</th></tr></thead>
+          <tbody>
+            <tr><td><b>Lucero</b></td><td><span class="chip chip-uva">Preñada</span></td><td>Reproducción</td><td>P-19</td></tr>
+            <tr><td><b>Trueno</b></td><td><span class="chip chip-verde">Activo</span></td><td>Training</td><td>P-21</td></tr>
+            <tr><td><b>Guapa</b></td><td><span class="chip chip-azul">En servicio</span></td><td>Reproducción</td><td>P-18</td></tr>
+            <tr><td><b>Malacara</b></td><td><span class="chip chip-naranja">Lesionado</span></td><td>En doma</td><td>P-23</td></tr>
+            <tr><td><b>Pampero</b></td><td><span class="chip chip-verde">Activo</span></td><td>Recría</td><td>P-24</td></tr>
+            <tr><td><b>Calandria</b></td><td><span class="chip chip-verde">Activo</span></td><td>Al pie</td><td>P-26</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="celular">
+        <div class="pantalla">
+          <div class="pantalla-cabeza">Haras La Esperanza</div>
+          <div class="ficha">
+            <div class="tarjeta-m">
+              <h4>Lucero</h4>
+              <div class="chips">
+                <span class="chip chip-uva">Preñada</span>
+                <span class="chip chip-petroleo">Calificación A</span>
+              </div>
+              <div class="fila"><span>Tipo</span><span>Yegua de manada</span></div>
+              <div class="fila"><span>Pelaje</span><span>Tordillo</span></div>
+              <div class="fila"><span>Potrero</span><span>El Bajo · 42 días</span></div>
+            </div>
+            <div class="tarjeta-m">
+              <div class="fila"><span>Origen</span><span>Embrión</span></div>
+              <div class="fila"><span>Padre</span><span>Tango Real <span class="chip chip-petroleo">Otro campo</span></span></div>
+              <div class="fila"><span>Madre</span><span>Guapa</span></div>
+              <div class="fila"><span>Receptora</span><span>Nº 214</span></div>
+            </div>
+            <div class="aviso-m"><b>Desparasitación vencida</b><br>La última fue hace 5 meses.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═════════ Tres fuertes ═════════ -->
+<section class="seccion" id="que-hace">
+  <div class="contenedor">
+    <div class="seccion-titulo">
+      <p class="antetitulo">Pensado con veterinarios de haras</p>
+      <h2>Lo que hoy está en tres cuadernos y en la cabeza de alguien</h2>
+    </div>
+    <div class="fuertes">
+      <article class="fuerte">
+        <svg class="icono" aria-hidden="true"><use href="#i-sitemap"/></svg>
+        <h3>La ficha completa</h3>
+        <p>Padre, madre y receptora de cada animal. Si el padrillo está en otro haras, escribís el nombre y queda igual: no hace falta tenerlo cargado.</p>
+        <ul>
+          <li><svg class="icono" aria-hidden="true"><use href="#i-check"/></svg>Natural, embrión o clon</li>
+          <li><svg class="icono" aria-hidden="true"><use href="#i-check"/></svg>Reseña gráfica dibujada a mano</li>
+          <li><svg class="icono" aria-hidden="true"><use href="#i-check"/></svg>Pelaje, microchip y calificación</li>
+        </ul>
+      </article>
+      <article class="fuerte">
+        <svg class="icono" aria-hidden="true"><use href="#i-heart"/></svg>
+        <h3>Reproducción al día</h3>
+        <p>Cargás el servicio, el tacto o el parto y la yegua cambia de estado sola. Sabés cuántas están preñadas sin hacer la cuenta.</p>
+        <ul>
+          <li><svg class="icono" aria-hidden="true"><use href="#i-check"/></svg>En servicio, preñada o vacía</li>
+          <li><svg class="icono" aria-hidden="true"><use href="#i-check"/></svg>Destete, recría y doma por evento</li>
+          <li><svg class="icono" aria-hidden="true"><use href="#i-check"/></svg>Filtro por estado y por categoría</li>
+        </ul>
+      </article>
+      <article class="fuerte">
+        <svg class="icono" aria-hidden="true"><use href="#i-stethoscope"/></svg>
+        <h3>Sanidad que avisa</h3>
+        <p>La app mira el historial y te dice qué vacunas y desparasitaciones se vencieron, aunque nadie se haya acordado de anotarlas en la agenda.</p>
+        <ul>
+          <li><svg class="icono" aria-hidden="true"><use href="#i-check"/></svg>Enfermos y lesionados a la vista</li>
+          <li><svg class="icono" aria-hidden="true"><use href="#i-check"/></svg>Tratamientos hasta el alta médica</li>
+          <li><svg class="icono" aria-hidden="true"><use href="#i-check"/></svg>Vacunar a toda la tropa de una vez</li>
+        </ul>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- ═════════ Reproducción ═════════ -->
+<section class="seccion fondo-tinte" id="reproduccion">
+  <div class="contenedor ciclo-grilla">
+    <div class="ciclo-texto">
+      <div class="seccion-titulo" style="margin-bottom: 28px;">
+        <p class="antetitulo">Reproducción</p>
+        <h2>Registrás lo que pasó. El estado se acomoda solo.</h2>
+      </div>
+      <p>Cada evento que carga el veterinario mueve a la yegua al estado que corresponde. <b>No hay que acordarse de actualizar nada a mano</b>, y el historial queda para leerlo dentro de seis meses.</p>
+      <p>Y lo que todavía no se sabe se dice así: una yegua que nadie revisó figura <b>“sin registro”</b>, no vacía.</p>
+    </div>
+    <ol class="ciclo" aria-label="Qué evento cambia qué">
+      <li><span class="evento">Servicio</span><svg class="icono flecha" aria-hidden="true"><use href="#i-arrow-right"/></svg><span class="chip chip-azul">En servicio</span></li>
+      <li><span class="evento">Tacto positivo</span><svg class="icono flecha" aria-hidden="true"><use href="#i-arrow-right"/></svg><span class="chip chip-uva">Preñada</span></li>
+      <li><span class="evento">Tacto negativo</span><svg class="icono flecha" aria-hidden="true"><use href="#i-arrow-right"/></svg><span class="chip chip-petroleo">Vacía</span></li>
+      <li><span class="evento">Parto</span><svg class="icono flecha" aria-hidden="true"><use href="#i-arrow-right"/></svg><span class="chip chip-petroleo">Vacía · nace la cría al pie</span></li>
+      <li><span class="evento">Destete</span><svg class="icono flecha" aria-hidden="true"><use href="#i-arrow-right"/></svg><span class="chip chip-verde">La cría pasa a Destete</span></li>
+    </ol>
+  </div>
+</section>
+
+<!-- ═════════ Todo lo demás ═════════ -->
+<section class="seccion">
+  <div class="contenedor">
+    <div class="seccion-titulo">
+      <p class="antetitulo">Todo en un solo lugar</p>
+      <h2>Y el resto del campo, también</h2>
+      <p>Cada cosa que se le hace a un animal queda en su historia: qué se le hizo, cuándo, con qué resultado y cuánto costó.</p>
+    </div>
+    <div class="funciones">
+      <div class="funcion"><svg class="icono" aria-hidden="true"><use href="#i-horse"/></svg><div><h3>Hacienda</h3><p>Buscás por nombre o por los últimos números del chip, y filtrás por categoría, potrero o lote.</p></div></div>
+      <div class="funcion"><svg class="icono" aria-hidden="true"><use href="#i-stack"/></svg><div><h3>Eventos en lote</h3><p>Una vacunación o un herrado para cincuenta animales, cargado una sola vez.</p></div></div>
+      <div class="funcion"><svg class="icono" aria-hidden="true"><use href="#i-users"/></svg><div><h3>Lotes de manejo</h3><p>Agrupás la tropa como la trabajás, aunque esté repartida en varios potreros.</p></div></div>
+      <div class="funcion"><svg class="icono" aria-hidden="true"><use href="#i-map"/></svg><div><h3>Potreros en el mapa</h3><p>Los dibujás sobre la foto satelital: hectáreas, carga y cuántos días lleva cada animal ahí.</p></div></div>
+      <div class="funcion"><svg class="icono" aria-hidden="true"><use href="#i-calendar"/></svg><div><h3>Agenda con aviso</h3><p>Lo atrasado, lo de hoy y lo de esta semana, con aviso antes de que se pase.</p></div></div>
+      <div class="funcion"><svg class="icono" aria-hidden="true"><use href="#i-cash"/></svg><div><h3>Caja del campo</h3><p>Cada evento con costo y cada venta entran solos a la caja, con el nombre del animal.</p></div></div>
+      <div class="funcion"><svg class="icono" aria-hidden="true"><use href="#i-report"/></svg><div><h3>Informes para mandar</h3><p>La hacienda en PDF o en Excel; la ficha de cada animal, la caja y la actividad en PDF.</p></div></div>
+      <div class="funcion"><svg class="icono" aria-hidden="true"><use href="#i-history"/></svg><div><h3>Registro de actividad</h3><p>Todo lo que se cargó en el campo, día por día: altas, eventos y movimientos de caja.</p></div></div>
+      <div class="funcion"><svg class="icono" aria-hidden="true"><use href="#i-building"/></svg><div><h3>Varios establecimientos</h3><p>Si manejás más de un campo, pasás de uno a otro sin cerrar sesión.</p></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ═════════ Equipo ═════════ -->
+<section class="seccion fondo-blanco" id="equipo">
+  <div class="contenedor">
+    <div class="seccion-titulo">
+      <p class="antetitulo">Tu equipo</p>
+      <h2>Cada uno carga lo suyo, y ve lo que le toca</h2>
+      <p>El dato lo tiene quien estuvo con el animal. Lo carga en el momento, y la plata la siguen viendo sólo vos y quien elijas.</p>
+    </div>
+    <div class="roles">
+      <div class="rol"><svg class="icono" aria-hidden="true"><use href="#i-building"/></svg><h3>Dueño</h3><p>Todo, incluido el plan y los datos del establecimiento.</p></div>
+      <div class="rol"><svg class="icono" aria-hidden="true"><use href="#i-shield"/></svg><h3>Administrador</h3><p>Maneja el campo como el dueño: caja, ventas y equipo.</p></div>
+      <div class="rol"><svg class="icono" aria-hidden="true"><use href="#i-stethoscope"/></svg><h3>Veterinario</h3><p>Tactos, sanidad y tratamientos. Carga el costo, pero no ve la caja.</p></div>
+      <div class="rol"><svg class="icono" aria-hidden="true"><use href="#i-user"/></svg><h3>Peón</h3><p>Carga el trabajo del día y las labores. No ve la plata ni puede vender.</p></div>
+    </div>
+    <div class="codigo">
+      <span class="codigo-numero" aria-label="Por ejemplo, 482 913">482 913</span>
+      <p><b>Sumar a alguien es pasarle un código de seis números.</b> Lo sacás en Equipo eligiendo qué rol va a tener, se lo mandás por WhatsApp o se lo dictás, y entra. Dura 48 horas y sirve para una sola persona.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ═════════ Cómo empezás ═════════ -->
+<section class="seccion">
+  <div class="contenedor">
+    <div class="seccion-titulo">
+      <p class="antetitulo">Arrancar es fácil</p>
+      <h2>En un rato tenés el haras cargado</h2>
+    </div>
+    <div class="pasos">
+      <div class="paso">
+        <h3>Creá tu cuenta</h3>
+        <p>Con tu mail. Entrás desde el navegador del celular o la computadora, y si querés la agregás a la pantalla de inicio como cualquier app.</p>
+      </div>
+      <div class="paso">
+        <h3>Cargá tus animales</h3>
+        <p>Para dar de alta un caballo alcanzan cinco datos: nombre, sexo, tipo, categoría y generación. El pelaje, el chip o los padres los completás después.</p>
+      </div>
+      <div class="paso">
+        <h3>Sumá a tu gente</h3>
+        <p>Le pasás el código al veterinario, al encargado o al peón, y desde ese día cada uno carga lo que hace.</p>
+      </div>
+    </div>
+    <div class="pasos-accion">
+      <a class="boton boton-marca" href="/?registro">
+        Crear mi cuenta
+        <svg class="icono" aria-hidden="true"><use href="#i-arrow-right"/></svg>
+      </a>
+      <p>30 días gratis, sin tarjeta.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ═════════ Planes ═════════ -->
+<!-- Sin montos: ver el comentario del <head>. -->
+<section class="seccion fondo-blanco" id="planes">
+  <div class="contenedor">
+    <div class="seccion-titulo centrado">
+      <p class="antetitulo">Planes</p>
+      <h2>Un precio fijo por mes, según el tamaño de tu hacienda</h2>
+      <p>Todos los planes traen todas las funciones. Lo que cambia es cuántos animales y cuántos establecimientos manejás.</p>
+    </div>
+    <div class="prueba">
+      <div class="prueba-principal">
+        <h3>Probalo 30 días, gratis</h3>
+        <p>Con todas las funciones y tu equipo adentro. No se pide tarjeta y al terminar no se cobra nada solo.</p>
+        <a class="boton boton-principal" href="/?registro">
+          Empezar la prueba
+          <svg class="icono" aria-hidden="true"><use href="#i-arrow-right"/></svg>
+        </a>
+      </div>
+      <div class="prueba-lista">
+        <div class="nota">
+          <svg class="icono" aria-hidden="true"><use href="#i-transfer"/></svg>
+          <p><b>Se paga por transferencia.</b> Sin tarjeta y sin débito automático: pagás cuando querés seguir.</p>
+        </div>
+        <div class="nota">
+          <svg class="icono" aria-hidden="true"><use href="#i-whatsapp"/></svg>
+          <p><b>Los precios, adentro o por WhatsApp.</b> Los ves en Mi Plan apenas creás la cuenta, o te los pasamos si nos escribís.</p>
+        </div>
+        <div class="nota">
+          <svg class="icono" aria-hidden="true"><use href="#i-device-mobile"/></svg>
+          <p><b>Tu gente no paga aparte.</b> El veterinario y el peón entran con su propia cuenta bajo tu plan.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═════════ Preguntas ═════════ -->
+<section class="seccion" id="preguntas">
+  <div class="contenedor">
+    <div class="preguntas-grilla">
+    <div class="seccion-titulo">
+      <p class="antetitulo">Preguntas</p>
+      <h2>Lo que nos preguntan siempre</h2>
+      <p>¿Te quedó otra? Escribinos y te contesta una persona, no un robot.</p>
+      <a class="boton boton-borde" style="margin-top: 28px;" data-wsp="Hola, tengo una pregunta sobre CabalData" href="https://wa.me/5492345416162" target="_blank" rel="noopener">
+        <svg class="icono" aria-hidden="true"><use href="#i-whatsapp"/></svg>
+        Preguntar por WhatsApp
+      </a>
+    </div>
+    <div class="preguntas">
+      <details>
+        <summary>¿Tengo que bajar una aplicación?<span class="ver" aria-hidden="true"></span></summary>
+        <p>No. Entrás desde el navegador del celular o de la computadora. Si querés, la agregás a la pantalla de inicio y se abre a pantalla completa, como cualquier app. Anda en Android y en iPhone.</p>
+      </details>
+      <details>
+        <summary>El padrillo es de otro haras. ¿Lo puedo poner como padre?<span class="ver" aria-hidden="true"></span></summary>
+        <p>Sí. En el campo del padre escribís su nombre: si es un animal tuyo se enlaza a su ficha, y si no, queda guardado con la marca “Otro campo”. Lo mismo para la madre y la receptora.</p>
+      </details>
+      <details>
+        <summary>¿Sirve para embriones y clones?<span class="ver" aria-hidden="true"></span></summary>
+        <p>Sí. En un embrión cargás padre, madre, número y pelaje de la receptora y el centro embrionario. En un clon, el centro de clonación. Cada origen pide sólo lo que le corresponde.</p>
+      </details>
+      <details>
+        <summary>¿El peón o el veterinario pueden ver cuánta plata entra?<span class="ver" aria-hidden="true"></span></summary>
+        <p>No. Cargan el costo de lo que hacen —lo saben ellos, que estuvieron ahí—, pero después no lo ven: ni la caja, ni los importes, ni el plan. Tampoco pueden registrar una venta. Eso queda para vos y para el administrador que elijas.</p>
+      </details>
+      <details>
+        <summary>Tengo más de un establecimiento. ¿Pago dos veces?<span class="ver" aria-hidden="true"></span></summary>
+        <p>No. El plan cuenta los animales de toda tu cuenta y la cantidad de establecimientos que incluye. Pasás de un campo a otro desde el mismo menú.</p>
+      </details>
+      <details>
+        <summary>¿Qué pasa con mis datos si dejo de pagar?<span class="ver" aria-hidden="true"></span></summary>
+        <p>No se borran. Quedan guardados y, cuando renovás, encontrás todo como lo dejaste. Y mientras tengas el plan activo podés bajar los informes en PDF o Excel cuando quieras.</p>
+      </details>
+      <details>
+        <summary>¿Qué pasa cuando terminan los 30 días de prueba?<span class="ver" aria-hidden="true"></span></summary>
+        <p>Si te sirvió, elegís un plan en Mi Plan y pagás por transferencia. Si no, no pasa nada: nunca te pedimos una tarjeta, así que no se cobra solo.</p>
+      </details>
+    </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═════════ Cierre (con el pie, ocupa la última pantalla) ═════════ -->
+<div class="ultima">
+<section class="contenedor final">
+  <div class="cierre">
+    <h2>El próximo tacto, cargalo en el celular</h2>
+    <p>Probalo 30 días sin pagar nada. Si tenés dudas, escribinos y te respondemos nosotros.</p>
+    <div class="acciones">
+      <a class="boton boton-principal" href="/?registro">
+        Probar gratis 30 días
+        <svg class="icono" aria-hidden="true"><use href="#i-arrow-right"/></svg>
+      </a>
+      <a class="boton boton-claro" data-wsp="Hola, quiero saber más de CabalData" href="https://wa.me/5492345416162" target="_blank" rel="noopener">
+        <svg class="icono" aria-hidden="true"><use href="#i-whatsapp"/></svg>
+        Escribinos por WhatsApp
+      </a>
+    </div>
+  </div>
+</section>
+
+
+<!-- ═════════ Pie ═════════ -->
+<footer class="pie">
+  <div class="contenedor">
+    <div>
+      <a class="marca" href="#" aria-label="CabalData, inicio" style="margin-bottom: 12px;">
+        <img src="/logo-cabaldata.png" alt="" width="40" height="40">
+        <span>CabalData</span>
+      </a>
+      <p style="color: var(--tinta-2); max-width: 26em;">Gestión veterinaria y de manejo para haras, cabañas y campos de cría. Hecho en Argentina.</p>
+    </div>
+    <div>
+      <h3>Contacto</h3>
+      <ul>
+        <li><a data-wsp="Hola, quiero saber más de CabalData" href="https://wa.me/5492345416162" target="_blank" rel="noopener"><svg class="icono" aria-hidden="true"><use href="#i-whatsapp"/></svg>WhatsApp +54 9 2345 41-6162</a></li>
+        <li><a href="mailto:rodeocontrol.app@gmail.com"><svg class="icono" aria-hidden="true"><use href="#i-mail"/></svg>rodeocontrol.app@gmail.com</a></li>
+      </ul>
+    </div>
+    <div class="legal">
+      <p>© <span id="anio">2026</span> CabalData. <a href="/?ingresar">Ingresar a la app</a></p>
+    </div>
+  </div>
+</footer>
+</div>
+</main>
+
+<script>
+  // Mismo número que WHATSAPP_SOPORTE de src/pago.ts.
+  var WHATSAPP = '5492345416162';
+  document.querySelectorAll('[data-wsp]').forEach(function (a) {
+    a.href = 'https://wa.me/' + WHATSAPP + '?text=' + encodeURIComponent(a.getAttribute('data-wsp'));
+  });
+  document.getElementById('anio').textContent = new Date().getFullYear();
+</script>
+</body>
+</html>

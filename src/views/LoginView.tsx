@@ -19,6 +19,7 @@ import {
   Title,
 } from '@mantine/core';
 import {
+  IconArrowLeft,
   IconCalendarEvent,
   IconCash,
   IconHorse,
@@ -46,6 +47,16 @@ const QUE_HACE = [
   { icono: IconCash, titulo: 'Caja', texto: 'Ingresos y gastos del campo, con informe para mandar.' },
 ];
 
+/**
+ * La landing (public/inicio/). En localhost va con el index.html explícito: el
+ * dev server de Vite no resuelve /inicio/ (mismo criterio que el salto de
+ * index.html). Es un <a> común y no navegación de React: la landing no es
+ * parte de la app.
+ */
+const URL_LANDING = /^(localhost|127\.0\.0\.1)$/.test(window.location.hostname)
+  ? '/inicio/index.html'
+  : '/inicio/';
+
 interface Props {
   signIn: (email: string, password: string) => Promise<{ error: Error | null }>;
   signUp: (email: string, password: string) => Promise<{ error: Error | null }>;
@@ -55,7 +66,10 @@ interface Props {
 function LoginView({ signIn, signUp, enviarResetPassword }: Props) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [modo, setModo] = useState<'login' | 'registro'>('login');
+  // "Probar gratis" de la landing (public/inicio/) llega con ?registro: arranca
+  // en el registro y no obliga a buscar el botón de crear cuenta.
+  const [modo, setModo] = useState<'login' | 'registro'>(() =>
+    new URLSearchParams(window.location.search).has('registro') ? 'registro' : 'login');
   const [loading, setLoading] = useState(false);
   const [errores, setErrores] = useState<ErroresCampo>({});
 
@@ -135,6 +149,15 @@ function LoginView({ signIn, signUp, enviarResetPassword }: Props) {
         align="center"
         justify="center"
       >
+        {/* Volver a la landing: quien llegó desde "Ingresar" o "Probar gratis"
+            tiene que poder volver sin el botón de atrás del navegador (que en
+            la app instalada no existe). Arriba a la izquierda, chico y en
+            blanco al 82%: es una salida, no compite con el formulario. */}
+        <Anchor href={URL_LANDING} className={classes.volver}>
+          <IconArrowLeft size={18} stroke={2} aria-hidden />
+          Volver a la página de CabalData
+        </Anchor>
+
         <Box className={classes.logo}>
           <LogoCabalData size={168} sobreOscuro />
         </Box>

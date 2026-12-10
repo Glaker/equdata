@@ -32,6 +32,7 @@ de tocar un área, leer su archivo entero: ahí está el porqué de cada decisi�
 | Registro de actividad, informes PDF y Excel | `docs/reglas/actividad-e-informes.md` |
 | Suscripción, planes, Mi Plan, plan vencido | `docs/reglas/suscripcion.md` |
 | Bienvenida y guía del usuario nuevo | `docs/reglas/bienvenida.md` |
+| Landing pública (`public/inicio/`) y el salto desde `index.html` | `docs/reglas/landing.md` |
 
 **Una regla nueva de un área va a su archivo, no acá.** CLAUDE.md se carga entero en
 cada conversación y tiene un límite de 150k caracteres; acá queda lo que vale para

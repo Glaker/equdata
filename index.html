@@ -36,6 +36,39 @@
   </head>
   <body>
     <div id="root"></div>
+    <!--
+      Salto a la landing (public/inicio/, patrón de RodeoControl): quien entra a la
+      raíz SIN sesión guardada va a /inicio/. Ninguna condición es opcional:
+        - sólo en la raíz;
+        - sin señal se queda (la landing no está cacheada);
+        - la app instalada (standalone) entra directo a la app;
+        - ?ingresar / ?registro son los botones de la landing: si no, rebotaría;
+        - el hash con access_token / type=recovery es el link del mail (confirmar
+          cuenta, recuperar contraseña): perderlo deja al usuario a pie;
+        - quien cerró sesión acá (`cd_cerro_sesion`, lo escribe useAuth) vuelve al login,
+          no a la propaganda;
+        - con sesión de Supabase guardada (`sb-*-auth-token`), a la app.
+      En localhost va a /inicio/index.html: el dev server de Vite no resuelve /inicio/.
+    -->
+    <script>
+      (function () {
+        try {
+          var l = window.location;
+          if (l.pathname !== '/' && l.pathname !== '/index.html') return;
+          if (!navigator.onLine) return;
+          if (window.matchMedia('(display-mode: standalone)').matches || navigator.standalone) return;
+          var p = new URLSearchParams(l.search);
+          if (p.has('ingresar') || p.has('registro') || p.has('code') || p.has('error')) return;
+          if (/access_token|error|type=/.test(l.hash)) return;
+          if (localStorage.getItem('cd_cerro_sesion') === '1') return;
+          for (var i = 0; i < localStorage.length; i++) {
+            var k = localStorage.key(i);
+            if (k && /^sb-.*-auth-token$/.test(k) && /access_token/.test(localStorage.getItem(k) || '')) return;
+          }
+          l.replace(/^(localhost|127\.0\.0\.1)$/.test(l.hostname) ? '/inicio/index.html' : '/inicio/');
+        } catch (e) { /* ante la duda, se queda en la app */ }
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

@@ -12,6 +12,12 @@ import type { PerfilUsuario } from '../types';
  */
 const MARCA_RECUPERACION = 'type=recovery';
 
+/**
+ * Quien cerró sesión en este aparato vuelve al login y no a la landing: el
+ * salto de `index.html` lee esta marca. Se borra al ingresar.
+ */
+const MARCA_CERRO_SESION = 'cd_cerro_sesion';
+
 /** A dónde vuelve el usuario desde un mail de Supabase. */
 const urlDeRetorno = () => window.location.origin;
 
@@ -57,6 +63,7 @@ export function useAuth() {
 
   const signIn = async (email: string, password: string) => {
     const { error } = await supabase.auth.signInWithPassword({ email, password });
+    if (!error) localStorage.removeItem(MARCA_CERRO_SESION);
     return { error };
   };
 
@@ -66,6 +73,7 @@ export function useAuth() {
   };
 
   const signOut = async () => {
+    localStorage.setItem(MARCA_CERRO_SESION, '1');
     await supabase.auth.signOut();
   };
 

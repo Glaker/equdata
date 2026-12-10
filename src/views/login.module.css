@@ -15,6 +15,7 @@
  * nav.module.css — la constante vive en navegacion.ts y no se hardcodea acá.
  */
 .panel {
+  position: relative;
   border-bottom: 3px solid var(--filo);
   /* Un halo apenas más claro detrás del logo, y no el petróleo plano de
      antes: el panel entero era un bloque liso y la marca flotaba sin anclaje.
@@ -66,5 +67,30 @@
     flex: 0 0 50%;
     border-bottom: none;
     border-right: 3px solid var(--filo);
+  }
+}
+
+/* Link de vuelta a la landing, arriba a la izquierda del panel. En el celular
+   la banda es compacta: va en el flujo, arriba del logo, para no pisarlo. */
+.volver {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  min-height: 44px;
+  color: rgba(255, 255, 255, 0.82);
+  font-weight: 600;
+  font-size: var(--mantine-font-size-sm);
+}
+
+.volver:hover {
+  color: #fff;
+}
+
+@media (min-width: 48em) {
+  .volver {
+    position: absolute;
+    top: var(--mantine-spacing-lg);
+    left: var(--mantine-spacing-xl);
   }
 }
