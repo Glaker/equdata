@@ -48,14 +48,11 @@ const QUE_HACE = [
 ];
 
 /**
- * La landing (public/inicio/). En localhost va con el index.html explícito: el
- * dev server de Vite no resuelve /inicio/ (mismo criterio que el salto de
- * index.html). Es un <a> común y no navegación de React: la landing no es
- * parte de la app.
+ * La landing (public/inicio/). Es un <a> común y no navegación de React: la
+ * landing no es parte de la app. En localhost la ruta la resuelve el plugin
+ * de vite.config.ts.
  */
-const URL_LANDING = /^(localhost|127\.0\.0\.1)$/.test(window.location.hostname)
-  ? '/inicio/index.html'
-  : '/inicio/';
+const URL_LANDING = '/inicio/';
 
 interface Props {
   signIn: (email: string, password: string) => Promise<{ error: Error | null }>;

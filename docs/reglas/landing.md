@@ -7,6 +7,8 @@
   al bundle, carga al instante con mala señal y la indexa Google. No usa React ni Mantine; los
   colores son los de `theme.ts` copiados como variables CSS.
 - **El salto vive en `index.html`**: quien entra a la raíz SIN sesión guardada va a `/inicio/`.
+  La URL es `/inicio/` también en localhost, nunca `/inicio/index.html`: el plugin
+  `landingSinIndex` de `vite.config.ts` le enseña esa ruta al dev server de Vite.
   Ninguna condición es opcional — sin la del hash, el link de confirmar cuenta o de recuperar
   contraseña cae en la landing y el usuario queda a pie; sin la de `?ingresar`/`?registro`, los
   botones de la landing rebotan para siempre; sin la de `standalone`, la app instalada abre
@@ -26,7 +28,8 @@
   se suma a la landing recién cuando está hecha.
 - **La portada lleva UNA foto de fondo** (caballo en el campo, de Lucas Vidart, licencia
   Unsplash: uso comercial libre). Autor, enlace y licencia están anotados en el comentario
-  del `<head>`, con el crédito chico al pie de la portada. Toda foto nueva entra igual: con
+  del `<head>`; el crédito NO se muestra en la página (la licencia no lo exige y Gero
+  lo sacó). Toda foto nueva entra igual: con
   su licencia anotada, o no entra.
 - **El texto de la portada se tiene que leer sobre la foto**: por eso lleva un degradé
   petróleo encima, casi opaco a la izquierda (donde va el texto) y transparente a la derecha

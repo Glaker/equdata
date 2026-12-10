@@ -48,7 +48,7 @@
         - quien cerró sesión acá (`cd_cerro_sesion`, lo escribe useAuth) vuelve al login,
           no a la propaganda;
         - con sesión de Supabase guardada (`sb-*-auth-token`), a la app.
-      En localhost va a /inicio/index.html: el dev server de Vite no resuelve /inicio/.
+      Va a /inicio/ también en localhost: vite.config.ts le enseña esa ruta al dev server.
     -->
     <script>
       (function () {
@@ -65,7 +65,7 @@
             var k = localStorage.key(i);
             if (k && /^sb-.*-auth-token$/.test(k) && /access_token/.test(localStorage.getItem(k) || '')) return;
           }
-          l.replace(/^(localhost|127\.0\.0\.1)$/.test(l.hostname) ? '/inicio/index.html' : '/inicio/');
+          l.replace('/inicio/');
         } catch (e) { /* ante la duda, se queda en la app */ }
       })();
     </script>

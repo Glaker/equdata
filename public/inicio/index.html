@@ -23,8 +23,8 @@
       - Nada de esto entra al bundle: carga al instante con mala señal y Google la indexa.
       - FOTO DE LA PORTADA: "Caballo marrón en el campo", de Lucas Vidart, en Unsplash
         (https://unsplash.com/photos/IdNzHsYIYEc). Licencia Unsplash: uso comercial
-        libre, sin pedir permiso; el crédito no es obligatorio pero va igual, chico, al
-        pie de la portada. Se sirve desde el CDN de Unsplash (images.unsplash.com) con
+        libre, sin pedir permiso; el crédito no es obligatorio y no se muestra
+        (decisión de Gero): queda anotado sólo acá. Se sirve desde el CDN de Unsplash (images.unsplash.com) con
         srcset, así el celular baja la de 800px y no la de 2400. Arriba va un degradé
         petróleo, fuerte a la izquierda (donde está el texto) y casi nada a la derecha
         (donde está el caballo): el texto blanco tiene que leerse sobre el cielo claro.
@@ -125,16 +125,13 @@
     .portada-foto { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
       object-position: 62% 40%; z-index: -2; }
     /* Lo que hace legible el texto: petróleo casi opaco detrás del texto y transparente
-       sobre el caballo, más un piso oscuro abajo para el "Ver qué hace" y el crédito. */
+       sobre el caballo, más un piso oscuro abajo para el "Ver cómo es". */
     .portada::after { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
       background:
         linear-gradient(90deg, rgba(17,43,48,.94) 0%, rgba(17,43,48,.86) 34%, rgba(17,43,48,.45) 58%, rgba(17,43,48,.08) 80%),
         linear-gradient(0deg, rgba(17,43,48,.75) 0%, rgba(17,43,48,0) 28%); }
     .portada-grilla { position: relative; padding: 72px 0 96px; }
     .portada-texto { max-width: 680px; text-shadow: 0 1px 12px rgba(0,0,0,.25); }
-    .credito { position: absolute; right: 20px; bottom: 14px; font-size: 13px; color: rgba(255,255,255,.7);
-      text-decoration: none; }
-    .credito:hover { color: #fff; text-decoration: underline; }
 
     /* ── Así se ve ── */
     .vista-grilla { display: grid; grid-template-columns: .8fr 1.2fr; gap: 64px; align-items: center; }
@@ -477,7 +474,6 @@
     </div>
   </div>
   <a class="bajar" href="#asi-se-ve">Ver cómo es<svg class="icono" aria-hidden="true"><use href="#i-arrow-down"/></svg></a>
-  <a class="credito solo-escritorio" href="https://unsplash.com/photos/IdNzHsYIYEc" target="_blank" rel="noopener">Foto: Lucas Vidart · Unsplash</a>
 </section>
 
 <!-- ═════════ Así se ve ═════════ -->
