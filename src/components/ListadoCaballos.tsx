@@ -7,9 +7,11 @@ import {
   Box,
   Button,
   Checkbox,
+  Divider,
   Group,
   Menu,
   Modal,
+  MultiSelect,
   Paper,
   Select,
   Stack,
@@ -32,16 +34,19 @@ import {
   IconX,
 } from '@tabler/icons-react';
 import { useDisclosure, useMediaQuery } from '@mantine/hooks';
+import { DatePickerInput } from '@mantine/dates';
+import dayjs from 'dayjs';
 import ItemLista, { Lista } from './ItemLista';
 import Planilla from './Planilla';
 import {
   LABEL_CATEGORIA,
   textoCategoria,
+  textoTipo,
   LABEL_CONDICION,
   LABEL_ESTADO_REPRODUCTIVO,
   LABEL_ESTADO,
-  LABEL_TIPO,
   badgesDeEstado,
+  sinNovedad,
   microchipCorto,
 } from '../formato';
 import {
@@ -53,7 +58,9 @@ import {
   contarFiltros,
   hayAlgoAplicado,
   opcionesDeGeneracion,
+  opcionesDeLote,
   opcionesDePotrero,
+  opcionesDeVinculo,
 } from '../busqueda';
 import type { CriteriosBusqueda, Orden } from '../busqueda';
 import { CATEGORIAS, CONDICIONES, ESTADOS_REPRODUCTIVOS } from '../validaciones';
@@ -196,6 +203,10 @@ function BadgesEstado({
   tope?: number;
   size?: 'sm';
 }) {
+  // Sin nada que decir, texto gris y no el badge "Activo" (ver `sinNovedad`).
+  if (sinNovedad(caballo)) {
+    return <Text size="sm" c="dimmed" style={{ whiteSpace: 'nowrap' }}>Sin novedad</Text>;
+  }
   const todos = badgesDeEstado(caballo);
   const visibles = tope ? todos.slice(0, tope) : todos;
   const ocultos = todos.length - visibles.length;
@@ -307,10 +318,13 @@ function BotonOrden({
             {icono}
           </ActionIcon>
         ) : (
+          /* Con la flecha de un desplegable: abre una lista de opciones,
+             igual que los Select de al lado, y no hace nada por sí solo. */
           <Button
             variant={marcado ? 'light' : 'default'}
             color={criterios.soloFavoritos ? 'dorado.7' : undefined}
             leftSection={icono}
+            rightSection={<IconChevronDown size={16} />}
             aria-label={etiqueta}
             style={{ flexShrink: 0 }}
           >
@@ -384,7 +398,10 @@ function ListadoCaballos({
   // ofrecer un potrero que sólo tienen animales dados de baja mientras estás
   // en la hacienda activa, ni una generación que devolvería cero.
   const potreros = opcionesDePotrero(caballos);
+  const lotes = opcionesDeLote(caballos);
   const generaciones = opcionesDeGeneracion(caballos);
+  const padres = opcionesDeVinculo(caballos, 'padre');
+  const madres = opcionesDeVinculo(caballos, 'madre');
 
   /*
     Tabla o tarjetas.
@@ -408,8 +425,11 @@ function ListadoCaballos({
   const filtrosPuestos = contarFiltros(criterios) - (criterios.soloFavoritos ? 1 : 0);
   // Los filtros del segundo renglón de escritorio que están puestos.
   const extrasPuestos = [
-    criterios.potreroId, criterios.calificacion, criterios.sexo, criterios.generacion,
-  ].filter((v) => v !== null).length;
+    criterios.estadoReproductivo, criterios.loteId, criterios.calificacion,
+    criterios.sexo, criterios.padre, criterios.madre,
+  ].filter((v) => v !== null).length
+    + (criterios.generaciones.length > 0 ? 1 : 0)
+    + (criterios.nacidoDesde || criterios.nacidoHasta ? 1 : 0);
   // Arranca abierto si ya hay alguno puesto: plegado, lo primero que se ve de
   // la lista sería un recorte sin el filtro que lo explica.
   const [masFiltros, setMasFiltros] = useState(extrasPuestos > 0);
@@ -446,20 +466,23 @@ function ListadoCaballos({
   const limpiarFiltros = () => onCriterios({ ...CRITERIOS_VACIOS, texto: criterios.texto });
 
   /*
-    Los siete filtros, UNA sola vez. Se dibujan en dos lugares —la grilla de
+    Los doce filtros, UNA sola vez. Se dibujan en dos lugares —la grilla de
     escritorio y la ventana del celular— y con el markup duplicado cualquier
     cambio habría que hacerlo dos veces y las dos versiones se irían separando.
 
     Cada uno lleva su `label` arriba, como en RodeoControl: con un valor elegido
     el placeholder desaparece, y "Hembra" o "Norte" solos no dicen qué filtro
-    es. El orden es categoría · condición · estado reproductivo · potrero ·
-    calificación · sexo · generación. En el archivo, "Motivo de baja" ocupa el
-    lugar de la condición: las dos dicen en qué estado está el animal y ninguna
-    vista muestra las dos.
+    es. El orden es categoría · condición · potrero · estado reproductivo ·
+    lote · calificación · sexo · generación · padre · madre · nacidos entre.
+    En el archivo, "Motivo de baja"
+    ocupa el lugar de la condición: las dos dicen en qué estado está el animal
+    y ninguna vista muestra las dos.
 
     Van partidos en dos: los tres primeros comparten el renglón del buscador
-    en escritorio y los otros cuatro quedan en un segundo renglón PLEGADO
-    ("Más filtros"). En la ventana del celular van los siete seguidos.
+    en escritorio y los otros ocho quedan PLEGADOS ("Más filtros"), en dos
+    renglones de cuatro. El potrero va arriba (10/12/2026): es la pregunta que
+    más se hace parado en el campo. En la ventana del celular van todos
+    seguidos.
   */
   const filtrosPrincipales = (
     <>
@@ -499,6 +522,21 @@ function ListadoCaballos({
           )}
         />
       )}
+      <Select
+        label="Potrero"
+        placeholder="Todos"
+        clearable
+        disabled={potreros.length === 0}
+        data={potreros}
+        value={criterios.potreroId}
+        onChange={(v) => setCriterio('potreroId', v)}
+      />
+    </>
+  );
+
+  /* Los otros ocho: en escritorio van plegados, en dos renglones de cuatro. */
+  const filtrosExtra = (
+    <>
       {/* "Sin registro" es lo que hace útil al filtro: "las yeguas que faltan
           revisar" es la lista con la que se sale a trabajar. Se ofrece también
           en el archivo: es el último estado conocido de la yegua. */}
@@ -516,20 +554,17 @@ function ListadoCaballos({
           v as EstadoReproductivo | typeof SIN_REGISTRO | null,
         )}
       />
-    </>
-  );
-
-  /* Los otros cuatro: en escritorio van en el segundo renglón, plegado. */
-  const filtrosExtra = (
-    <>
+      {/* El lote es la otra columna de "dónde/con quién anda": la tabla lo
+          muestra y hasta el 10/12/2026 no había cómo pedir "las yeguas de
+          cría" sin ir a Lotes. */}
       <Select
-        label="Potrero"
+        label="Lote"
         placeholder="Todos"
         clearable
-        disabled={potreros.length === 0}
-        data={potreros}
-        value={criterios.potreroId}
-        onChange={(v) => setCriterio('potreroId', v)}
+        disabled={lotes.length === 0}
+        data={lotes}
+        value={criterios.loteId}
+        onChange={(v) => setCriterio('loteId', v)}
       />
       <Select
         label="Calificación"
@@ -556,14 +591,64 @@ function ListadoCaballos({
         value={criterios.sexo}
         onChange={(v) => setCriterio('sexo', v as SexoCaballo | null)}
       />
-      <Select
+      {/* Varias a la vez (11/12/2026): "los hijos de Suspiro nacidos en el
+          23, 24 y 25" es la consulta tipo del relevamiento. El placeholder
+          se va con la primera elegida: las elegidas ya dicen el filtro. */}
+      <MultiSelect
         label="Generación"
-        placeholder="Todas"
+        placeholder={criterios.generaciones.length === 0 ? 'Todas' : undefined}
         clearable
         disabled={generaciones.length === 0}
         data={generaciones}
-        value={criterios.generacion}
-        onChange={(v) => setCriterio('generacion', v)}
+        value={criterios.generaciones}
+        onChange={(v) => setCriterio('generaciones', v)}
+      />
+      {/* Padre y madre: los que tienen hijos a la vista, del campo o de
+          afuera ("(otro campo)"). Con buscador: un haras puede tener
+          decenas de padrillos usados. */}
+      <Select
+        label="Padre"
+        placeholder="Todos"
+        clearable
+        searchable
+        nothingFoundMessage="Ningún padre con ese nombre"
+        disabled={padres.length === 0}
+        data={padres}
+        value={criterios.padre}
+        onChange={(v) => setCriterio('padre', v)}
+      />
+      <Select
+        label="Madre"
+        placeholder="Todas"
+        clearable
+        searchable
+        nothingFoundMessage="Ninguna madre con ese nombre"
+        disabled={madres.length === 0}
+        data={madres}
+        value={criterios.madre}
+        onChange={(v) => setCriterio('madre', v)}
+      />
+      {/* UN control para las dos puntas: con dos campos sueltos el segundo
+          renglón pasaba de cuatro y se desarmaba la grilla. Elegir sólo el
+          primer día es "nacidos desde". Los que no tienen fecha de
+          nacimiento no entran: no se sabe si nacieron en el rango. */}
+      <DatePickerInput
+        type="range"
+        label="Nacidos entre"
+        placeholder="Cualquier fecha"
+        clearable
+        allowSingleDateInRange
+        valueFormat="DD/MM/YYYY"
+        maxDate={new Date()}
+        value={[
+          criterios.nacidoDesde ? dayjs(criterios.nacidoDesde).toDate() : null,
+          criterios.nacidoHasta ? dayjs(criterios.nacidoHasta).toDate() : null,
+        ]}
+        onChange={([desde, hasta]) => onCriterios({
+          ...criterios,
+          nacidoDesde: desde ? dayjs(desde).format('YYYY-MM-DD') : null,
+          nacidoHasta: hasta ? dayjs(hasta).format('YYYY-MM-DD') : null,
+        })}
       />
     </>
   );
@@ -703,9 +788,7 @@ function ListadoCaballos({
               <Text size="sm" style={{ whiteSpace: 'nowrap' }}>{textoCategoria(c.categoria)}</Text>
             </Table.Td>
             <Table.Td>
-              {c.tipo
-                ? <Text size="sm" style={{ whiteSpace: 'nowrap' }}>{LABEL_TIPO[c.tipo]}</Text>
-                : sinDato}
+              <Text size="sm" style={{ whiteSpace: 'nowrap' }}>{textoTipo(c.tipo)}</Text>
             </Table.Td>
             <Table.Td>
               <BadgesEstado caballo={c} tope={MAX_BADGES_EN_FILA} />
@@ -805,7 +888,7 @@ function ListadoCaballos({
         ) : (
           /*
             Escritorio: el buscador y los tres primeros filtros A LA VISTA,
-            con su rótulo, y los otros cuatro en un segundo renglón que se
+            con su rótulo, y los otros ocho en dos renglones plegados que se
             despliega con "Más filtros" (pedido de Gero, 26/11/2026). Es una
             grilla de cinco columnas —cuatro iguales y una para los botones—
             para que el segundo renglón quede alineado debajo del primero.
@@ -824,23 +907,56 @@ function ListadoCaballos({
           >
             {buscador(true)}
             {filtrosPrincipales}
-            <Group gap="xs" wrap="nowrap">
+            {/*
+              Dos controles de naturaleza distinta, y tienen que VERSE
+              distintos (pedido de Gero, 10/12/2026): el orden es otra
+              pregunta, con su rótulo arriba como cualquier campo ("Ordenar
+              por"), y "Más filtros" va sin recuadro, en petróleo, como un
+              "ver más", separado por una línea y contra el borde derecho
+              (pedido de Gero). Antes eran dos botones iguales uno al lado del
+              otro y se leían como dos filtros más.
+            */}
+            <Group gap="sm" wrap="nowrap" align="flex-end">
+              {botonOrden && (
+                <>
+                  <Stack gap={4}>
+                    <Text size="sm" fw={500} lh={1.4}>Ordenar por</Text>
+                    {botonOrden}
+                  </Stack>
+                  <Divider orientation="vertical" color="gray.3" />
+                </>
+              )}
               <Button
-                variant={!masFiltros && extrasPuestos > 0 ? 'filled' : 'default'}
+                variant={!masFiltros && extrasPuestos > 0 ? 'filled' : 'subtle'}
+                leftSection={<IconAdjustmentsHorizontal size={18} />}
                 rightSection={masFiltros ? <IconChevronUp size={18} /> : <IconChevronDown size={18} />}
                 onClick={() => setMasFiltros((v) => !v)}
                 aria-expanded={masFiltros}
+                px="sm"
                 // Ancho fijo: "Más filtros" y "Menos filtros" miden distinto, y
                 // sin esto toda la grilla se corre al desplegar.
-                miw={170}
+                miw={190}
               >
                 {masFiltros
                   ? 'Menos filtros'
                   : extrasPuestos > 0 ? `Más filtros (${extrasPuestos})` : 'Más filtros'}
               </Button>
-              {botonOrden}
             </Group>
-            {masFiltros && filtrosExtra}
+            {/* Su propia grilla de cuatro, debajo de las cuatro del primer
+                renglón: son ocho —dos renglones justos—, y sueltos el quinto
+                caía en la columna de los botones, más ancho que los demás. */}
+            {masFiltros && (
+              <Box
+                style={{
+                  gridColumn: '1 / 5',
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
+                  gap: 'var(--mantine-spacing-xs)',
+                }}
+              >
+                {filtrosExtra}
+              </Box>
+            )}
           </Box>
         )}
       </Paper>

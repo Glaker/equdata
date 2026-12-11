@@ -25,9 +25,9 @@ import { useDisclosure, useMediaQuery } from '@mantine/hooks';
 import { notifications } from '@mantine/notifications';
 import dayjs from 'dayjs';
 import {
-  IconAlertTriangle, IconCalendar, IconCheck, IconChevronDown, IconChevronRight,
-  IconChevronUp, IconClock, IconHorse, IconListCheck, IconPencil, IconPlus,
-  IconSearch, IconTrash, IconX,
+  IconAlertCircle, IconAlertTriangle, IconBabyCarriage, IconCalendar, IconCheck,
+  IconChevronDown, IconChevronRight, IconChevronUp, IconClock, IconHorse, IconListCheck,
+  IconPencil, IconPlus, IconSearch, IconTrash, IconX,
 } from '@tabler/icons-react';
 import { useAgenda } from '../hooks/useAgenda';
 import { useCaballos } from '../hooks/useCaballos';
@@ -38,9 +38,12 @@ import {
   LABEL_SANIDAD, calcularSanidad, soloVencidas, textoAtraso,
 } from '../sanidad';
 import {
-  agruparTareas, describirFecha, fechaDeRapida, pasarUnDia, rapidaDeFecha,
-  resumenDelDia,
+  AVISO_POR_DEFECTO, agruparTareas, describirFecha, diasEntre, fechaDeRapida, opcionesDeAviso,
+  pasarUnDia, rapidaDeFecha, resumenDelDia, textoDesdeCuandoAvisa,
 } from '../agenda';
+import {
+  agruparPartos, esParto, indexarCaballos, partoYaNoAplica, yeguas,
+} from '../parto';
 import type { FechaRapida, TonoFecha } from '../agenda';
 import classes from './AgendaView.module.css';
 import { esquemaTarea, validar } from '../validaciones';
@@ -62,9 +65,6 @@ interface Props {
 /** De a cuántas se despliegan las hechas. Se miran poco y crecen para siempre. */
 const HECHAS_POR_TANDA = 20;
 
-/** Aviso previo de una tarea nueva: el de siempre (ver `urgenciaTarea`). */
-const ANTICIPACION_POR_DEFECTO = 3;
-
 const COLOR_TONO: Record<TonoFecha, string> = {
   atrasada: 'red.6', hoy: 'orange.6', normal: 'gray.7',
 };
@@ -84,10 +84,13 @@ interface FormTarea {
   fechaOtra: string;
   sobreAnimal: boolean;
   caballo_id: string | null;
+  /** Cuántos días antes avisa (`dias_anticipacion`). */
+  aviso: number;
 }
 
 const formVacio = (hoy: string): FormTarea => ({
   titulo: '', descripcion: '', rapida: 'hoy', fechaOtra: hoy, sobreAnimal: false, caballo_id: null,
+  aviso: AVISO_POR_DEFECTO,
 });
 
 /**
@@ -107,7 +110,7 @@ const formVacio = (hoy: string): FormTarea => ({
  */
 function AgendaView({ campoId, abrirNuevaTarea, onVerFicha }: Props) {
   const {
-    tareas, loading, fetchAgenda, addTarea, updateTarea, toggleCompletado, deleteTarea,
+    tareas, loading, fetchAgenda, addTarea, updateTarea, toggleCompletado, completarVarias, deleteTarea,
   } = useAgenda();
   const { caballos, fetchCaballos } = useCaballos();
   const { eventosSanidad, fetchSanidad } = useSanidad();
@@ -128,6 +131,11 @@ function AgendaView({ campoId, abrirNuevaTarea, onVerFicha }: Props) {
   const [hechasVisibles, setHechasVisibles] = useState(0);
   const [aBorrar, setABorrar] = useState<AgendaItem | null>(null);
   const [borrando, setBorrando] = useState(false);
+  // Los grupos de partos desplegados ("Ver las 4"). Plegados de entrada: una
+  // paridera de veinte yeguas, abierta, tapa todo lo demás.
+  const [gruposAbiertos, setGruposAbiertos] = useState<Set<string>>(new Set());
+  const [confirmarSacar, setConfirmarSacar] = useState<AgendaItem[] | null>(null);
+  const [sacando, setSacando] = useState(false);
   // Arranca plegada: la sanidad vencida importa, pero desplegada y siempre
   // arriba le gana el primer vistazo a las tareas de hoy.
   const [sanidadAbierta, { toggle: toggleSanidad }] = useDisclosure(false);
@@ -157,6 +165,7 @@ function AgendaView({ campoId, abrirNuevaTarea, onVerFicha }: Props) {
       fechaOtra: t.fecha_programada,
       sobreAnimal: !!t.caballo_id,
       caballo_id: t.caballo_id ?? null,
+      aviso: t.dias_anticipacion,
     });
     setErrores({});
     abrirEditor();
@@ -183,17 +192,39 @@ function AgendaView({ campoId, abrirNuevaTarea, onVerFicha }: Props) {
     coincideEnCampos(busqueda, [t.titulo, t.descripcion, t.tipo && textoTipoTarea(t.tipo), t.caballos?.nombre]);
 
   const pendientes = tareas.filter((t) => !t.completado);
-  const grupos = agruparTareas(pendientes.filter(coincide), hoy);
+  // Los partos estimados van APARTE de las tareas comunes, en su propio
+  // bloque agrupado (src/parto.ts, como en RodeoControl): a once meses no son
+  // "algo para hacer", y mezclados llenarían "Más adelante" de partos.
+  const comunes = pendientes.filter((t) => !esParto(t));
+  const caballosPorId = indexarCaballos(caballos);
+  const partosPendientes = pendientes.filter(esParto);
+  // Los de yeguas que ya parieron o quedaron vacías no se muestran, pero no se
+  // borran solos: un tacto cargado por error no tiene por qué llevárselos.
+  const partosNoAplican = partosPendientes.filter((t) => partoYaNoAplica(t, caballosPorId));
+  const partosVigentes = partosPendientes.filter((t) => !partoYaNoAplica(t, caballosPorId));
+  const grupos = agruparTareas(comunes.filter(coincide), hoy);
+  const partos = agruparPartos(partosVigentes.filter(coincide), hoy);
+  const hayPartos = partos.grupos.length > 0 || partos.sinRegistrar.length > 0;
   const hechas = tareas
     .filter((t) => t.completado && coincide(t))
     .sort((a, b) => b.fecha_programada.localeCompare(a.fecha_programada));
-  // El resumen NO depende del buscador: es "cómo estoy hoy".
-  const resumen = resumenDelDia(pendientes, hoy);
+  // El resumen NO depende del buscador: es "cómo estoy hoy". Los partos de la
+  // semana se suman con palabras, como en RodeoControl.
+  const partosSemana = partosVigentes.filter((t) => {
+    const dif = diasEntre(hoy, t.fecha_programada);
+    return dif >= 0 && dif <= 7;
+  }).length;
+  const resumen = [
+    resumenDelDia(comunes, hoy),
+    partosSemana > 0 && `${partosSemana} ${partosSemana === 1 ? 'parto' : 'partos'} esta semana`,
+  ].filter(Boolean).join(' · ');
   const hayBusqueda = busqueda.trim() !== '';
   // Con pocas tareas el buscador es un control más que no hace falta: se lee
   // la lista entera de un vistazo. Si hay algo escrito, se queda.
   const mostrarBuscador = tareas.length > 8 || hayBusqueda;
-  const ningunaCoincide = hayBusqueda && Object.values(grupos).every((g) => g.length === 0);
+  const ningunaCoincide = hayBusqueda
+    && Object.values(grupos).every((g) => g.length === 0)
+    && !hayPartos;
 
   // Sanidad vencida: lo que NADIE se acordó de cargar, al lado de lo que
   // alguien sí cargó. Se deriva del historial de eventos y no tiene fecha
@@ -272,6 +303,24 @@ function AgendaView({ campoId, abrirNuevaTarea, onVerFicha }: Props) {
     void fetchAgenda(campoId);
   };
 
+  /** "Sacarlos de la lista" / "Marcarlos como hechos": un solo UPDATE. */
+  const sacarDeLaLista = async (lista: AgendaItem[], mensaje: string) => {
+    setSacando(true);
+    const ok = await completarVarias(lista.map((t) => t.id));
+    setSacando(false);
+    if (!ok) return;
+    setConfirmarSacar(null);
+    notifications.show({ message: mensaje, color: 'verde' });
+    void fetchAgenda(campoId);
+  };
+
+  const alternarGrupo = (clave: string) => setGruposAbiertos((prev) => {
+    const nuevo = new Set(prev);
+    if (nuevo.has(clave)) nuevo.delete(clave);
+    else nuevo.add(clave);
+    return nuevo;
+  });
+
   const confirmarBorrado = async () => {
     if (!aBorrar) return;
     setBorrando(true);
@@ -288,12 +337,12 @@ function AgendaView({ campoId, abrirNuevaTarea, onVerFicha }: Props) {
       titulo: form.titulo,
       descripcion: form.descripcion,
       fecha_programada: fechaElegida,
-      // El tipo y el aviso previo ya no se piden (ver el formulario), pero una
-      // tarea vieja que los tenía los CONSERVA al editarla: borrarlos en
-      // silencio sería perder un dato que alguien cargó.
+      // El tipo ya no se pide (ver el formulario), pero una tarea vieja que lo
+      // tenía lo CONSERVA al editarla: borrarlo en silencio sería perder un
+      // dato que alguien cargó. Un parto estimado conserva así su tipo.
       tipo: editando?.tipo ?? '',
       caballo_id: form.sobreAnimal ? form.caballo_id : null,
-      dias_anticipacion: String(editando?.dias_anticipacion ?? ANTICIPACION_POR_DEFECTO),
+      dias_anticipacion: String(form.aviso),
     });
     // Eligió "Un animal" pero no cuál: guardarla sin animal sería contradecir
     // lo que marcó.
@@ -441,6 +490,55 @@ function AgendaView({ campoId, abrirNuevaTarea, onVerFicha }: Props) {
     );
   };
 
+  /** "Ver las 4" / "Ocultar": despliega las yeguas de un grupo de partos. */
+  const botonVerYeguas = (clave: string, n: number, color: string) => {
+    const abierto = gruposAbiertos.has(clave);
+    return (
+      <Button
+        variant="light" color={color} fullWidth mt="sm"
+        rightSection={abierto ? <IconChevronUp size={18} /> : <IconChevronDown size={18} />}
+        onClick={() => alternarGrupo(clave)}
+        aria-expanded={abierto}
+      >
+        {abierto ? 'Ocultar' : n === 1 ? 'Ver la yegua' : `Ver las ${n}`}
+      </Button>
+    );
+  };
+
+  /** Una yegua dentro de un grupo de partos: casilla, su ficha y la fecha. */
+  const filaParto = (t: AgendaItem) => (
+    <Group key={t.id} gap="sm" wrap="nowrap" py={6} style={{ borderTop: '1px solid var(--mantine-color-gray-3)' }}>
+      <Box style={{ flexShrink: 0 }}>
+        <Checkbox
+          size="2.75rem"
+          radius="sm"
+          color="verde"
+          checked={false}
+          onChange={() => void tildar(t, true)}
+          aria-label={`Marcar como hecho: ${t.titulo}`}
+          classNames={{ input: classes.checkboxInput }}
+        />
+      </Box>
+      <Stack gap={2} style={{ flex: 1, minWidth: 0 }}>
+        {t.caballos?.nombre && t.caballo_id ? (
+          <Button
+            size="sm"
+            variant="subtle"
+            px={4}
+            justify="flex-start"
+            style={{ alignSelf: 'flex-start' }}
+            leftSection={<IconHorse size={16} />}
+            onClick={() => onVerFicha(t.caballo_id!)}
+          >
+            {t.caballos.nombre}
+          </Button>
+        ) : <Text fw={700}>{t.titulo}</Text>}
+        {fechaEnPalabras(t.fecha_programada)}
+      </Stack>
+      {opciones(t)}
+    </Group>
+  );
+
   const botonNueva = (
     <Button
       size="md"
@@ -544,7 +642,7 @@ function AgendaView({ campoId, abrirNuevaTarea, onVerFicha }: Props) {
 
         {loading && tareas.length === 0 ? (
           <Cargando que="las tareas" />
-        ) : pendientes.length === 0 && !hayBusqueda ? (
+        ) : comunes.length === 0 && partosPendientes.length === 0 && !hayBusqueda ? (
           /* "Estás al día" y no "No hay tareas": sin pendientes es una buena
              noticia, y el texto dice cómo anotar la próxima. */
           <Paper withBorder radius="md" p="xl">
@@ -570,6 +668,82 @@ function AgendaView({ campoId, abrirNuevaTarea, onVerFicha }: Props) {
                   <Button variant="light" onClick={() => setBusqueda('')}>Ver todas</Button>
                 </Stack>
               </Paper>
+            )}
+          </Stack>
+        )}
+
+        {/* Partos esperados: aparte de las tareas y agrupados (src/parto.ts),
+            como en RodeoControl. Se anotan solos al cargar un tacto preñada. */}
+        {!(loading && tareas.length === 0) && (hayPartos || partosNoAplican.length > 0) && (
+          <Stack gap="xs" mt="xs">
+            <Group gap="xs">
+              {/* Uva: el color de la reproducción en la paleta. */}
+              <ThemeIcon size={32} radius="md" variant="light" color="grape"><IconBabyCarriage size={18} /></ThemeIcon>
+              <Text fw={700}>Partos esperados</Text>
+            </Group>
+            <Text size="sm" c="gray.7">
+              Se anotan solos al cargar un tacto o una preñez con resultado "Preñada".
+            </Text>
+
+            {partos.grupos.map((g) => (
+              <Paper key={g.clave} withBorder radius="md" p="sm">
+                <Group wrap="nowrap" align="flex-start" gap="sm">
+                  <ThemeIcon size={40} radius="md" variant="light" color={g.atrasado ? 'orange' : 'grape'} style={{ flexShrink: 0 }}>
+                    {g.atrasado ? <IconAlertTriangle size={20} /> : <IconBabyCarriage size={20} />}
+                  </ThemeIcon>
+                  <Stack gap={2} style={{ flex: 1, minWidth: 0 }}>
+                    <Text fw={700}>{g.titulo}: {yeguas(g.tareas.length)}</Text>
+                    <Text size="sm" c="gray.7">{g.detalle}</Text>
+                  </Stack>
+                </Group>
+                {botonVerYeguas(g.clave, g.tareas.length, g.atrasado ? 'orange' : 'grape')}
+                {gruposAbiertos.has(g.clave) && (
+                  <Stack gap={0} mt="sm">{g.tareas.map(filaParto)}</Stack>
+                )}
+              </Paper>
+            ))}
+
+            {partos.sinRegistrar.length > 0 && (
+              <Paper withBorder radius="md" p="sm" bg="gray.0">
+                <Group wrap="nowrap" align="flex-start" gap="sm">
+                  <ThemeIcon size={40} radius="md" variant="light" color="gray" style={{ flexShrink: 0 }}>
+                    <IconAlertCircle size={20} />
+                  </ThemeIcon>
+                  <Stack gap={2} style={{ flex: 1, minWidth: 0 }}>
+                    <Text fw={700}>Partos sin registrar: {yeguas(partos.sinRegistrar.length)}</Text>
+                    <Text size="sm" c="gray.7">
+                      Tenían que parir hace más de un mes y no tienen el parto cargado. Si ya
+                      parieron, cargá el parto en su ficha o en Masivos y salen solos de acá.
+                    </Text>
+                  </Stack>
+                </Group>
+                {botonVerYeguas('sin-registrar', partos.sinRegistrar.length, 'gray')}
+                {gruposAbiertos.has('sin-registrar') && (
+                  <Stack gap={0} mt="sm">{partos.sinRegistrar.map(filaParto)}</Stack>
+                )}
+                <Button
+                  variant="subtle" color="gray" mt="xs"
+                  onClick={() => setConfirmarSacar(partos.sinRegistrar)}
+                >
+                  Sacarlos de la lista
+                </Button>
+              </Paper>
+            )}
+
+            {partosNoAplican.length > 0 && (
+              <Group gap="xs" justify="space-between">
+                <Text size="sm" c="gray.7" style={{ flex: 1, minWidth: 200 }}>
+                  No se muestran {partosNoAplican.length === 1
+                    ? '1 parto de una yegua que ya parió o ya no está preñada'
+                    : `${partosNoAplican.length} partos de yeguas que ya parieron o ya no están preñadas`}.
+                </Text>
+                <Button
+                  variant="subtle" color="gray" loading={sacando}
+                  onClick={() => void sacarDeLaLista(partosNoAplican, 'Listo, quedaron como hechos.')}
+                >
+                  Marcarlos como hechos
+                </Button>
+              </Group>
             )}
           </Stack>
         )}
@@ -660,6 +834,33 @@ function AgendaView({ campoId, abrirNuevaTarea, onVerFicha }: Props) {
         </Stack>
       </Modal>
 
+      {/* "Sacarlos de la lista" pide confirmación: son varias de una, y lo que
+          NO hace hay que decirlo — las yeguas siguen figurando preñadas. */}
+      <Modal
+        opened={confirmarSacar !== null}
+        onClose={() => setConfirmarSacar(null)}
+        title={<Text fw={700}>Sacar de la lista</Text>}
+        centered
+        size="sm"
+      >
+        <Stack>
+          <Text size="sm">
+            {confirmarSacar && (confirmarSacar.length === 1
+              ? 'El parto se marca como hecho y deja de verse acá. La yegua no cambia: sigue figurando preñada hasta que se cargue el parto o un tacto.'
+              : `Los ${confirmarSacar.length} partos se marcan como hechos y dejan de verse acá. Las yeguas no cambian: siguen figurando preñadas hasta que se cargue el parto o un tacto.`)}
+          </Text>
+          <Group grow mt="sm">
+            <Button variant="default" onClick={() => setConfirmarSacar(null)} disabled={sacando}>Cancelar</Button>
+            <Button
+              loading={sacando}
+              onClick={() => confirmarSacar && void sacarDeLaLista(confirmarSacar, 'Partos sacados de la lista.')}
+            >
+              Sí, sacarlos
+            </Button>
+          </Group>
+        </Stack>
+      </Modal>
+
       {/* Alta y edición. A pantalla completa en el celular, y no se cierra
           tocando afuera si ya hay algo escrito: un toque de más en el fondo
           perdía el formulario entero. */}
@@ -712,6 +913,28 @@ function AgendaView({ campoId, abrirNuevaTarea, onVerFicha }: Props) {
                 {describirFecha(fechaElegida, hoy).texto} · {fechaCorta(fechaElegida)}
               </Text>
             )}
+          </Stack>
+
+          {/* El aviso previo volvió al formulario (11/12/2026): cuántos días
+              antes la tarea entra en la campana y en Inicio. Cuatro botones,
+              como la fecha, y abajo desde qué día con palabras. */}
+          <Stack gap={6}>
+            <Text size="sm" fw={500}>¿Cuándo te avisamos?</Text>
+            <SimpleGrid cols={2} spacing="xs">
+              {opcionesDeAviso(form.aviso).map(([dias, etiqueta]) => (
+                <Button
+                  key={dias}
+                  variant={form.aviso === dias ? 'filled' : 'default'}
+                  onClick={() => setCampo('aviso', dias)}
+                  aria-pressed={form.aviso === dias}
+                >
+                  {etiqueta}
+                </Button>
+              ))}
+            </SimpleGrid>
+            <Text size="sm" c={errores.dias_anticipacion ? 'red.6' : 'gray.7'}>
+              {errores.dias_anticipacion ?? textoDesdeCuandoAvisa(fechaElegida, form.aviso, hoy)}
+            </Text>
           </Stack>
 
           <Stack gap={6}>

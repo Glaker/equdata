@@ -16,7 +16,7 @@
  * que sólo se mide el claro.
  */
 import { DEFAULT_THEME, defaultCssVariablesResolver, mergeMantineTheme } from '@mantine/core';
-import { DIMMED, LIENZO, resolverVariables, theme } from '../src/theme';
+import { DIMMED, LIENZO, PLACEHOLDER, resolverVariables, theme } from '../src/theme';
 
 const MINIMO = 4.5;
 const BLANCO = '#ffffff';
@@ -56,6 +56,7 @@ medir('suela · el 6 sobre blanco', c.suela[6], BLANCO);
 medir('dimmed sobre blanco', DIMMED, BLANCO);
 medir('dimmed sobre el lienzo', DIMMED, LIENZO);
 medir('dimmed sobre petroleo.0', DIMMED, c.petroleo[0]);
+medir('placeholder sobre blanco', PLACEHOLDER, BLANCO);
 // El filo es decorativo: va contra el piso de gráficos (3:1), no el de texto.
 medir('suela.4 (filo) sobre petroleo.8 (header)', c.suela[4], c.petroleo[8], 3);
 
@@ -106,6 +107,7 @@ for (const color of Object.keys(c)) {
   medir(`${color} · text sobre el lienzo`, v(`${pre}-text`).hex, LIENZO, MINIMO, todo);
 }
 medir('--mantine-color-dimmed sobre blanco', v('--mantine-color-dimmed').hex, BLANCO);
+medir('--mantine-color-placeholder sobre blanco', v('--mantine-color-placeholder').hex, BLANCO);
 medir('--mantine-color-error sobre blanco', v('--mantine-color-error').hex, BLANCO);
 
 if (fallas > 0) { console.error(`\n${fallas} par(es) por debajo del mínimo`); process.exit(1); }

@@ -86,6 +86,24 @@ export function useAgenda() {
     return true;
   };
 
+  /**
+   * Marca varias como hechas en UN solo UPDATE: "Sacarlos de la lista" de los
+   * partos sin registrar, que pueden ser diez yeguas de una paridera.
+   */
+  const completarVarias = async (ids: string[]): Promise<boolean> => {
+    if (ids.length === 0) return true;
+    const { error } = await supabase
+      .from('agenda')
+      .update({ completado: true })
+      .in('id', ids);
+
+    if (error) {
+      notifications.show({ color: 'red', message: mensajeDeError(error) });
+      return false;
+    }
+    return true;
+  };
+
   const deleteTarea = async (id: string): Promise<boolean> => {
     const { error } = await supabase.from('agenda').delete().eq('id', id);
 
@@ -96,5 +114,7 @@ export function useAgenda() {
     return true;
   };
 
-  return { tareas, loading, fetchAgenda, addTarea, updateTarea, toggleCompletado, deleteTarea };
+  return {
+    tareas, loading, fetchAgenda, addTarea, updateTarea, toggleCompletado, completarVarias, deleteTarea,
+  };
 }

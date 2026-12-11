@@ -13,6 +13,8 @@ import { z } from 'zod';
 import { normalizarTexto, soloDigitos } from './formato';
 import { CALIFICACIONES, PELAJES, esCaballoActivo } from './types';
 import { telefonoParaGuardar } from './telefono';
+import { esResultadoAnemia } from './anemia';
+import { MAX_MESES_GESTACION } from './parto';
 import type { TelefonoEntrada } from './telefono';
 import type {
   ActividadLabor,
@@ -70,12 +72,12 @@ export const ACTIVIDADES = valoresDe<ActividadLabor>({
 });
 
 export const TIPOS_EVENTO = valoresDe<TipoEvento>({
-  VACUNACION: true, DESPARASITACION: true, ECOGRAFIA: true, TACTO: true,
+  VACUNACION: true, DESPARASITACION: true, ECOGRAFIA: true, ANEMIA: true, TACTO: true,
   'PREÑEZ': true, PARTO: true, SERVICIO: true,
   DESTETE: true, INICIO_RECRIA: true, DOMA: true, FIN_DOMA: true,
   TRATAMIENTO: true,
   ENFERMEDAD: true, LESION: true, ALTA_MEDICA: true,
-  HERRADO: true, DENTADO: true, OTRO: true, BAJA: true, VENTA: true,
+  HERRADO: true, DENTADO: true, MOVIMIENTO: true, OTRO: true, BAJA: true, VENTA: true,
 });
 
 // ---------------------------------------------------------------------------
@@ -419,6 +421,54 @@ export const esquemaEvento = z.object({
   // Sólo se usa cuando el evento es BAJA o VENTA; en el resto viaja vacío.
   // Va en el mismo esquema para que el formulario se valide de una sola vez.
   detalle_baja: textoOpcional(2000),
+  // Los datos del certificado de ANEMIA (van a `datos_extra`, ver
+  // src/anemia.ts). Opcionales: el estado de la ficha sale de la fecha y el
+  // resultado, y exigir el número de certificado para cargar el análisis
+  // termina en un análisis que no se carga.
+  laboratorio: textoOpcional(120),
+  certificado: textoOpcional(60),
+  veterinario: textoOpcional(120),
+  // Los meses de gestación de un tacto "Preñada": de ellos sale el parto
+  // estimado (src/parto.ts). Opcionales —sin ellos se usa el servicio
+  // cargado, si hay—, y si se eligen tienen que ser de 1 a 11. Ausente cuenta
+  // como vacío: Masivos y la ficha comparten el esquema.
+  meses_gestacion: z.union([
+    z.literal(''),
+    z.coerce
+      .number('Tiene que ser un número.')
+      .int('Elegí los meses de la lista.')
+      .min(1, 'Elegí los meses de la lista.')
+      .max(MAX_MESES_GESTACION, `Una yegua no pasa de ${MAX_MESES_GESTACION} meses.`),
+  ]).optional().transform((v) => (v === '' || v === undefined ? null : Number(v))),
+  // A qué potrero va el animal en un MOVIMIENTO (src/datosEvento.ts). Ausente
+  // o vacío es null; que sea obligatorio en un movimiento lo dice el refine.
+  potrero_destino: z.union([z.literal(''), z.uuid('Elegí el potrero de la lista.')])
+    .optional()
+    .transform((v) => (v ? v : null)),
+  // Quién lo empezó a domar, en un evento de DOMA. Opcional: el nombre del
+  // domador no siempre lo tiene quien carga, y exigirlo frena la carga.
+  domador: textoOpcional(120).optional().transform((v) => v ?? null),
+}).superRefine((v, ctx) => {
+  // Un movimiento sin destino no movería a nadie y quedaría en el historial
+  // como si hubiera pasado algo.
+  if (v.tipo === 'MOVIMIENTO' && !v.potrero_destino) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['potrero_destino'],
+      message: 'Elegí a qué potrero va.',
+    });
+  }
+  // En un análisis de ANEMIA el resultado ES el evento: sin él no hay estado
+  // que derivar, y un "análisis" sin resultado en el historial se lee como si
+  // estuviera hecho. Y es uno de los dos textos exactos, nunca texto libre —
+  // "neg", "negativo" y "NEGATIVO" serían tres respuestas para la base.
+  if (v.tipo === 'ANEMIA' && !esResultadoAnemia(v.resultado)) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['resultado'],
+      message: v.resultado ? 'Elegí Negativo o Positivo.' : 'Falta el resultado del análisis.',
+    });
+  }
 });
 
 // ---------------------------------------------------------------------------

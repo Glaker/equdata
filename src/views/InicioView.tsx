@@ -50,6 +50,7 @@ import type { PorcionCategoria } from '../components/DistribucionCategorias';
 import { CATEGORIAS } from '../validaciones';
 import { formatoARS, textoTipoTarea } from '../formato';
 import { animalesSinRegistro, calcularSanidad, soloVencidas } from '../sanidad';
+import { esParto, indexarCaballos, partoSinRegistrar, partoYaNoAplica } from '../parto';
 import {
   colorActividad,
   diasHastaTarea,
@@ -454,7 +455,17 @@ function InicioView({
     return <Cargando que="el resumen del día" />;
   }
 
-  const pendientes = tareas.filter((t) => !t.completado);
+  // Los partos estimados entran como cualquier tarea —una semana antes, por
+  // su aviso previo (`ANTICIPACION_PARTO`)—, salvo dos: los de yeguas que ya
+  // parieron o quedaron vacías, y los atrasados más de un mes, que ya no son
+  // "por parir" sino un parto que nadie cargó (src/parto.ts). Esos se ven en
+  // la Agenda, que es donde se resuelven.
+  const caballosPorId = indexarCaballos(caballos);
+  const hoyIso = dayjs().format('YYYY-MM-DD');
+  const pendientes = tareas
+    .filter((t) => !t.completado)
+    .filter((t) => !partoYaNoAplica(t, caballosPorId))
+    .filter((t) => !(esParto(t) && partoSinRegistrar(t.fecha_programada, hoyIso)));
   const urgentes = pendientes
     .filter((t) => urgenciaTarea(t) !== 'futura')
     .sort((a, b) => a.fecha_programada.localeCompare(b.fecha_programada));

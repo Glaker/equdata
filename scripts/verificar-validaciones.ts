@@ -398,6 +398,7 @@ console.log('\nEvento');
   const base = {
     tipo: 'VACUNACION', fecha_evento: '2026-08-10',
     descripcion: '', resultado: '', costo: '', detalle_baja: '',
+    laboratorio: '', certificado: '', veterinario: '',
   };
   const r = validar(esquemaEvento, base);
   chequear('evento sin costo pasa', r.ok, r.ok ? '' : r.errores);
@@ -414,6 +415,49 @@ console.log('\nEvento');
   chequear('costo válido queda como número', conCosto.ok && conCosto.datos.costo === 1500);
 
   chequear('tipo vacío se rechaza', !validar(esquemaEvento, { ...base, tipo: '' }).ok);
+
+  // Meses de gestación (parto estimado, src/parto.ts): opcionales, 1 a 11.
+  const tacto = { ...base, tipo: 'TACTO', resultado: 'Preñada' };
+  const sinMeses = validar(esquemaEvento, tacto);
+  chequear('un tacto sin meses pasa, con null', sinMeses.ok && sinMeses.datos.meses_gestacion === null);
+  const sinClave = validar(esquemaEvento, base);
+  chequear('sin la clave (Masivos viejo) también es null', sinClave.ok && sinClave.datos.meses_gestacion === null);
+  const conMeses = validar(esquemaEvento, { ...tacto, meses_gestacion: '3' });
+  chequear('los meses del desplegable quedan como número', conMeses.ok && conMeses.datos.meses_gestacion === 3);
+  chequear('12 meses se rechaza: una yegua no pasa de 11',
+    !validar(esquemaEvento, { ...tacto, meses_gestacion: '12' }).ok);
+  chequear('0 meses se rechaza', !validar(esquemaEvento, { ...tacto, meses_gestacion: '0' }).ok);
+
+  // Movimiento de potrero (11/12/2026): sin destino no hay movimiento.
+  const mov = { ...base, tipo: 'MOVIMIENTO' };
+  const sinDestino = validar(esquemaEvento, mov);
+  chequear('un movimiento sin destino se rechaza, en el campo del destino',
+    !sinDestino.ok && !!sinDestino.errores.potrero_destino, sinDestino);
+  const conDestino = validar(esquemaEvento, { ...mov, potrero_destino: '7d0a5f9e-1b2c-4d3e-8f40-123456789abc' });
+  chequear('con destino pasa', conDestino.ok && conDestino.datos.potrero_destino === '7d0a5f9e-1b2c-4d3e-8f40-123456789abc');
+  chequear('otro evento no pide destino, y va null',
+    r.ok && r.datos.potrero_destino === null);
+  // El domador es opcional en la doma.
+  const doma = validar(esquemaEvento, { ...base, tipo: 'DOMA', domador: '  Juan Pérez ' });
+  chequear('el domador queda recortado', doma.ok && doma.datos.domador === 'Juan Pérez');
+  chequear('doma sin domador pasa, con null',
+    (() => { const x = validar(esquemaEvento, { ...base, tipo: 'DOMA' }); return x.ok && x.datos.domador === null; })());
+
+  // Análisis de ANEMIA: el resultado es obligatorio y es uno de dos textos.
+  const aie = { ...base, tipo: 'ANEMIA' };
+  const sinResultado = validar(esquemaEvento, aie);
+  chequear('anemia sin resultado se rechaza, en el campo resultado',
+    !sinResultado.ok && !!sinResultado.errores.resultado);
+  const libre = validar(esquemaEvento, { ...aie, resultado: 'negativo' });
+  chequear('anemia con resultado escrito a mano ("negativo") se rechaza', !libre.ok);
+  const aieNeg = validar(esquemaEvento, {
+    ...aie, resultado: 'Negativo', laboratorio: '  Lab. Pampa ', certificado: '', veterinario: '',
+  });
+  chequear('anemia Negativo pasa, con los datos del papel recortados y los vacíos en null',
+    aieNeg.ok && aieNeg.datos.laboratorio === 'Lab. Pampa' && aieNeg.datos.certificado === null, aieNeg);
+  chequear('anemia Positivo pasa', validar(esquemaEvento, { ...aie, resultado: 'Positivo' }).ok);
+  chequear('otro evento sin resultado sigue pasando (la regla es sólo de la anemia)',
+    validar(esquemaEvento, { ...base, tipo: 'TACTO' }).ok);
 }
 
 console.log('\nTarea de agenda');

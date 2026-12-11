@@ -18,7 +18,9 @@ import {
   totalDeActividad,
   totalesDeCaja,
   descripcionArchivados,
+  descripcionHacienda,
 } from '../src/informes';
+import { CRITERIOS_VACIOS } from '../src/busqueda';
 import type { ActividadItem } from '../src/hooks/useActividad';
 import type { MovimientoCaja } from '../src/types';
 
@@ -181,7 +183,8 @@ console.log('\nDescripción del filtrado');
 console.log('\nArchivados');
 {
   const vacio = {
-    texto: '', categoria: null, sexo: null, generacion: null, condicion: null,
+    texto: '', categoria: null, sexo: null, generaciones: [] as string[],
+    nacidoDesde: null, nacidoHasta: null, condicion: null,
     estadoReproductivo: null, calificacion: null, soloFavoritos: false, estado: null,
   };
   const sinFiltros = descripcionArchivados(vacio, null);
@@ -203,6 +206,37 @@ console.log('\nNombre del archivo');
 chequear('lleva el período', nombreDeArchivo('caja', '2026-03') === 'caja-2026-03.pdf');
 chequear('sin espacios ni tildes',
   !/[\sÀ-ſ]/.test(nombreDeArchivo('actividad', '2026-03')));
+
+console.log('\nExcel de la hacienda: el lote se declara como filtro');
+{
+  const d = descripcionHacienda(CRITERIOS_VACIOS, 'Las Casuarinas', 'Yeguas de cría');
+  chequear('potrero y lote, con nombre', d.filtros.includes('Potrero: Las Casuarinas')
+    && d.filtros.includes('Lote: Yeguas de cría'), d.filtros);
+  chequear('sin lote elegido no se declara',
+    !descripcionHacienda(CRITERIOS_VACIOS, null).filtros.some((f) => f.startsWith('Lote')));
+  chequear('el archivo también lo declara',
+    descripcionArchivados({ ...CRITERIOS_VACIOS }, null, 'Padrillos').filtros.includes('Lote: Padrillos'));
+}
+
+console.log('\nExcel de la hacienda: generaciones, padre, madre y nacimiento');
+{
+  const d = descripcionHacienda(
+    { ...CRITERIOS_VACIOS, generaciones: ['P-23', 'P-24', 'P-25'], nacidoDesde: '2023-07-01', nacidoHasta: '2026-03-31' },
+    null, null,
+    { padre: 'Suspiro', madre: 'Gitana (otro campo)' },
+  );
+  chequear('varias generaciones, en plural y todas', d.filtros.includes('Generaciones: P-23, P-24, P-25'), d.filtros);
+  chequear('una sola, en singular',
+    descripcionHacienda({ ...CRITERIOS_VACIOS, generaciones: ['P-24'] }, null).filtros.includes('Generación: P-24'));
+  chequear('padre y madre con su nombre', d.filtros.includes('Padre: Suspiro')
+    && d.filtros.includes('Madre: Gitana (otro campo)'), d.filtros);
+  chequear('el rango de nacimiento con palabras y en dd/mm/aaaa',
+    d.filtros.includes('Nacidos entre el 01/07/2023 y el 31/03/2026'), d.filtros);
+  chequear('sólo "desde"',
+    descripcionHacienda({ ...CRITERIOS_VACIOS, nacidoDesde: '2024-01-01' }, null).filtros.includes('Nacidos desde el 01/01/2024'));
+  chequear('el archivo pasa la genealogía',
+    descripcionArchivados({ ...CRITERIOS_VACIOS }, null, null, { padre: 'Suspiro' }).filtros.includes('Padre: Suspiro'));
+}
 
 console.log(fallos === 0 ? '\nTodo OK\n' : `\n${fallos} fallas\n`);
 process.exit(fallos === 0 ? 0 : 1);

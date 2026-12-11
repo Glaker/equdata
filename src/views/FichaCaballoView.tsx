@@ -52,6 +52,10 @@ import type { ErroresCampo } from '../validaciones';
 import { useCaballos } from '../hooks/useCaballos';
 import { useEventos } from '../hooks/useEventos';
 import { useAgenda } from '../hooks/useAgenda';
+import { usePotreros } from '../hooks/usePotreros';
+import {
+  datosExtraDoma, datosExtraMovimiento, efectoDeMovimiento, textoDatosExtra,
+} from '../datosEvento';
 import CaballoForm from '../components/CaballoForm';
 import TituloTarjeta from '../components/TituloTarjeta';
 import {
@@ -61,6 +65,7 @@ import CroquisCaballo from '../components/CroquisCaballo';
 import tabsCss from '../components/TabsSeccion.module.css';
 import {
   textoCategoria,
+  textoTipo,
   LABEL_CONDICION,
   badgesDeEstado,
   LABEL_CALIFICACION,
@@ -77,7 +82,23 @@ import {
 } from '../formato';
 import { croquisDe } from '../croquis';
 import { LABEL_SANIDAD } from '../sanidad';
+import {
+  COLOR_ESTADO_ANEMIA,
+  LABEL_ESTADO_ANEMIA,
+  PLAZO_ANEMIA_DIAS,
+  RESULTADO_AIE_POSITIVO,
+  RESULTADOS_AIE,
+  datosExtraAnemia,
+  detalleSituacionAnemia,
+  situacionAnemia,
+  textoSituacionAnemia,
+  avisoVigencia,
+} from '../anemia';
 import { edadDe, estadoDePractica, fechaCorta, resumenDeFicha } from '../ficha';
+import {
+  OPCIONES_MESES_GESTACION, dejaPrenada, estimarParto, filaAgendaParto, indexarCaballos,
+  partoYaNoAplica, servicioVigente,
+} from '../parto';
 import type { ResumenFicha } from '../ficha';
 import {
   CATEGORIAS_ADULTO,
@@ -119,7 +140,7 @@ interface Props {
 }
 
 const TIPOS_EVENTO: TipoEvento[] = [
-  'VACUNACION', 'DESPARASITACION', 'ECOGRAFIA', 'TACTO',
+  'VACUNACION', 'DESPARASITACION', 'ANEMIA', 'ECOGRAFIA', 'TACTO',
   'PREÑEZ', 'PARTO', 'DESTETE', 'DOMA', 'TRATAMIENTO',
   'ENFERMEDAD', 'LESION', 'ALTA_MEDICA',
   'HERRADO', 'DENTADO', 'BAJA', 'VENTA', 'OTRO',
@@ -221,10 +242,12 @@ function FichaCaballoView({
 }: Props) {
   const { caballos, loading, fetchCaballos } = useCaballos();
   const {
-    eventos, loading: loadingEventos, fetchEventos, addEvento,
+    eventos, loading: loadingEventos, fetchEventos, addEvento, agendarPartos,
     updateEstadoCaballo, updateCondicionesCaballo, updateDerivadosCaballo,
   } = useEventos();
   const { tareas, fetchAgenda } = useAgenda();
+  // Sólo para el destino de un MOVIMIENTO.
+  const { potreros, fetchPotreros } = usePotreros();
   const [modalOpened, { open: openModal, close: closeModal }] = useDisclosure();
   // La edición reemplaza el contenido de la ficha en lugar de ser una vista
   // aparte: cancelar y guardar vuelven al mismo lugar sin pasar por App.
@@ -250,6 +273,7 @@ function FichaCaballoView({
   useEffect(() => {
     void fetchCaballos(campoId);
     void fetchAgenda(campoId);
+    void fetchPotreros(campoId);
   }, [campoId]);
 
   useEffect(() => {
@@ -268,6 +292,9 @@ function FichaCaballoView({
         LABEL_EVENTO[ev.tipo],
         ev.descripcion ?? '',
         ev.resultado ?? '',
+        // El laboratorio o el certificado de un análisis de AIE, el potrero
+        // de un movimiento, el domador: es lo que se busca después.
+        textoDatosExtra(ev) ?? '',
       ]);
     });
     return [...filtrados].sort((a, b) => (orden === 'recientes'
@@ -279,11 +306,19 @@ function FichaCaballoView({
   // cargado: no hay ninguna columna nueva ni ninguna cifra inventada.
   const vacunacion = estadoDePractica(eventos, 'VACUNACION');
   const desparasitacion = estadoDePractica(eventos, 'DESPARASITACION');
+  // Anemia infecciosa: Al día / Positivo / Vencido, derivado del último
+  // análisis (src/anemia.ts). Va en "Datos principales" y no en "Salud y
+  // manejo": es lo primero que se pregunta antes de subir el animal a un
+  // camión, y un positivo cambia todo lo demás que se lea de él.
+  const anemia = situacionAnemia(eventos);
   const resumen = resumenDeFicha(
     eventos,
     caballo?.potrero_desde,
     tareas
       .filter((t) => t.caballo_id === caballoId && !t.completado)
+      // Un parto estimado de una yegua que ya parió (o quedó vacía) no es su
+      // próxima tarea, aunque siga pendiente en la Agenda (src/parto.ts).
+      .filter((t) => !partoYaNoAplica(t, indexarCaballos(caballos)))
       .map((t) => t.fecha_programada),
   );
 
@@ -296,6 +331,17 @@ function FichaCaballoView({
     resultado: '',
     costo: '' as string,
     detalle_baja: '',
+    // Datos del certificado de AIE: sólo se piden en un análisis de anemia.
+    laboratorio: '',
+    certificado: '',
+    veterinario: '',
+    // De cuánto está la yegua, en un tacto "Preñada": de acá sale el parto
+    // estimado que se anota solo en la Agenda (src/parto.ts).
+    meses_gestacion: '',
+    // A qué potrero va, en un MOVIMIENTO (src/datosEvento.ts).
+    potrero_destino: '',
+    // Quién lo empieza a domar, en un DOMA.
+    domador: '',
   });
   const [eSaving, setESaving] = useState(false);
   const [eErrores, setEErrores] = useState<ErroresCampo>({});
@@ -323,6 +369,7 @@ function FichaCaballoView({
         datosDeFicha(caballo, {
           edad: edadDe(caballo.fecha_nacimiento),
           altaEnSistema: fechaCorta(caballo.created_at),
+          anemia: textoSituacionAnemia(anemia),
         }),
         genealogiaDeFicha(caballo),
         {
@@ -444,8 +491,9 @@ function FichaCaballoView({
    * valor que no es ninguna de las dos opciones.
    */
   const cambiarTipoEvento = (tipo: TipoEvento | '') => {
-    setEForm((p) => ({ ...p, tipo, resultado: '' }));
-    setEErrores((prev) => sinError(sinError(prev, 'tipo'), 'resultado'));
+    setEForm((p) => ({ ...p, tipo, resultado: '', meses_gestacion: '', potrero_destino: '', domador: '' }));
+    setEErrores((prev) => ['tipo', 'resultado', 'meses_gestacion', 'potrero_destino', 'domador']
+      .reduce((acc, k) => sinError(acc, k), prev));
   };
 
   // La venta es el único evento por el que entra plata, así que el formulario
@@ -454,9 +502,26 @@ function FichaCaballoView({
   const esVenta = eForm.tipo !== '' && tipoMovimientoDeEvento(eForm.tipo) === 'INGRESO';
 
   // Sólo para hembras: ver el comentario del campo Resultado en el modal.
+  const esAnemia = eForm.tipo === 'ANEMIA';
+  const esMovimiento = eForm.tipo === 'MOVIMIENTO';
+  // El potrero donde ya está no se ofrece: moverlo ahí no movería nada.
+  const potrerosDestino = potreros.filter((p) => p.id !== caballo?.potrero_id);
+
   const preguntaPrenez = eForm.tipo !== ''
     && EVENTOS_QUE_PREGUNTAN_PRENEZ.includes(eForm.tipo)
     && caballo?.sexo === 'HEMBRA';
+
+  // El parto estimado, en vivo mientras se completa el tacto: de los meses
+  // elegidos o, si no, del último servicio cargado (src/parto.ts).
+  const quedaPrenada = preguntaPrenez && eForm.resultado === RESULTADO_PRENADA;
+  const servicio = quedaPrenada ? servicioVigente(eventos, eForm.fecha_evento) : null;
+  const partoEstimado = quedaPrenada
+    ? estimarParto({
+      fechaEvento: eForm.fecha_evento,
+      mesesGestacion: eForm.meses_gestacion,
+      fechaServicio: servicio,
+    })
+    : null;
 
   const handleGuardarEvento = async () => {
     if (!caballo) return;
@@ -468,6 +533,7 @@ function FichaCaballoView({
       return;
     }
     const datos = resultado.datos;
+    const destino = potreros.find((p) => p.id === datos.potrero_destino) ?? null;
 
     setEErrores({});
     setESaving(true);
@@ -481,6 +547,25 @@ function FichaCaballoView({
       // null cuando no se cargó o se cargó 0: así no se dispara el movimiento
       // automático de caja por $0.
       costo: datos.costo ?? undefined,
+      // Sólo en un análisis de anemia: en el resto esos campos ni se muestran,
+      // y algo que quedó escrito antes de cambiar de tipo no viaja.
+      datos_extra: datos.tipo === 'ANEMIA'
+        ? datosExtraAnemia({
+          laboratorio: datos.laboratorio,
+          certificado: datos.certificado,
+          veterinario: datos.veterinario,
+        })
+        // Los meses del tacto, como en RodeoControl: quedan en el historial
+        // y explican de dónde salió la fecha del parto.
+        : datos.meses_gestacion !== null && dejaPrenada(datos.tipo, caballo.sexo, datos.resultado)
+          ? { meses_gestacion: datos.meses_gestacion }
+          // De dónde salió y a dónde fue, con los nombres copiados: es un
+          // hecho histórico y tiene que sobrevivir a que renombren el potrero.
+          : datos.tipo === 'MOVIMIENTO' && destino
+            ? datosExtraMovimiento(caballo.potrero ?? null, destino)
+            : datos.tipo === 'DOMA' && datos.domador
+              ? datosExtraDoma(datos.domador)
+              : null,
       caballo_nombre: caballo.nombre,
     });
 
@@ -521,20 +606,50 @@ function FichaCaballoView({
         categoriaActual: caballo.categoria,
       });
 
+      // El movimiento cambia el LUGAR del animal: misma regla para la ficha
+      // y Masivos (src/datosEvento.ts). `potrero_desde` lo pone el trigger.
+      const enPotrero = efectoDeMovimiento(datos.tipo, {
+        potreroActual: caballo.potrero_id,
+        destino: datos.potrero_destino,
+      });
+
       const cambios = {
         ...(enCondicion.cambia ? { condiciones: enCondicion.condiciones } : {}),
         ...(enRepro.cambia ? { estado_reproductivo: enRepro.estado } : {}),
         ...(enCategoria.cambia ? { categoria: enCategoria.categoria } : {}),
+        ...(enPotrero.cambia ? { potrero_id: enPotrero.potrero_id, parcela_id: enPotrero.parcela_id } : {}),
       };
 
       if (Object.keys(cambios).length > 0) {
-        await updateDerivadosCaballo(caballo.id, cambios);
+        const movido = await updateDerivadosCaballo(caballo.id, cambios);
         await fetchCaballos(campoId);
-        avisoCambios = textoCambiosDeEvento(caballo.nombre, {
-          condiciones: cambios.condiciones,
-          estadoReproductivo: cambios.estado_reproductivo,
-          categoria: cambios.categoria,
-        });
+        avisoCambios = [
+          textoCambiosDeEvento(caballo.nombre, {
+            condiciones: cambios.condiciones,
+            estadoReproductivo: cambios.estado_reproductivo,
+            categoria: cambios.categoria,
+          }),
+          movido && enPotrero.cambia && destino ? `Ahora está en ${destino.nombre}.` : null,
+        ].filter(Boolean).join(' ') || null;
+      }
+    }
+
+    // El parto estimado, anotado solo en la Agenda. Con el servicio de ANTES
+    // de este evento (`eventos` todavía no lo trae), que es el que puede
+    // haberla dejado preñada. Si falla, `agendarPartos` ya lo avisa.
+    let avisoParto: string | null = null;
+    if (ok && dejaPrenada(datos.tipo, caballo.sexo, datos.resultado)) {
+      const fila = filaAgendaParto({
+        campoId,
+        caballoId: caballo.id,
+        nombre: caballo.nombre,
+        fechaEvento: datos.fecha_evento,
+        mesesGestacion: datos.meses_gestacion,
+        fechaServicio: servicioVigente(eventos, datos.fecha_evento),
+      });
+      if (fila && await agendarPartos([fila])) {
+        avisoParto = `Parto estimado para el ${fechaCorta(fila.fecha_programada)}: quedó anotado en la Agenda.`;
+        void fetchAgenda(campoId);
       }
     }
 
@@ -542,13 +657,15 @@ function FichaCaballoView({
     if (ok) {
       notifications.show({
         title: 'Evento registrado',
-        message: avisoCambios ?? '',
+        message: [avisoCambios, avisoParto].filter(Boolean).join(' '),
         color: 'verde',
       });
       closeModal();
       setEForm({
         tipo: '', fecha_evento: dayjs().format('YYYY-MM-DD'),
         descripcion: '', resultado: '', costo: '', detalle_baja: '',
+        laboratorio: '', certificado: '', veterinario: '', meses_gestacion: '',
+        potrero_destino: '', domador: '',
       });
       void fetchEventos(caballoId);
     }
@@ -802,7 +919,7 @@ function FichaCaballoView({
               etapa está. Va acá arriba, al lado de la categoría y el
               sexo: los tres se leen juntos. */}
           <Dato rotulo="Tipo">
-            <Text>{caballo.tipo ? LABEL_TIPO[caballo.tipo] : '—'}</Text>
+            <Text>{textoTipo(caballo.tipo)}</Text>
           </Dato>
         </SimpleGrid>
         <Divider my="sm" />
@@ -873,10 +990,35 @@ function FichaCaballoView({
           <Dato rotulo="Alta en el sistema">
             <Text>{fechaCorta(caballo.created_at)}</Text>
           </Dato>
-          {caballo.notas && (
-            <Dato rotulo="Observaciones"><Text>{caballo.notas}</Text></Dato>
-          )}
+          {/* Anemia infecciosa (AIE): Al día / Positivo / Vencido, DERIVADO
+              del último análisis (src/anemia.ts). Sin ningún análisis dice
+              "Sin registro" en gris y no "Vencido": nunca haberlo cargado no
+              es lo mismo que tenerlo vencido. Debajo, hasta cuándo vale:
+              "Al día" a secas no dice si quedan dos meses o dos días. */}
+          <Dato rotulo="Anemia (AIE)">
+            {anemia.estado === 'SIN_REGISTRO'
+              ? <Text c="dimmed">{LABEL_ESTADO_ANEMIA.SIN_REGISTRO}</Text>
+              : (
+                <>
+                  <Badge color={COLOR_ESTADO_ANEMIA[anemia.estado]} variant="light">
+                    {LABEL_ESTADO_ANEMIA[anemia.estado]}
+                  </Badge>
+                  {detalleSituacionAnemia(anemia) && (
+                    <Text size="sm" c="dimmed" mt={4}>{detalleSituacionAnemia(anemia)}</Text>
+                  )}
+                </>
+              )}
+          </Dato>
         </SimpleGrid>
+        {/* Las observaciones a lo ancho y abajo de todo: son texto libre, y en
+            un tercio de la tarjeta un párrafo se leía como una columna de
+            diarios. */}
+        {caballo.notas && (
+          <>
+            <Divider my="sm" />
+            <Dato rotulo="Observaciones"><Text>{caballo.notas}</Text></Dato>
+          </>
+        )}
       </Stack>
     </Paper>
   );
@@ -1011,6 +1153,30 @@ function FichaCaballoView({
     </>
   );
 
+  /**
+   * El resultado de un evento en el historial. En un análisis de anemia suma
+   * los datos del certificado, y un POSITIVO va en rojo: es el renglón que no
+   * se puede pasar de largo al recorrer la historia del animal.
+   */
+  const lineaResultado = (ev: (typeof eventos)[number]) => {
+    const positivoAie = ev.tipo === 'ANEMIA' && ev.resultado === RESULTADO_AIE_POSITIVO;
+    // Los datos propios del evento: el certificado de AIE, los meses de
+    // gestación, de qué potrero a cuál, el domador. Van aunque no haya
+    // resultado: un movimiento no tiene resultado y su dato es éste.
+    const papel = textoDatosExtra(ev);
+    if (!ev.resultado && !papel) return null;
+    return (
+      <>
+        {ev.resultado && (
+          <Text size="sm" c={positivoAie ? 'red' : 'dimmed'} fw={positivoAie ? 600 : undefined}>
+            Resultado: {ev.resultado}
+          </Text>
+        )}
+        {papel && <Text size="sm" c="dimmed">{papel}</Text>}
+      </>
+    );
+  };
+
   const tarjetaHistorial = (
     <Paper withBorder p="md" radius="md">
       <Group justify="space-between" mb="sm" wrap="wrap" gap="sm">
@@ -1137,9 +1303,7 @@ function FichaCaballoView({
                       {ev.descripcion && (
                         <Text size="sm">{ev.descripcion}</Text>
                       )}
-                      {ev.resultado && (
-                        <Text size="sm" c="dimmed">Resultado: {ev.resultado}</Text>
-                      )}
+                      {lineaResultado(ev)}
                       {esAdmin && ev.costo && (
                         <Text size="sm" fw={700} c={entra ? 'verde.7' : 'red.6'}>
                           {entra ? '+' : '-'}{formatoARS(Number(ev.costo))}
@@ -1158,9 +1322,7 @@ function FichaCaballoView({
                   </Box>
                   <Box style={{ flex: 1, minWidth: 0 }}>
                     <Text size="sm">{ev.descripcion ?? '—'}</Text>
-                    {ev.resultado && (
-                      <Text size="sm" c="dimmed">Resultado: {ev.resultado}</Text>
-                    )}
+                    {lineaResultado(ev)}
                   </Box>
                   {esAdmin && ev.costo && (
                     <Text
@@ -1594,13 +1756,44 @@ function FichaCaballoView({
             error={eErrores.tipo}
           />
           <TextInput
-            label="Fecha"
+            // En la anemia la fecha que importa es la de EXTRACCIÓN: los 60
+            // días de validez se cuentan desde ahí, no desde que llegó el
+            // resultado del laboratorio.
+            label={esAnemia ? 'Fecha de extracción' : 'Fecha'}
+            description={esAnemia
+              ? `El análisis negativo vale ${PLAZO_ANEMIA_DIAS} días desde esta fecha.`
+              : undefined}
             required
             type="date"
             value={eForm.fecha_evento}
             onChange={(e) => setCampoEvento('fecha_evento', e.currentTarget.value)}
             error={eErrores.fecha_evento}
           />
+          {/* El destino de un movimiento: sin él no hay movimiento. El
+              potrero donde ya está no se ofrece. */}
+          {esMovimiento && (
+            <Select
+              label="¿A qué potrero va?"
+              required
+              searchable
+              placeholder={potrerosDestino.length === 0 ? 'No hay otro potrero cargado' : 'Elegí el potrero'}
+              disabled={potrerosDestino.length === 0}
+              data={potrerosDestino.map((p) => ({ value: p.id, label: p.nombre }))}
+              value={eForm.potrero_destino || null}
+              onChange={(v) => setCampoEvento('potrero_destino', v ?? '')}
+              error={eErrores.potrero_destino}
+              description={`Sale de ${caballo.potrero?.nombre ?? 'ningún potrero'}. Queda en el historial de dónde salió.`}
+            />
+          )}
+          {eForm.tipo === 'DOMA' && (
+            <TextInput
+              label="Domador"
+              placeholder="Quién lo empieza a domar"
+              value={eForm.domador}
+              onChange={(e) => setCampoEvento('domador', e.currentTarget.value)}
+              error={eErrores.domador}
+            />
+          )}
           <Textarea
             label="Descripción"
             placeholder="Detalle del evento..."
@@ -1616,20 +1809,92 @@ function FichaCaballoView({
               respuestas distintas para la base y ninguna se puede usar.
               Sólo se pregunta para una hembra: un padrillo no queda preñado, y
               ofrecer la opción invita a cargar un dato imposible. */}
-          {preguntaPrenez ? (
-            <Select
-              label="Resultado"
-              placeholder="Seleccioná"
-              data={[RESULTADO_PRENADA, RESULTADO_VACIA]}
-              value={eForm.resultado || null}
-              onChange={(v) => setCampoEvento('resultado', v ?? '')}
-              error={eErrores.resultado}
-              description={eForm.resultado === RESULTADO_PRENADA
-                ? `${caballo.nombre} va a figurar como preñada.`
-                : (eForm.resultado === RESULTADO_VACIA
-                    ? 'Se le saca la marca de preñada, si la tenía.'
-                    : undefined)}
-            />
+          {esAnemia ? (
+            /* Desplegable y obligatorio: de este valor sale el estado de la
+               ficha, y escrito a mano "neg"/"negativo"/"NEGATIVO" serían tres
+               respuestas distintas. Sin resultado no hay análisis que cargar. */
+            <>
+              <Select
+                label="Resultado"
+                required
+                placeholder="Seleccioná"
+                data={RESULTADOS_AIE}
+                value={eForm.resultado || null}
+                onChange={(v) => setCampoEvento('resultado', v ?? '')}
+                error={eErrores.resultado}
+                description={eForm.resultado && eForm.resultado !== RESULTADO_AIE_POSITIVO
+                  ? avisoVigencia(eForm.fecha_evento)
+                  : undefined}
+              />
+              {/* Un positivo no es un dato más: la AIE no tiene cura ni
+                  vacuna y el animal queda portador. Se dice antes de guardar,
+                  con lo que manda la norma (Res. SENASA 617/2005). */}
+              {eForm.resultado === RESULTADO_AIE_POSITIVO && (
+                <Text size="sm" c="red" fw={500}>
+                  {caballo.nombre} va a figurar como positivo a anemia infecciosa. El
+                  laboratorio lo comunica al SENASA y el animal tiene que quedar
+                  aislado del resto de la tropa.
+                </Text>
+              )}
+              <TextInput
+                label="Laboratorio"
+                placeholder="Laboratorio de la red oficial"
+                value={eForm.laboratorio}
+                onChange={(e) => setCampoEvento('laboratorio', e.currentTarget.value)}
+                error={eErrores.laboratorio}
+              />
+              <TextInput
+                label="Nº de certificado"
+                placeholder="El que figura en el certificado"
+                value={eForm.certificado}
+                onChange={(e) => setCampoEvento('certificado', e.currentTarget.value)}
+                error={eErrores.certificado}
+              />
+              <TextInput
+                label="Veterinario que extrajo la muestra"
+                placeholder="Nombre y matrícula"
+                value={eForm.veterinario}
+                onChange={(e) => setCampoEvento('veterinario', e.currentTarget.value)}
+                error={eErrores.veterinario}
+              />
+            </>
+          ) : preguntaPrenez ? (
+            <>
+              <Select
+                label="Resultado"
+                placeholder="Seleccioná"
+                data={[RESULTADO_PRENADA, RESULTADO_VACIA]}
+                value={eForm.resultado || null}
+                onChange={(v) => setCampoEvento('resultado', v ?? '')}
+                error={eErrores.resultado}
+                description={eForm.resultado === RESULTADO_PRENADA
+                  ? `${caballo.nombre} va a figurar como preñada.`
+                  : (eForm.resultado === RESULTADO_VACIA
+                      ? 'Se le saca la marca de preñada, si la tenía.'
+                      : undefined)}
+              />
+              {/* De cuánto está: de acá sale el parto estimado, que se anota
+                  solo en la Agenda. La descripción dice la fecha y DE DÓNDE
+                  sale, para que se vea antes de guardar si es el servicio
+                  equivocado. Opcional: sin meses se usa el último servicio
+                  cargado, y sin ninguno de los dos se dice que no se anota. */}
+              {quedaPrenada && (
+                <Select
+                  label="Meses de gestación"
+                  placeholder="Sin dato"
+                  clearable
+                  data={OPCIONES_MESES_GESTACION}
+                  value={eForm.meses_gestacion || null}
+                  onChange={(v) => setCampoEvento('meses_gestacion', v ?? '')}
+                  error={eErrores.meses_gestacion}
+                  description={partoEstimado
+                    ? `Parto estimado: ${fechaCorta(partoEstimado.fecha)}${partoEstimado.desde === 'servicio'
+                      ? `, contando desde el servicio del ${fechaCorta(partoEstimado.servicio)}`
+                      : ''}. Se anota solo en la Agenda.`
+                    : 'Elegilos para que el parto quede anotado en la Agenda: no hay ningún servicio cargado de donde sacarlo.'}
+                />
+              )}
+            </>
           ) : (
             <Textarea
               label="Resultado"

@@ -8,8 +8,9 @@ import { cargaCompacta } from './actividad';
 import { LABEL_TIPO_MOVIMIENTO, textoCategoriaCaja } from './caja';
 import {
   LABEL_CATEGORIA, LABEL_CONDICION, LABEL_ESTADO_REPRODUCTIVO, LABEL_TIPO,
-  formatoARS, LABEL_ESTADO, textoCategoria, textoOrigen, textoPelaje,
+  formatoARS, LABEL_ESTADO, LABEL_EVENTO, textoCategoria, textoOrigen, textoPelaje,
 } from './formato';
+import { textoDatosExtra } from './datosEvento';
 import { camposDeOrigenVisibles, vinculosVisibles } from './genealogia';
 import { ordenarCondiciones, tipoMovimientoDeEvento } from './types';
 import type { ActividadItem } from './hooks/useActividad';
@@ -235,20 +236,40 @@ export function descripcionHacienda(
     texto: string;
     categoria: CategoriaCaballo | null;
     sexo: SexoCaballo | null;
-    generacion: string | null;
+    generaciones: string[];
+    nacidoDesde: string | null;
+    nacidoHasta: string | null;
     condicion: CondicionCaballo | typeof SIN_NOVEDAD | null;
     estadoReproductivo: EstadoReproductivo | typeof SIN_REGISTRO | null;
     calificacion: Calificacion | typeof SIN_REGISTRO | null;
     soloFavoritos: boolean;
   },
   nombrePotrero: string | null,
+  /** Igual que el potrero: ya resuelto a nombre ("Sin lote" incluido). */
+  nombreLote: string | null = null,
+  /** El padre y la madre filtrados, ya resueltos a nombre ("Suspiro (otro campo)"). */
+  genealogia: { padre?: string | null; madre?: string | null } = {},
 ): DescripcionInforme {
   const filtros: string[] = [];
   if (criterios.texto.trim() !== '') filtros.push(`Búsqueda: "${criterios.texto.trim()}"`);
   if (criterios.categoria) filtros.push(`Categoría: ${LABEL_CATEGORIA[criterios.categoria]}`);
   if (criterios.sexo) filtros.push(`Sexo: ${criterios.sexo === 'MACHO' ? 'Macho' : 'Hembra'}`);
   if (nombrePotrero) filtros.push(`Potrero: ${nombrePotrero}`);
-  if (criterios.generacion) filtros.push(`Generación: ${criterios.generacion}`);
+  if (nombreLote) filtros.push(`Lote: ${nombreLote}`);
+  if (criterios.generaciones.length > 0) {
+    filtros.push(`${criterios.generaciones.length === 1 ? 'Generación' : 'Generaciones'}: ${criterios.generaciones.join(', ')}`);
+  }
+  if (genealogia.padre) filtros.push(`Padre: ${genealogia.padre}`);
+  if (genealogia.madre) filtros.push(`Madre: ${genealogia.madre}`);
+  // El rango con palabras y en dd/mm/aaaa: es lo que se lee en el papel.
+  const ddmmaaaa = (iso: string) => iso.slice(0, 10).split('-').reverse().join('/');
+  if (criterios.nacidoDesde && criterios.nacidoHasta) {
+    filtros.push(`Nacidos entre el ${ddmmaaaa(criterios.nacidoDesde)} y el ${ddmmaaaa(criterios.nacidoHasta)}`);
+  } else if (criterios.nacidoDesde) {
+    filtros.push(`Nacidos desde el ${ddmmaaaa(criterios.nacidoDesde)}`);
+  } else if (criterios.nacidoHasta) {
+    filtros.push(`Nacidos hasta el ${ddmmaaaa(criterios.nacidoHasta)}`);
+  }
   // "Sin novedad" se declara con esas palabras y no como "Condición: ninguna":
   // quien recibe la planilla tiene que entender que se filtró, no leerlo como
   // que el filtro estaba vacío.
@@ -291,8 +312,10 @@ export function descripcionArchivados(
     estado: Caballo['estado'] | null;
   },
   nombrePotrero: string | null,
+  nombreLote: string | null = null,
+  genealogia: { padre?: string | null; madre?: string | null } = {},
 ): DescripcionInforme {
-  const base = descripcionHacienda(criterios, nombrePotrero);
+  const base = descripcionHacienda(criterios, nombrePotrero, nombreLote, genealogia);
   const motivo = criterios.estado ? [`Motivo de baja: ${LABEL_ESTADO[criterios.estado]}`] : [];
   return {
     titulo: 'Archivados (dados de baja)',
@@ -321,7 +344,12 @@ export function nombreDeArchivo(base: string, sufijo: string): string {
  */
 export function datosDeFicha(
   caballo: Caballo,
-  extra: { edad: string | null; altaEnSistema: string },
+  extra: {
+    edad: string | null;
+    altaEnSistema: string;
+    /** El estado de AIE ya en texto (`textoSituacionAnemia()`): lo deriva la vista del historial. */
+    anemia?: string;
+  },
 ): [string, string][] {
   const g = (v: string | null | undefined) => (v && v !== '' ? v : '—');
 
@@ -339,6 +367,9 @@ export function datosDeFicha(
     ['Alta en el sistema', extra.altaEnSistema],
     ['Estado', LABEL_ESTADO[caballo.estado]],
   ];
+  // Anemia infecciosa, el mismo texto que la ficha. Es el dato que se pide
+  // junto con el papel del animal, y el PDF es justamente su papel.
+  if (extra.anemia) filas.push(['Anemia (AIE)', extra.anemia]);
 
   // Las condiciones van como fila propia y SÓLO si hay alguna. No se escribe "sin
   // novedad" cuando la columna está vacía: los animales cargados antes de la
@@ -404,8 +435,16 @@ export function filasDeEventosFicha(eventos: Evento[]): string[][] {
     .sort((a, b) => b.fecha_evento.localeCompare(a.fecha_evento))
     .map((ev) => [
       fechaCorta(ev.fecha_evento),
-      ev.tipo,
-      ev.descripcion ?? '',
+      // La etiqueta y no el valor crudo del enum ("Alta médica", no ALTA_MEDICA).
+      LABEL_EVENTO[ev.tipo] ?? ev.tipo,
+      // En un análisis de AIE, los datos del certificado van con la
+      // descripción: es lo que se busca en el papel.
+      // Lo mismo con los datos propios de cada evento (meses de gestación,
+      // de qué potrero a cuál, el domador): la misma línea que la ficha.
+      [
+        ev.descripcion ?? '',
+        textoDatosExtra(ev) ?? '',
+      ].filter(Boolean).join(' · '),
       ev.resultado ?? '',
       ev.costo
         ? montoConSigno(Number(ev.costo), tipoMovimientoDeEvento(ev.tipo) === 'INGRESO')

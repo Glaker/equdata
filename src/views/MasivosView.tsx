@@ -15,6 +15,7 @@ import { notifications } from '@mantine/notifications';
 import { IconClipboardPlus, IconHorse, IconX } from '@tabler/icons-react';
 import { useCaballos } from '../hooks/useCaballos';
 import { useEventos } from '../hooks/useEventos';
+import { usePotreros } from '../hooks/usePotreros';
 import ListadoCaballos from '../components/ListadoCaballos';
 import PanelActividad from '../components/Masivos/PanelActividad';
 import {
@@ -68,6 +69,8 @@ interface Props {
 function MasivosView({ campoId, seleccionInicial, onVerFicha }: Props) {
   const { caballos, loading, fetchCaballos } = useCaballos();
   const { registrarEventoMasivo } = useEventos();
+  // Sólo para el destino de un MOVIMIENTO en lote.
+  const { potreros, fetchPotreros } = usePotreros();
 
   const dosColumnas = useMediaQuery(DOS_COLUMNAS, true, {
     getInitialValueInEffect: false,
@@ -80,6 +83,7 @@ function MasivosView({ campoId, seleccionInicial, onVerFicha }: Props) {
 
   useEffect(() => {
     void fetchCaballos(campoId);
+    void fetchPotreros(campoId);
   }, [campoId]);
 
   // Sólo la hacienda activa: registrarle una vacunación a un animal vendido no
@@ -126,6 +130,7 @@ function MasivosView({ campoId, seleccionInicial, onVerFicha }: Props) {
     <PanelActividad
       campoId={campoId}
       seleccionados={seleccionados}
+      potreros={potreros}
       onRegistrar={registrarEventoMasivo}
       onListo={registrado}
     />

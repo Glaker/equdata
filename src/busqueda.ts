@@ -14,6 +14,14 @@ import type {
 export const SIN_POTRERO = 'SIN_POTRERO';
 
 /**
+ * "Sin lote" en el filtro de lote. Mismo truco que `SIN_POTRERO`: en los
+ * criterios `null` ya significa "todos", así que "los que no están en ningún
+ * lote" necesita un valor propio. Estar sin lote es lo normal, no un dato que
+ * falta: por eso se llama "Sin lote" y no "Sin registro".
+ */
+export const SIN_LOTE = 'SIN_LOTE';
+
+/**
  * Valor centinela del filtro de condición para "los que no tienen ninguna".
  *
  * Hace falta por lo mismo que `SIN_POTRERO`: en los criterios, `null` ya
@@ -41,7 +49,30 @@ export interface CriteriosBusqueda {
   sexo: SexoCaballo | null;
   /** Un id de potrero, o SIN_POTRERO. */
   potreroId: string | null;
-  generacion: string | null;
+  /** Un id de lote, o SIN_LOTE. */
+  loteId: string | null;
+  /**
+   * Las generaciones elegidas; vacío = todas. Es una LISTA desde el
+   * 11/12/2026: la consulta tipo del relevamiento es "los hijos de Suspiro
+   * nacidos en el 23, 24 y 25", y con una sola generación por vez había que
+   * pedirla tres veces y juntar los papeles a mano.
+   */
+  generaciones: string[];
+  /**
+   * El padre o la madre, como CLAVE de vínculo (`claveDeVinculo`): `id:<uuid>`
+   * para un animal del campo, `nombre:<normalizado>` para uno de otro campo.
+   * Un mismo campo de la ficha guarda una cosa o la otra (migración 017), y
+   * el filtro tiene que poder pedir las dos.
+   */
+  padre: string | null;
+  madre: string | null;
+  /**
+   * Nacidos entre estas dos fechas (`YYYY-MM-DD`, las dos incluidas). Puede
+   * ir una sola: "nacidos desde marzo". Un animal SIN fecha de nacimiento no
+   * entra: no se sabe si nació en el rango, y decir que sí es inventarlo.
+   */
+  nacidoDesde: string | null;
+  nacidoHasta: string | null;
   /**
    * Sólo tiene sentido en el listado de bajas: separar los vendidos de los
    * muertos. En la hacienda activa todos están ACTIVO, así que el filtro no
@@ -85,7 +116,12 @@ export const CRITERIOS_VACIOS: CriteriosBusqueda = {
   categoria: null,
   sexo: null,
   potreroId: null,
-  generacion: null,
+  loteId: null,
+  generaciones: [],
+  padre: null,
+  madre: null,
+  nacidoDesde: null,
+  nacidoHasta: null,
   estado: null,
   condicion: null,
   estadoReproductivo: null,
@@ -96,10 +132,30 @@ export const CRITERIOS_VACIOS: CriteriosBusqueda = {
 /** Cuántos filtros hay puestos. El buscador NO cuenta: se ve solo. */
 export function contarFiltros(c: CriteriosBusqueda): number {
   const selects = [
-    c.categoria, c.sexo, c.potreroId, c.generacion, c.estado, c.condicion,
-    c.estadoReproductivo, c.calificacion,
+    c.categoria, c.sexo, c.potreroId, c.loteId, c.estado, c.condicion,
+    c.estadoReproductivo, c.calificacion, c.padre, c.madre,
   ].filter((v) => v !== null).length;
-  return selects + (c.soloFavoritos ? 1 : 0);
+  // Tres generaciones son UN filtro puesto, y el rango de nacimiento también
+  // aunque tenga dos puntas: el contador dice cuántos controles hay que mirar.
+  return selects
+    + (c.generaciones.length > 0 ? 1 : 0)
+    + (c.nacidoDesde || c.nacidoHasta ? 1 : 0)
+    + (c.soloFavoritos ? 1 : 0);
+}
+
+export type Vinculo = 'padre' | 'madre';
+
+/**
+ * La clave del padre o la madre de un animal para el filtro, o `null` si no
+ * tiene cargado. Un vínculo del campo se identifica por id (sobrevive a que le
+ * cambien el nombre); uno de afuera, por el nombre normalizado, igual que lo
+ * comparan los duplicados y la genealogía ("Suspiro" y "suspiro " son el mismo).
+ */
+export function claveDeVinculo(c: Caballo, vinculo: Vinculo): string | null {
+  const id = vinculo === 'padre' ? c.padre_id : c.madre_id;
+  if (id) return `id:${id}`;
+  const nombre = (vinculo === 'padre' ? c.padre_nombre : c.madre_nombre)?.trim();
+  return nombre ? `nombre:${normalizarTexto(nombre)}` : null;
 }
 
 export const hayAlgoAplicado = (c: CriteriosBusqueda): boolean =>
@@ -159,7 +215,30 @@ export function filtrarCaballos(
       return false;
     }
 
-    if (criterios.generacion && c.generacion !== criterios.generacion) return false;
+    if (criterios.loteId === SIN_LOTE) {
+      if (c.lote_id) return false;
+    } else if (criterios.loteId && c.lote_id !== criterios.loteId) {
+      return false;
+    }
+
+    // Por `normalizarTexto` y no por igual: es texto libre, y "P-24" y "p-24"
+    // son la misma generación cargada por dos personas distintas. Con varias
+    // elegidas alcanza con que sea UNA de ellas.
+    if (criterios.generaciones.length > 0) {
+      const g = normalizarTexto(c.generacion ?? '');
+      if (!criterios.generaciones.some((x) => normalizarTexto(x) === g)) return false;
+    }
+
+    if (criterios.padre && claveDeVinculo(c, 'padre') !== criterios.padre) return false;
+    if (criterios.madre && claveDeVinculo(c, 'madre') !== criterios.madre) return false;
+
+    // ISO: comparar como texto es comparar fechas. Sin fecha, afuera.
+    if (criterios.nacidoDesde || criterios.nacidoHasta) {
+      const f = c.fecha_nacimiento?.slice(0, 10);
+      if (!f) return false;
+      if (criterios.nacidoDesde && f < criterios.nacidoDesde) return false;
+      if (criterios.nacidoHasta && f > criterios.nacidoHasta) return false;
+    }
     if (criterios.estado && c.estado !== criterios.estado) return false;
 
     // `?? []` porque la columna es nueva: los animales cargados antes de la
@@ -298,14 +377,86 @@ export function opcionesDePotrero(
 }
 
 /**
+ * Lotes que realmente tienen animales en la lista dada, más "Sin lote" al
+ * final si hay alguno suelto. Mismo criterio que `opcionesDePotrero`: salen de
+ * los caballos, así no se ofrece un lote que devuelve cero.
+ */
+export function opcionesDeLote(
+  caballos: Caballo[],
+): { value: string; label: string }[] {
+  const porId = new Map<string, string>();
+  let haySinLote = false;
+
+  for (const c of caballos) {
+    if (c.lote_id && c.lote?.nombre) porId.set(c.lote_id, c.lote.nombre);
+    else if (!c.lote_id) haySinLote = true;
+  }
+
+  const opciones = [...porId.entries()]
+    .map(([value, label]) => ({ value, label }))
+    .sort((a, b) => a.label.localeCompare(b.label, 'es'));
+
+  // "Sin lote" sólo si además hay algún lote: con todos sueltos, la única
+  // opción sería la que trae a todos.
+  if (haySinLote && opciones.length > 0) opciones.push({ value: SIN_LOTE, label: 'Sin lote' });
+  return opciones;
+}
+
+/**
  * Generaciones cargadas, ordenadas. Es texto libre (`P-24`, `P-25`), así que
  * la única forma de listarlas es mirando qué hay cargado.
+ *
+ * Una opción por generación aunque esté escrita de varias formas ("P-24",
+ * "p-24", "P-24 "): se agrupan por `normalizarTexto`, igual que las compara el
+ * filtro, y se muestra la escritura MÁS USADA (empate: la primera en orden).
+ * Con una opción por escritura, elegir una dejaba afuera a los de la otra.
  */
 export function opcionesDeGeneracion(caballos: Caballo[]): string[] {
-  const vistas = new Set<string>();
+  const porClave = new Map<string, Map<string, number>>();
   for (const c of caballos) {
     const g = c.generacion?.trim();
-    if (g) vistas.add(g);
+    if (!g) continue;
+    const clave = normalizarTexto(g);
+    const escrituras = porClave.get(clave) ?? new Map<string, number>();
+    escrituras.set(g, (escrituras.get(g) ?? 0) + 1);
+    porClave.set(clave, escrituras);
   }
-  return [...vistas].sort((a, b) => a.localeCompare(b, 'es'));
+  const elegida = (escrituras: Map<string, number>) => [...escrituras.entries()]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'es'))[0][0];
+  return [...porClave.values()].map(elegida).sort((a, b) => a.localeCompare(b, 'es'));
+}
+
+/**
+ * Los padres (o las madres) que tienen hijos en la lista, para el filtro.
+ *
+ * Salen de los animales y no de la base, mismo criterio que potrero y lote: no
+ * se ofrece un padrillo que no tiene ningún hijo a la vista. El del campo se
+ * nombra con su nombre ACTUAL (el join, como la ficha); el de afuera, con la
+ * escritura más usada y "(otro campo)" al lado — sin eso, un "Suspiro" del
+ * campo y uno de afuera con el mismo nombre serían dos opciones iguales.
+ */
+export function opcionesDeVinculo(
+  caballos: Caballo[],
+  vinculo: Vinculo,
+): { value: string; label: string }[] {
+  const porClave = new Map<string, Map<string, number>>();
+  for (const c of caballos) {
+    const clave = claveDeVinculo(c, vinculo);
+    if (!clave) continue;
+    const animal = vinculo === 'padre' ? c.padre : c.madre;
+    const texto = clave.startsWith('id:')
+      // Un id que ya no resuelve es un animal borrado: misma palabra que la ficha.
+      ? animal?.nombre ?? 'Animal eliminado'
+      : `${(vinculo === 'padre' ? c.padre_nombre : c.madre_nombre)!.trim()} (otro campo)`;
+    const escrituras = porClave.get(clave) ?? new Map<string, number>();
+    escrituras.set(texto, (escrituras.get(texto) ?? 0) + 1);
+    porClave.set(clave, escrituras);
+  }
+  return [...porClave.entries()]
+    .map(([value, escrituras]) => ({
+      value,
+      label: [...escrituras.entries()]
+        .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'es'))[0][0],
+    }))
+    .sort((a, b) => a.label.localeCompare(b.label, 'es'));
 }

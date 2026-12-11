@@ -344,7 +344,11 @@ function App() {
         px={4}
         style={{ color: NAV_COLOR_INACTIVO, letterSpacing: '0.06em' }}
       >
-        ESTABLECIMIENTO
+        {/* "Campo activo" y no "Establecimiento": ése ya es el nombre de una
+            sección del menú (Potreros, Caja, Equipo), y dos rótulos iguales
+            en la misma columna se leían como la misma cosa. Éste dice lo que
+            muestra: en qué campo estás parado. */}
+        CAMPO ACTIVO
       </Text>
       <SelectorCampo
         establecimientos={establecimientos}

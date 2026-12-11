@@ -275,6 +275,17 @@ export const textoCategoria = (categoria?: CategoriaCaballo | null): string => (
 );
 
 /**
+ * El tipo como se muestra, incluido el caso en que no hay. Mismo criterio que
+ * `textoCategoria`: el tipo es obligatorio en el alta, así que un vacío es un
+ * animal cargado antes de la 016 al que le falta, no un dato que no aplica — y
+ * el guión se lee como "no aplica". Las planillas (Excel) siguen con la celda
+ * vacía: ahí el vacío es lo que Excel entiende como "no hay dato".
+ */
+export const textoTipo = (tipo?: TipoCaballo | null): string => (
+  tipo == null ? 'Sin tipo' : LABEL_TIPO[tipo]
+);
+
+/**
  * La edad de referencia de cada etapa de cría, para mostrar como ayuda en el
  * desplegable ("Destete · 6 m a 1,5 años").
  *
@@ -337,6 +348,7 @@ export const LABEL_EVENTO: Record<TipoEvento, string> = {
   VACUNACION: 'Vacunación',
   DESPARASITACION: 'Desparasitación',
   ECOGRAFIA: 'Ecografía',
+  ANEMIA: 'Anemia (AIE)',
   TACTO: 'Tacto',
   PREÑEZ: 'Preñez',
   PARTO: 'Parto',
@@ -353,6 +365,7 @@ export const LABEL_EVENTO: Record<TipoEvento, string> = {
   DENTADO: 'Dentado',
   BAJA: 'Baja',
   VENTA: 'Venta',
+  MOVIMIENTO: 'Movimiento de potrero',
   OTRO: 'Otro',
 };
 
@@ -364,7 +377,12 @@ export const LABEL_EVENTO: Record<TipoEvento, string> = {
  * escribió: es lo que cargó una persona, y adivinarle otra cosa lo pierde.
  */
 export const textoTipoTarea = (tipo: string): string =>
-  (LABEL_EVENTO as Record<string, string>)[tipo] ?? tipo;
+  tipo === 'PARTO_ESTIMADO'
+    // La tarea que anota sola la app al cargar un tacto preñada. Es el
+    // `TIPO_PARTO_ESTIMADO` de src/parto.ts, escrito acá para no hacer que
+    // formato.ts (que usan todos) dependa del módulo del parto.
+    ? 'Parto estimado'
+    : (LABEL_EVENTO as Record<string, string>)[tipo] ?? tipo;
 
 /**
  * Nombre legible de cada condición.
@@ -518,6 +536,23 @@ export const badgesDeEstado = (
   }
   return badges;
 };
+
+/**
+ * ¿Está en la hacienda y no hay nada que decir de él? Activo, sin condiciones
+ * y sin estado reproductivo cargado: el caso en que `badgesDeEstado` cae al
+ * "Activo".
+ *
+ * Lo usan las LISTAS de animales (10/12/2026) para mostrar "Sin novedad" en
+ * gris en vez del badge verde: en la Hacienda Activa todos están activos, y
+ * treinta "ACTIVO" iguales le sacaban el ojo a los que sí hay que mirar
+ * (Enfermo, Preñada). Es la misma palabra que la opción del filtro de
+ * Condición. La ficha sigue con el badge: ahí es un solo animal.
+ */
+export const sinNovedad = (
+  c: Parameters<typeof badgesDeEstado>[0],
+): boolean => esCaballoActivo(c)
+  && ordenarCondiciones(c.condiciones).length === 0
+  && c.estado_reproductivo == null;
 
 /**
  * El badge de la calificación: la LETRA y su color.

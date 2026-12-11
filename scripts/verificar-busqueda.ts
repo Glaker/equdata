@@ -9,6 +9,7 @@ import {
   SIN_NOVEDAD,
   SIN_REGISTRO,
   SIN_POTRERO,
+  SIN_LOTE,
   conFavoritosArriba,
   ordenarCaballos,
   coincideTexto,
@@ -17,6 +18,9 @@ import {
   hayAlgoAplicado,
   opcionesDeGeneracion,
   opcionesDePotrero,
+  opcionesDeLote,
+  opcionesDeVinculo,
+  claveDeVinculo,
 } from '../src/busqueda';
 import { ESTADOS_INACTIVOS } from '../src/types';
 import type { Orden } from '../src/busqueda';
@@ -122,14 +126,14 @@ console.log('\nFiltros');
   chequear('por categoría', f({ categoria: 'TRABAJO' }) === '1,5');
   chequear('por potrero', f({ potreroId: 'pA' }) === '1,4');
   chequear('por "sin potrero"', f({ potreroId: SIN_POTRERO }) === '3,5');
-  chequear('por generación', f({ generacion: 'P-24' }) === '1,3');
-  chequear('dos filtros se acumulan', f({ sexo: 'HEMBRA', generacion: 'P-24' }) === '3');
+  chequear('por generación', f({ generaciones: ['P-24'] }) === '1,3');
+  chequear('dos filtros se acumulan', f({ sexo: 'HEMBRA', generaciones: ['P-24'] }) === '3');
   chequear('filtro + texto se acumulan', f({ sexo: 'MACHO', texto: 'rayo' }) === '4');
   chequear('combinación sin resultados', f({ sexo: 'MACHO', categoria: 'DESCANSO' }) === '');
   chequear('contarFiltros no cuenta el texto',
     contarFiltros({ ...CRITERIOS_VACIOS, texto: 'luna' }) === 0);
   chequear('contarFiltros suma los selects',
-    contarFiltros({ ...CRITERIOS_VACIOS, sexo: 'MACHO', generacion: 'P-24' }) === 2);
+    contarFiltros({ ...CRITERIOS_VACIOS, sexo: 'MACHO', generaciones: ['P-24'] }) === 2);
   chequear('hayAlgoAplicado detecta sólo texto',
     hayAlgoAplicado({ ...CRITERIOS_VACIOS, texto: 'a' }));
 }
@@ -260,6 +264,42 @@ console.log('\nOpciones derivadas de la lista');
   chequear('generaciones sin repetir y ordenadas',
     generaciones.join(',') === 'P-24,P-25', generaciones);
   chequear('las vacías no entran', !generaciones.includes(''));
+
+  // Texto libre: la misma generación escrita distinto es UNA opción, y el
+  // filtro la encuentra escrita de cualquiera de las formas.
+  const mezclada = [
+    ...hacienda,
+    caballo({ id: '6', nombre: 'Brisa', microchip: null, sexo: 'HEMBRA',
+      categoria: 'RECRIA', generacion: 'p-24 ', potrero_id: null, potrero: null }),
+  ];
+  const gm = opcionesDeGeneracion(mezclada);
+  chequear('"p-24 " y "P-24" son una sola opción, con la escritura más usada',
+    gm.join(',') === 'P-24,P-25', gm);
+  chequear('el filtro de generación no distingue mayúsculas ni espacios',
+    ids(filtrarCaballos(mezclada, { ...CRITERIOS_VACIOS, generaciones: ['P-24'] })) === '1,3,6');
+  chequear('…en los dos sentidos',
+    ids(filtrarCaballos(mezclada, { ...CRITERIOS_VACIOS, generaciones: ['p-24'] })) === '1,3,6');
+}
+
+console.log('\nLote');
+{
+  // Dos en "Yeguas de cría", uno en "Padrillos", el resto sin lote.
+  const conLotes = hacienda.map((c) => (
+    c.id === '2' || c.id === '3' ? { ...c, lote_id: 'l1', lote: { id: 'l1', nombre: 'Yeguas de cría' } }
+      : c.id === '1' ? { ...c, lote_id: 'l2', lote: { id: 'l2', nombre: 'Padrillos' } }
+        : { ...c, lote_id: null, lote: null }
+  ));
+  const fl = (loteId: string) => ids(filtrarCaballos(conLotes, { ...CRITERIOS_VACIOS, loteId }));
+  chequear('por lote', fl('l1') === '2,3');
+  chequear('por "sin lote"', fl(SIN_LOTE) === '4,5');
+  chequear('cuenta como filtro puesto', contarFiltros({ ...CRITERIOS_VACIOS, loteId: 'l1' }) === 1);
+
+  const op = opcionesDeLote(conLotes);
+  chequear('opciones ordenadas y "Sin lote" al final',
+    op.map((o) => o.label).join(',') === 'Padrillos,Yeguas de cría,Sin lote', op);
+  // Con nadie en un lote, la única opción sería la que trae a todos: no se
+  // ofrece nada y el desplegable queda deshabilitado.
+  chequear('sin ningún lote no hay opciones', opcionesDeLote(hacienda).length === 0);
 }
 
 console.log('\nBordes');
@@ -372,6 +412,62 @@ console.log('\nFiltro de calificación');
     f({ calificacion: 'E' }) === '');
   chequear('cuenta como un filtro puesto',
     contarFiltros({ ...CRITERIOS_VACIOS, calificacion: 'A' }) === 1);
+}
+
+console.log('\nVarias generaciones, padre, madre y fecha de nacimiento (11/12/2026)');
+{
+  // "Los hijos de Suspiro nacidos en el 23, 24 y 25": la consulta tipo del
+  // relevamiento. Suspiro es del campo; "Bandido" es un padrillo de afuera.
+  const cria: Caballo[] = [
+    caballo({ id: 'suspiro', nombre: 'Suspiro', generacion: 'P-15' }),
+    caballo({ id: 'h1', nombre: 'Hijo 23', generacion: 'P-23', fecha_nacimiento: '2023-10-01',
+      padre_id: 'suspiro', padre: { id: 'suspiro', nombre: 'Suspiro' }, madre_nombre: 'Gitana' }),
+    caballo({ id: 'h2', nombre: 'Hija 24', sexo: 'HEMBRA', generacion: 'p-24', fecha_nacimiento: '2024-11-15',
+      padre_id: 'suspiro', padre: { id: 'suspiro', nombre: 'Suspiro' } }),
+    caballo({ id: 'h3', nombre: 'Hijo 26', generacion: 'P-26', fecha_nacimiento: '2026-09-01',
+      padre_id: 'suspiro', padre: { id: 'suspiro', nombre: 'Suspiro' } }),
+    caballo({ id: 'h4', nombre: 'Otro 24', generacion: 'P-24', fecha_nacimiento: null,
+      padre_nombre: 'Bandido', madre_nombre: 'gitana ' }),
+    caballo({ id: 'h5', nombre: 'Otro 25', generacion: 'P-25', fecha_nacimiento: '2025-12-30',
+      padre_nombre: ' bandido' }),
+    // Mismo padre de afuera escrito igual que h4: la opción toma la escritura
+    // más usada, como las generaciones.
+    caballo({ id: 'h6', nombre: 'Otro 20', generacion: 'P-20', padre_nombre: 'Bandido' }),
+  ];
+  const f = (c: Partial<typeof CRITERIOS_VACIOS>) =>
+    ids(filtrarCaballos(cria, { ...CRITERIOS_VACIOS, ...c }));
+
+  chequear('varias generaciones: alcanza con UNA de ellas',
+    f({ generaciones: ['P-23', 'P-24', 'P-25'] }) === 'h1,h2,h4,h5', f({ generaciones: ['P-23', 'P-24', 'P-25'] }));
+  chequear('la lista vacía de generaciones no filtra', f({ generaciones: [] }) === ids(cria));
+  chequear('"los hijos de Suspiro nacidos en el 23, 24 y 25"',
+    f({ padre: 'id:suspiro', generaciones: ['P-23', 'P-24', 'P-25'] }) === 'h1,h2');
+  chequear('el padre del campo se filtra por id', claveDeVinculo(cria[1], 'padre') === 'id:suspiro');
+  chequear('el padre de afuera se filtra por nombre normalizado ("Bandido" = " bandido")',
+    f({ padre: 'nombre:bandido' }) === 'h4,h5,h6');
+  chequear('la madre de afuera también ("Gitana" = "gitana ")', f({ madre: 'nombre:gitana' }) === 'h1,h4');
+  chequear('sin padre cargado no hay clave', claveDeVinculo(cria[0], 'padre') === null);
+
+  const op = opcionesDeVinculo(cria, 'padre');
+  chequear('opciones de padre: una por padre, el de afuera marcado',
+    op.map((o) => o.label).join('|') === 'Bandido (otro campo)|Suspiro', op);
+  chequear('el que no tiene hijos a la vista no se ofrece',
+    opcionesDeVinculo(cria, 'madre').length === 1);
+
+  chequear('nacidos entre dos fechas, las dos incluidas',
+    f({ nacidoDesde: '2023-10-01', nacidoHasta: '2024-11-15' }) === 'h1,h2');
+  chequear('sólo "desde"', f({ nacidoDesde: '2025-01-01' }) === 'h3,h5');
+  chequear('sólo "hasta"', f({ nacidoHasta: '2023-12-31' }) === 'h1');
+  // Sin fecha de nacimiento no se sabe si nació en el rango: afuera.
+  chequear('un animal sin fecha de nacimiento NO entra en un rango',
+    !f({ nacidoDesde: '2000-01-01' }).includes('h4'));
+
+  chequear('contarFiltros: tres generaciones son UN filtro',
+    contarFiltros({ ...CRITERIOS_VACIOS, generaciones: ['P-23', 'P-24', 'P-25'] }) === 1);
+  chequear('contarFiltros: el rango de nacimiento es UN filtro aunque tenga dos puntas',
+    contarFiltros({ ...CRITERIOS_VACIOS, nacidoDesde: '2023-01-01', nacidoHasta: '2024-01-01' }) === 1);
+  chequear('contarFiltros: padre y madre suman uno cada uno',
+    contarFiltros({ ...CRITERIOS_VACIOS, padre: 'id:x', madre: 'nombre:y' }) === 2);
 }
 
 console.log(fallos === 0 ? '\nTodo OK\n' : `\n${fallos} fallas\n`);

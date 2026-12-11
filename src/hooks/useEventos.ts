@@ -3,6 +3,8 @@ import { useState } from 'react';
 import { notifications } from '@mantine/notifications';
 import { supabase } from '../supabase';
 import { tipoMovimientoDeEvento } from '../types';
+import { TIPO_PARTO_ESTIMADO } from '../parto';
+import type { FilaAgendaParto } from '../parto';
 import type { PlanMasivo } from '../masivos';
 import type {
   CategoriaCaballo, CondicionCaballo, EstadoCaballo, EstadoReproductivo, Evento, TipoEvento,
@@ -16,6 +18,8 @@ interface AddEventoPayload {
   descripcion?: string;
   resultado?: string;
   costo?: number;
+  /** Lo propio de cada tipo que no tiene columna (los datos del certificado de AIE). */
+  datos_extra?: Record<string, unknown> | null;
   caballo_nombre: string;
 }
 
@@ -48,6 +52,7 @@ export function useEventos() {
       descripcion: payload.descripcion || null,
       resultado: payload.resultado || null,
       costo: payload.costo || null,
+      datos_extra: payload.datos_extra ?? null,
     });
 
     if (error) {
@@ -141,6 +146,10 @@ export function useEventos() {
       // de la clave es lo que significa "no lo toques".
       estado_reproductivo?: EstadoReproductivo | null;
       categoria?: CategoriaCaballo;
+      // Sólo un MOVIMIENTO (src/datosEvento.ts): el potrero nuevo y la parcela
+      // del viejo en null. `potrero_desde` lo escribe el trigger de la 011.
+      potrero_id?: string;
+      parcela_id?: null;
     },
   ): Promise<boolean> => {
     if (Object.keys(parche).length === 0) return true;
@@ -162,6 +171,53 @@ export function useEventos() {
     caballoId: string,
     condiciones: CondicionCaballo[],
   ): Promise<boolean> => updateDerivadosCaballo(caballoId, { condiciones });
+
+  /**
+   * Anota en la Agenda el parto estimado de una o varias yeguas. Las filas las
+   * arma SIEMPRE `filaAgendaParto()` de `parto.ts` —el único armador, como en
+   * RodeoControl—; acá sólo se escriben.
+   *
+   * **Un tacto nuevo REEMPLAZA el parto pendiente que la yegua ya tenía.** Se
+   * re-tacta a la yegua varias veces en la gestación, y cada vez la estimación
+   * es mejor que la anterior: con dos "Parto: Guapa" en la Agenda, uno de los
+   * dos miente y no hay forma de saber cuál. Los hechos no se tocan.
+   *
+   * Best-effort, como la caja: el evento ya está escrito y no se vuelve atrás
+   * por un recordatorio. Pero NO en silencio: sin el aviso, quien cargó el
+   * tacto cree que el parto quedó anotado y se entera el día que no aparece.
+   * Si no se pudo borrar el anterior, tampoco se escribe el nuevo: dos partos
+   * de la misma yegua es justo lo que se quiere evitar.
+   */
+  const agendarPartos = async (filas: FilaAgendaParto[]): Promise<boolean> => {
+    if (filas.length === 0) return true;
+
+    const avisar = (error: unknown) => {
+      console.warn(error);
+      notifications.show({
+        color: 'orange',
+        title: 'El evento quedó registrado, pero el parto no se anotó en la Agenda',
+        message: mensajeDeError(error),
+      });
+    };
+
+    const { error: borrarError } = await supabase
+      .from('agenda')
+      .delete()
+      .in('caballo_id', filas.map((f) => f.caballo_id))
+      .eq('tipo', TIPO_PARTO_ESTIMADO)
+      .eq('completado', false);
+    if (borrarError) {
+      avisar(borrarError);
+      return false;
+    }
+
+    const { error } = await supabase.from('agenda').insert(filas);
+    if (error) {
+      avisar(error);
+      return false;
+    }
+    return true;
+  };
 
   /**
    * Registra un evento sobre MUCHOS animales de una sola vez.
@@ -216,11 +272,15 @@ export function useEventos() {
       }
     }
 
+    // Al final y best-effort: el parto es una consecuencia del evento, como
+    // los derivados, y su falla ya se avisa adentro.
+    await agendarPartos(plan.partos);
+
     return true;
   };
 
   return {
-    eventos, loading, fetchEventos, addEvento, registrarEventoMasivo,
+    eventos, loading, fetchEventos, addEvento, registrarEventoMasivo, agendarPartos,
     updateEstadoCaballo, updateCondicionesCaballo, updateDerivadosCaballo,
   };
 }

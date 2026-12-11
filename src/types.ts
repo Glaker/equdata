@@ -216,6 +216,8 @@ export type TipoEvento =
   | 'VACUNACION'
   | 'DESPARASITACION'
   | 'ECOGRAFIA'
+  /** Análisis de Anemia Infecciosa Equina (Coggins). Ver src/anemia.ts. */
+  | 'ANEMIA'
   | 'TACTO'
   | 'PREÑEZ'
   | 'PARTO'
@@ -230,6 +232,8 @@ export type TipoEvento =
   | 'ALTA_MEDICA'
   | 'HERRADO'
   | 'DENTADO'
+  /** El animal pasa de un potrero a otro. Ver src/datosEvento.ts. */
+  | 'MOVIMIENTO'
   | 'OTRO'
   | 'BAJA'
   | 'VENTA';
@@ -898,6 +902,7 @@ const COLOR_POR_ETIQUETA: Record<string, string> = {
 
   VACUNACION: 'blue',
   DESPARASITACION: 'blue',
+  ANEMIA: 'blue',
   TRATAMIENTO: 'blue',
   DENTADO: 'blue',
   HERRADO: 'blue',
@@ -921,6 +926,7 @@ const COLOR_POR_ETIQUETA: Record<string, string> = {
   DOMA: 'gray',
   INICIO_RECRIA: 'gray',
   FIN_DOMA: 'gray',
+  MOVIMIENTO: 'gray',
   OTRO: 'gray',
 };
 

@@ -9,6 +9,8 @@ import {
   TIPOS_SANIDAD,
 } from '../sanidad';
 import { textoVencimiento, urgenciaSuscripcion } from '../suscripcion';
+import { describirFecha } from '../agenda';
+import { esParto, indexarCaballos, partosParaAvisar, yeguas } from '../parto';
 import {
   esCaballoActivo,
   textoCountdown,
@@ -86,7 +88,8 @@ export function useNotificaciones() {
           .single(),
         supabase
           .from('caballos')
-          .select('id, nombre, estado')
+          // estado_reproductivo: un parto de una yegua que ya parió no avisa.
+          .select('id, nombre, estado, estado_reproductivo')
           .eq('establecimiento_id', establecimientoId),
         supabase
           .from('eventos')
@@ -101,7 +104,37 @@ export function useNotificaciones() {
         return;
       }
 
-      const deTareas = deAgenda((agendaRes.data as AgendaItem[]) ?? []);
+      const agenda = (agendaRes.data as AgendaItem[]) ?? [];
+      // Los partos estimados NO entran como tareas sueltas: van en UN aviso
+      // agregado y sólo alrededor de la fecha (src/parto.ts, como en
+      // RodeoControl). Contados como tareas, un tacto de diez yeguas prendía
+      // la campana con diez avisos a once meses.
+      const deTareas = deAgenda(agenda.filter((t) => !esParto(t)));
+      const hoyParto = dayjs().format('YYYY-MM-DD');
+      const partos = partosParaAvisar(
+        agenda,
+        indexarCaballos((caballosRes.data as Caballo[]) ?? []),
+        hoyParto,
+      );
+      const dePartos: Notificacion[] = partos.length === 0 ? [] : (() => {
+        const primero = partos[0];
+        const atrasado = primero.fecha_programada < hoyParto;
+        const cuando = describirFecha(primero.fecha_programada, hoyParto).texto;
+        return [{
+          // Con la cantidad y la primera fecha: un parto nuevo en la ventana
+          // vuelve a encender el aviso aunque el anterior ya se haya leído.
+          id: `partos-${partos.length}-${primero.fecha_programada}`,
+          origen: 'AGENDA' as const,
+          severidad: atrasado ? ('alta' as const) : ('media' as const),
+          titulo: partos.length === 1
+            ? primero.titulo
+            : `${partos.length} partos esperados`,
+          detalle: partos.length === 1
+            ? `Parto estimado: ${cuando}.`
+            : `${yeguas(partos.length)} por parir. La primera: ${primero.caballos?.nombre ?? primero.titulo} (${cuando}).`,
+          fecha: primero.fecha_programada,
+        }];
+      })();
 
       // Sanidad va como UN aviso agregado, no uno por animal: cuarenta filas
       // de "vacuna vencida" tapan las tareas del día, que es lo que la
@@ -193,7 +226,7 @@ export function useNotificaciones() {
         }
       }
 
-      const todos = [...deTareas, ...deSanidad, ...deSuscripcion].sort((a, b) => {
+      const todos = [...deTareas, ...dePartos, ...deSanidad, ...deSuscripcion].sort((a, b) => {
         // Lo vencido primero; dentro de cada grupo, lo más viejo arriba.
         const peso = { alta: 0, media: 1, baja: 2 } as const;
         if (peso[a.severidad] !== peso[b.severidad]) {

@@ -15,6 +15,10 @@ import {
   pasarUnDia,
   rapidaDeFecha,
   resumenDelDia,
+  opcionesDeAviso,
+  textoDesdeCuandoAvisa,
+  OPCIONES_AVISO,
+  AVISO_POR_DEFECTO,
 } from '../src/agenda';
 
 let fallos = 0;
@@ -98,6 +102,25 @@ chequear('una futura se corre un día', pasarUnDia('2026-12-10', HOY) === '2026-
 // etiqueta, y lo escrito a mano se respeta tal cual.
 chequear('tipo de evento crudo → etiqueta', textoTipoTarea('VACUNACION') === 'Vacunación');
 chequear('tipo escrito a mano queda igual', textoTipoTarea('Llamar al herrero') === 'Llamar al herrero');
+
+// Aviso previo (11/12/2026): volvió al formulario con cuatro botones.
+chequear('el aviso por defecto sigue siendo 3 días', AVISO_POR_DEFECTO === 3
+  && OPCIONES_AVISO.some(([d]) => d === AVISO_POR_DEFECTO));
+chequear('las cuatro opciones de siempre', opcionesDeAviso(3).map(([d]) => d).join() === '0,1,3,7');
+// Una tarea vieja con otro aviso no puede perderlo al editarla.
+chequear('un aviso que no es de los cuatro se suma, en orden',
+  opcionesDeAviso(5).map(([d]) => d).join() === '0,1,3,5,7', opcionesDeAviso(5));
+chequear('…con su texto', opcionesDeAviso(5).some(([d, t]) => d === 5 && t === '5 días antes'));
+chequear('desde cuándo avisa, con el día',
+  textoDesdeCuandoAvisa('2026-12-03', 3, HOY) === 'Aparece en la campana y en Inicio desde el Lun 30/11.',
+  textoDesdeCuandoAvisa('2026-12-03', 3, HOY));
+chequear('desde mañana', textoDesdeCuandoAvisa('2026-11-28', 1, HOY)
+  === 'Aparece en la campana y en Inicio desde mañana.', textoDesdeCuandoAvisa('2026-11-28', 1, HOY));
+// Un aviso que ya empezó no se dice "desde el martes pasado".
+chequear('si el aviso ya empezó, lo dice así',
+  textoDesdeCuandoAvisa('2026-11-28', 7, HOY) === 'Ya aparece en la campana y en Inicio.');
+chequear('"el mismo día" de una tarea de hoy ya aparece',
+  textoDesdeCuandoAvisa(HOY, 0, HOY) === 'Ya aparece en la campana y en Inicio.');
 
 console.log(fallos === 0 ? '\nTodo OK\n' : `\n${fallos} fallas\n`);
 process.exit(fallos === 0 ? 0 : 1);

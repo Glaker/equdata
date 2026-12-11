@@ -2,6 +2,7 @@ import { TituloVista } from '../components/EncabezadoVista';
 import { mensajeDeError } from '../errores';
 import { useEffect, useState } from 'react';
 import {
+  Anchor,
   Box,
   Button,
   Group,
@@ -38,7 +39,9 @@ import {
   SIN_POTRERO,
   conFavoritosArriba,
   filtrarCaballos,
+  opcionesDeLote,
   opcionesDePotrero,
+  opcionesDeVinculo,
   ordenarCaballos,
 } from '../busqueda';
 import type { CriteriosBusqueda, Orden } from '../busqueda';
@@ -268,6 +271,16 @@ function HaciendaView({
       const nombrePotrero = criterios.potreroId
         ? opcionesDePotrero(base).find((o) => o.value === criterios.potreroId)?.label ?? null
         : null;
+      const nombreLote = criterios.loteId
+        ? opcionesDeLote(base).find((o) => o.value === criterios.loteId)?.label ?? null
+        : null;
+      // El padre y la madre con su nombre, no con la clave del filtro: una
+      // planilla que dice "Padre: id:3f2a…" no le sirve a nadie.
+      const nombreDe = (vinculo: 'padre' | 'madre') => {
+        const clave = criterios[vinculo];
+        return clave ? opcionesDeVinculo(base, vinculo).find((o) => o.value === clave)?.label ?? null : null;
+      };
+      const genealogia = { padre: nombreDe('padre'), madre: nombreDe('madre') };
 
       await descargarExcelHacienda(visibles, {
         campo: nombreCampo,
@@ -275,8 +288,8 @@ function HaciendaView({
         // El archivo se declara SIEMPRE como archivo: una planilla de
         // vendidos que se lee como la hacienda cuenta animales que no están.
         descripcion: archivo
-          ? descripcionArchivados(criterios, nombrePotrero)
-          : descripcionHacienda(criterios, nombrePotrero),
+          ? descripcionArchivados(criterios, nombrePotrero, nombreLote, genealogia)
+          : descripcionHacienda(criterios, nombrePotrero, nombreLote, genealogia),
         prefijoArchivo: archivo ? 'archivados' : 'hacienda',
       });
     } catch (e) {
@@ -335,6 +348,30 @@ function HaciendaView({
     >
       Archivados ({archivados.length})
     </Button>
+  );
+
+  /*
+    En escritorio, el archivo es un LINK al lado del título y no un botón más
+    entre las acciones (10/12/2026): no hace nada, te lleva a otra lista, y
+    con el mismo recuadro que "Generar Excel" se leía como una acción más. La
+    cantidad sigue a la vista. Entrar y salir siguen siendo el mismo lugar: en
+    el archivo, ahí mismo dice "Volver a la hacienda". En el celular queda el
+    botón de antes: ahí no hay renglón al lado del título.
+  */
+  const linkArchivo = (
+    <Anchor
+      component="button"
+      type="button"
+      onClick={() => onCambiarModo(!archivo)}
+      fw={600}
+      c="petroleo.6"
+      mih={44}
+      style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
+    >
+      {archivo
+        ? <><IconArrowLeft size={18} aria-hidden />Volver a la hacienda</>
+        : <><IconArchive size={18} aria-hidden />Ver archivados ({archivados.length})</>}
+    </Anchor>
   );
 
   const botonSeleccionar = (
@@ -429,13 +466,15 @@ function HaciendaView({
           </Stack>
         ) : (
           <Group justify="space-between" align="center" wrap="wrap" gap="sm">
-            {titulo}
+            <Group gap="lg" align="center" wrap="wrap">
+              {titulo}
+              {linkArchivo}
+            </Group>
             {/* Lo que se LEE a la izquierda, lo que se HACE a la derecha
                 (pedido de Gero, 12/09/2026). El alta va al final y es el único
                 botón lleno: es la acción de la pantalla, y lo que la distingue
                 de las otras es el peso visual. */}
             <Group gap="sm" wrap="wrap">
-              {botonArchivo}
               {botonExcel}
               {!archivo && botonSeleccionar}
               {!archivo && botonNuevo}

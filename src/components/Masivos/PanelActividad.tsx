@@ -27,7 +27,9 @@ import {
 import type { PlanMasivo } from '../../masivos';
 import { LABEL_EVENTO, formatoARS } from '../../formato';
 import { RESULTADO_PRENADA, RESULTADO_VACIA } from '../../types';
-import type { Caballo, TipoEvento } from '../../types';
+import { OPCIONES_MESES_GESTACION, estimarParto } from '../../parto';
+import { fechaCorta } from '../../ficha';
+import type { Caballo, Potrero, TipoEvento } from '../../types';
 import { esquemaEvento, sinError, validar } from '../../validaciones';
 import type { ErroresCampo } from '../../validaciones';
 import TituloTarjeta from '../TituloTarjeta';
@@ -50,6 +52,12 @@ const FORM_VACIO = {
   // No se usa: ningún evento en lote da de baja. Va para que el formulario se
   // valide con el MISMO esquema que la ficha en vez de con una copia recortada.
   detalle_baja: '',
+  // Sólo con un tacto "Preñada": de acá sale el parto estimado de cada una.
+  meses_gestacion: '',
+  // Sólo en un MOVIMIENTO: a qué potrero van.
+  potrero_destino: '',
+  // Sólo en un DOMA: quién los empezó a domar.
+  domador: '',
 };
 
 /**
@@ -63,6 +71,8 @@ interface Props {
   campoId: string;
   /** Los animales marcados en la lista, ENTEROS: acá se decide cuáles entran. */
   seleccionados: Caballo[];
+  /** Los potreros del campo: el destino de un MOVIMIENTO. */
+  potreros: Pick<Potrero, 'id' | 'nombre'>[];
   /** Manda el plan a la base. Sale de `useEventos`. */
   onRegistrar: (plan: PlanMasivo) => Promise<boolean>;
   /** Se llama sólo si salió bien: refresca la lista y limpia la selección. */
@@ -81,7 +91,7 @@ interface Props {
  * Nada de lo que decide qué se escribe vive en este archivo: todo sale de
  * `masivos.ts`.
  */
-function PanelActividad({ campoId, seleccionados, onRegistrar, onListo }: Props) {
+function PanelActividad({ campoId, seleccionados, potreros, onRegistrar, onListo }: Props) {
   const [form, setForm] = useState(FORM_VACIO);
   const [errores, setErrores] = useState<ErroresCampo>({});
   const [guardando, setGuardando] = useState(false);
@@ -99,17 +109,28 @@ function PanelActividad({ campoId, seleccionados, onRegistrar, onListo }: Props)
    * valor que no es ninguna de las dos opciones.
    */
   const cambiarTipo = (tipo: TipoEvento | '') => {
-    setForm((p) => ({ ...p, tipo, resultado: '' }));
-    setErrores((p) => sinError(sinError(p, 'tipo'), 'resultado'));
+    setForm((p) => ({ ...p, tipo, resultado: '', meses_gestacion: '', potrero_destino: '', domador: '' }));
+    setErrores((p) => ['tipo', 'resultado', 'meses_gestacion', 'potrero_destino', 'domador']
+      .reduce((acc, k) => sinError(acc, k), p));
   };
 
   const tipo = form.tipo === '' ? null : form.tipo;
 
   // El aviso EN VIVO y el filtrado real del guardado salen de la misma función:
   // el usuario ve el número que se va a procesar de verdad ANTES de apretar.
-  const { validos, descartados, motivo } = descartesDeEvento(tipo, seleccionados);
+  const { validos, descartados, motivo } = descartesDeEvento(
+    tipo, seleccionados, form.potrero_destino || null,
+  );
+  const esMovimiento = tipo === 'MOVIMIENTO';
+  const destino = potreros.find((p) => p.id === form.potrero_destino) ?? null;
 
   const preguntaPrenez = tipo !== null && EVENTOS_QUE_PREGUNTAN_PRENEZ.includes(tipo);
+  const quedanPrenadas = preguntaPrenez && form.resultado === RESULTADO_PRENADA;
+  // En lote no se mira el servicio de cada yegua: el parto sale sólo de los
+  // meses, que son los mismos para todo el grupo (como en RodeoControl).
+  const parto = quedanPrenadas
+    ? estimarParto({ fechaEvento: form.fecha_evento, mesesGestacion: form.meses_gestacion })
+    : null;
 
   const costoTotal = form.costo === '' ? 0 : Number(form.costo);
   const cuotas = repartirCosto(costoTotal, validos.length);
@@ -140,6 +161,9 @@ function PanelActividad({ campoId, seleccionados, onRegistrar, onListo }: Props)
       descripcion: r.datos.descripcion ?? null,
       resultado: r.datos.resultado ?? null,
       costoTotal: r.datos.costo,
+      mesesGestacion: r.datos.meses_gestacion,
+      potreroDestino: destino,
+      domador: r.datos.domador,
     });
     const ok = await onRegistrar(plan);
     setGuardando(false);
@@ -233,6 +257,37 @@ function PanelActividad({ campoId, seleccionados, onRegistrar, onListo }: Props)
                 error={errores.fecha_evento}
               />
 
+              {/* El destino de un movimiento va arriba de todo lo opcional:
+                  sin él no hay movimiento. Los que ya están en ese potrero
+                  quedan afuera, y el aviso de arriba los nombra. */}
+              {esMovimiento && (
+                <Select
+                  label="¿A qué potrero van?"
+                  required
+                  searchable
+                  placeholder={potreros.length === 0 ? 'No hay potreros cargados' : 'Elegí el potrero'}
+                  disabled={potreros.length === 0}
+                  data={potreros.map((p) => ({ value: p.id, label: p.nombre }))}
+                  value={form.potrero_destino || null}
+                  onChange={(v) => setCampo('potrero_destino', v ?? '')}
+                  error={errores.potrero_destino}
+                  description={potreros.length === 0
+                    ? 'Cargá los potreros en la sección Potreros para poder mover animales.'
+                    : 'En el historial de cada uno queda de qué potrero salió.'}
+                  inputWrapperOrder={[...ORDEN_CAMPO]}
+                />
+              )}
+
+              {tipo === 'DOMA' && (
+                <TextInput
+                  label="Domador"
+                  placeholder="Quién los empieza a domar"
+                  value={form.domador}
+                  onChange={(e) => setCampo('domador', e.currentTarget.value)}
+                  error={errores.domador}
+                />
+              )}
+
               {preguntaPrenez ? (
                 <Select
                   label="Resultado"
@@ -257,6 +312,26 @@ function PanelActividad({ campoId, seleccionados, onRegistrar, onListo }: Props)
                   value={form.resultado}
                   onChange={(e) => setCampo('resultado', e.currentTarget.value)}
                   error={errores.resultado}
+                />
+              )}
+
+              {/* De cuánto están: de acá sale el parto estimado, que se anota
+                  solo en la Agenda para cada una (src/parto.ts). Opcional: sin
+                  meses el tacto se registra igual, pero en lote no hay otro
+                  lugar de donde sacar la fecha, y lo dice. */}
+              {quedanPrenadas && (
+                <Select
+                  label="Meses de gestación"
+                  placeholder="Sin dato"
+                  clearable
+                  data={OPCIONES_MESES_GESTACION}
+                  value={form.meses_gestacion || null}
+                  onChange={(v) => setCampo('meses_gestacion', v ?? '')}
+                  error={errores.meses_gestacion}
+                  description={parto
+                    ? `Parto estimado: ${fechaCorta(parto.fecha)}. Se anota solo en la Agenda de cada una.`
+                    : 'Elegilos para que el parto de cada una quede anotado en la Agenda.'}
+                  inputWrapperOrder={[...ORDEN_CAMPO]}
                 />
               )}
 
@@ -322,7 +397,13 @@ function PanelActividad({ campoId, seleccionados, onRegistrar, onListo }: Props)
           {filaRevision('Evento', tipo ? LABEL_EVENTO[tipo] : '—')}
           {filaRevision('Fecha', dayjs(form.fecha_evento).format('DD/MM/YYYY'))}
           {filaRevision('Animales', String(validos.length))}
+          {esMovimiento && destino && filaRevision('Van a', destino.nombre)}
+          {tipo === 'DOMA' && form.domador.trim() !== '' && filaRevision('Domador', form.domador.trim())}
           {form.resultado !== '' && filaRevision('Resultado', form.resultado)}
+          {quedanPrenadas && filaRevision(
+            'Parto estimado',
+            parto ? `${fechaCorta(parto.fecha)} (se anota en la Agenda)` : 'Sin meses: no se anota',
+          )}
           {costoTotal > 0 && filaRevision(
             'Costo',
             `${formatoARS(costoTotal)} · ${formatoARS(porAnimal)} c/u`,

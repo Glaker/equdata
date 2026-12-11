@@ -12,11 +12,11 @@ import {
 } from '../src/caja';
 import { formatoARS } from '../src/formato';
 
-// Los 17 tipos del dominio, escritos a mano a propósito: si mañana se agrega
+// Los tipos del dominio, escritos a mano a propósito: si mañana se agrega
 // uno nuevo a TipoEvento y nadie decide de qué lado cae, este listado queda
 // corto y el chequeo de abajo lo delata.
 const TODOS: TipoEvento[] = [
-  'VACUNACION', 'DESPARASITACION', 'ECOGRAFIA', 'TACTO', 'PREÑEZ',
+  'VACUNACION', 'DESPARASITACION', 'ECOGRAFIA', 'ANEMIA', 'TACTO', 'PREÑEZ',
   'PARTO', 'DESTETE', 'DOMA', 'TRATAMIENTO', 'HERRADO', 'DENTADO',
   'ENFERMEDAD', 'LESION', 'ALTA_MEDICA',
   'OTRO', 'BAJA', 'VENTA',
@@ -47,8 +47,8 @@ chequear('hoy VENTA es el único tipo que ingresa',
   EVENTOS_QUE_INGRESAN);
 chequear('todo tipo listado como ingreso devuelve INGRESO',
   EVENTOS_QUE_INGRESAN.every((t) => tipoMovimientoDeEvento(t) === 'INGRESO'));
-chequear('la lista de este script cubre los 17 tipos del dominio',
-  TODOS.length === 17 && new Set(TODOS).size === 17, TODOS.length);
+chequear('la lista de este script cubre los 18 tipos del dominio',
+  TODOS.length === 18 && new Set(TODOS).size === 18, TODOS.length);
 // Los tres de sanidad no mueven plata por sí solos, pero sí pueden llevar
 // costo (una consulta, un remedio): tienen que caer del lado del egreso.
 chequear('ENFERMEDAD, LESION y ALTA_MEDICA salen',

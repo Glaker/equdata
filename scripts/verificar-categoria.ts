@@ -19,6 +19,7 @@ import {
 import { CATEGORIAS, TIPOS, TIPOS_POR_SEXO } from '../src/validaciones';
 import {
   LABEL_CALIFICACION, LABEL_CATEGORIA, LABEL_ESTADO_REPRODUCTIVO, LABEL_TIPO,
+  textoCategoria, textoTipo,
 } from '../src/formato';
 import type { CategoriaCaballo, TipoEvento } from '../src/types';
 
@@ -213,6 +214,13 @@ console.log('\nCatálogos completos y sin agujeros');
   chequear('cada etapa de cría tiene un evento que lleva a ella',
     CATEGORIAS_CRIA.every((c) => (['DESTETE', 'INICIO_RECRIA', 'DOMA', 'FIN_DOMA'] as TipoEvento[])
       .some((t) => categoriaTras(t, null) === c) || c === 'AL_PIE'));
+}
+
+console.log('\nSin dato: se dice que falta, no un guión');
+{
+  chequear('sin categoría', textoCategoria(null) === 'Sin categoría');
+  chequear('sin tipo (animal de antes de la 016)', textoTipo(null) === 'Sin tipo');
+  chequear('con tipo, su etiqueta', textoTipo('PADRILLO') === LABEL_TIPO.PADRILLO);
 }
 
 console.log(fallos === 0 ? '\nTodo OK\n' : `\n${fallos} fallas\n`);

@@ -26,6 +26,11 @@ import type {
   TipoMovimientoCaja,
 } from './types';
 import { LABEL_EVENTO } from './formato';
+import { dejaPrenada, filaAgendaParto, mesesGestacionValidos } from './parto';
+import type { FilaAgendaParto } from './parto';
+import { datosExtraDoma, datosExtraMovimiento, efectoDeMovimiento } from './datosEvento';
+import type { DatosMovimiento } from './datosEvento';
+import type { Potrero } from './types';
 
 // ---------------------------------------------------------------------------
 // Qué se puede cargar en lote
@@ -68,6 +73,7 @@ export const ACTIVIDADES_MASIVAS: ActividadMasiva[] = [
   { tipo: 'INICIO_RECRIA', ayuda: 'Las crías pasan a Recría.' },
   { tipo: 'DOMA', ayuda: 'Los animales pasan a En doma.' },
   { tipo: 'FIN_DOMA', ayuda: 'Terminan la doma y pasan a Nuevo.' },
+  { tipo: 'MOVIMIENTO', ayuda: 'Pasan todos al potrero que elijas, y queda en el historial de dónde salió cada uno.' },
 
   { tipo: 'TRATAMIENTO', ayuda: 'Registra lo que se les está haciendo. NO los cura.' },
   { tipo: 'ENFERMEDAD', ayuda: 'Los deja marcados como enfermos.' },
@@ -124,7 +130,18 @@ export interface Descartes {
 export function descartesDeEvento(
   tipo: TipoEvento | null,
   caballos: Caballo[],
+  /** El potrero elegido en un MOVIMIENTO: los que ya están ahí no se mueven. */
+  destino: string | null = null,
 ): Descartes {
+  // Un "movimiento" del Norte al Norte quedaría en el historial como algo que
+  // pasó y no pasó. Sin destino elegido todavía no se descarta a nadie.
+  if (tipo === 'MOVIMIENTO' && destino) {
+    return {
+      validos: caballos.filter((c) => (c.potrero_id ?? null) !== destino),
+      descartados: caballos.filter((c) => (c.potrero_id ?? null) === destino),
+      motivo: 'ya están en ese potrero',
+    };
+  }
   if (tipo && EVENTOS_SOLO_HEMBRA.includes(tipo)) {
     return {
       validos: caballos.filter((c) => c.sexo === 'HEMBRA'),
@@ -220,6 +237,9 @@ export interface ParcheDerivados {
   condiciones?: CondicionCaballo[];
   estado_reproductivo?: EstadoReproductivo;
   categoria?: CategoriaCaballo;
+  /** Sólo un MOVIMIENTO: el potrero nuevo, y la parcela del viejo se limpia. */
+  potrero_id?: string;
+  parcela_id?: null;
 }
 
 /** Una fila de `eventos` lista para insertar. */
@@ -238,7 +258,12 @@ export interface FilaEvento {
         animal se lee como si siempre hubiera sido de los que quedan. */
     batch_total: number;
     previo: PrevioCaballo;
-  };
+    /** Sólo en un tacto o una preñez "Preñada" con los meses elegidos. Misma
+        clave que el camino de a uno (y que RodeoControl). */
+    meses_gestacion?: number;
+    /** Sólo en un DOMA, si se escribió. */
+    domador?: string;
+  } & Partial<DatosMovimiento>;
 }
 
 /** Una fila de `caja`. Misma forma que la que escribe el camino de a uno. */
@@ -265,6 +290,13 @@ export interface PlanMasivo {
   caja: FilaCaja[];
   /** Agrupados por parche idéntico. Ver `agruparDerivados`. */
   grupos: GrupoDerivados[];
+  /**
+   * El parto estimado de cada yegua que el evento deja preñada (src/parto.ts).
+   * Vacío si no es un tacto/preñez "Preñada" o si no se eligieron los meses:
+   * en lote no se mira el servicio de cada una, así que sin meses no hay de
+   * dónde sacar la fecha — el panel lo avisa antes de guardar.
+   */
+  partos: FilaAgendaParto[];
 }
 
 export interface EntradaMasiva {
@@ -278,6 +310,12 @@ export interface EntradaMasiva {
   resultado: string | null;
   /** El total de la carga, no el de cada animal. `null` = sin costo. */
   costoTotal: number | null;
+  /** Meses de gestación del tacto (los mismos para todo el grupo), o `null`. */
+  mesesGestacion?: number | null;
+  /** El potrero al que van, en un MOVIMIENTO. */
+  potreroDestino?: Pick<Potrero, 'id' | 'nombre'> | null;
+  /** Quién los empezó a domar, en un DOMA. */
+  domador?: string | null;
 }
 
 /** Qué le queda cambiado a un animal después del evento. */
@@ -285,6 +323,7 @@ export function derivadosDeEvento(
   tipo: TipoEvento,
   caballo: Caballo,
   resultado: string | null,
+  destino: string | null = null,
 ): ParcheDerivados {
   const enCondicion = efectoEnCondicion(tipo, {
     condicionesActuales: caballo.condiciones,
@@ -297,11 +336,16 @@ export function derivadosDeEvento(
   const enCategoria = efectoEnCategoria(tipo, {
     categoriaActual: caballo.categoria,
   });
+  const enPotrero = efectoDeMovimiento(tipo, {
+    potreroActual: caballo.potrero_id,
+    destino,
+  });
 
   return {
     ...(enCondicion.cambia ? { condiciones: enCondicion.condiciones } : {}),
     ...(enRepro.cambia ? { estado_reproductivo: enRepro.estado } : {}),
     ...(enCategoria.cambia ? { categoria: enCategoria.categoria } : {}),
+    ...(enPotrero.cambia ? { potrero_id: enPotrero.potrero_id, parcela_id: enPotrero.parcela_id } : {}),
   };
 }
 
@@ -353,6 +397,7 @@ export function agruparDerivados(
  */
 export function planearEventoMasivo(e: EntradaMasiva): PlanMasivo {
   const cuotas = repartirCosto(e.costoTotal ?? 0, e.caballos.length);
+  const meses = mesesGestacionValidos(e.mesesGestacion);
 
   const eventos: FilaEvento[] = e.caballos.map((c, i) => ({
     caballo_id: c.id,
@@ -368,6 +413,12 @@ export function planearEventoMasivo(e: EntradaMasiva): PlanMasivo {
       batch_id: e.batchId,
       batch_total: e.caballos.length,
       previo: previoDe(c),
+      ...(meses !== null && dejaPrenada(e.tipo, c.sexo, e.resultado) ? { meses_gestacion: meses } : {}),
+      // De dónde salió CADA uno: en un mismo movimiento vienen de potreros distintos.
+      ...(e.tipo === 'MOVIMIENTO' && e.potreroDestino
+        ? datosExtraMovimiento(c.potrero ?? null, e.potreroDestino)
+        : {}),
+      ...(e.tipo === 'DOMA' ? datosExtraDoma(e.domador) : {}),
     },
   }));
 
@@ -394,10 +445,23 @@ export function planearEventoMasivo(e: EntradaMasiva): PlanMasivo {
 
   const grupos = agruparDerivados(e.caballos.map((c) => ({
     id: c.id,
-    parche: derivadosDeEvento(e.tipo, c, e.resultado),
+    parche: derivadosDeEvento(e.tipo, c, e.resultado, e.potreroDestino?.id ?? null),
   })));
 
-  return { batchId: e.batchId, eventos, caja, grupos };
+  // El MISMO armador que la ficha: un tacto cargado de a uno y en lote anota
+  // el parto el mismo día.
+  const partos = e.caballos
+    .filter((c) => dejaPrenada(e.tipo, c.sexo, e.resultado))
+    .map((c) => filaAgendaParto({
+      campoId: e.campoId,
+      caballoId: c.id,
+      nombre: c.nombre,
+      fechaEvento: e.fecha,
+      mesesGestacion: meses,
+    }))
+    .filter((f): f is FilaAgendaParto => f !== null);
+
+  return { batchId: e.batchId, eventos, caja, grupos, partos };
 }
 
 // ---------------------------------------------------------------------------
@@ -420,6 +484,9 @@ export function textoResumenMasivo(plan: PlanMasivo): string {
   const total = plan.eventos.length;
   const tocados = plan.grupos.reduce((n, g) => n + g.ids.length, 0);
   const cabecera = `${plural(total, 'animal', 'animales')} con el evento registrado`;
+
+  const destino = plan.eventos[0]?.datos_extra.potrero_destino;
+  if (destino) return `${cabecera}. Ahora ${total === 1 ? 'está' : 'están'} en ${destino}.`;
 
   if (tocados === 0) return `${cabecera}. No cambió el estado de ninguno.`;
   if (tocados === total) return `${cabecera}, y a todos les cambió el estado.`;

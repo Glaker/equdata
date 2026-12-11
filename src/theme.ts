@@ -3,6 +3,7 @@ import {
   Badge,
   Button,
   Checkbox,
+  Input,
   createTheme,
 } from '@mantine/core'
 import type { CSSVariablesResolver, DefaultMantineColor, MantineColorsTuple } from '@mantine/core'
@@ -77,6 +78,15 @@ export const LIENZO = '#f2f5f5';
 export const DIMMED = '#5c636a';
 
 /**
+ * El texto de ejemplo de los campos vacíos. El de Mantine (#adb5bd) daba
+ * 2,1:1 sobre blanco, y en los filtros ese texto ES el dato: "Todas" dice qué
+ * está elegido. Éste da 4,7:1, y queda a propósito MÁS CLARO que `dimmed`: un
+ * texto de ejemplo tan oscuro como un valor cargado se lee como que ya hay
+ * algo escrito (el mismo problema de los "••••" del login).
+ */
+export const PLACEHOLDER = '#6c757d';
+
+/**
  * De qué tono sale cada variante, para los colores de Mantine que se usan por
  * nombre y cuyo tono 6 no llega a AA. Es un `primaryShade` por color, que
  * Mantine no trae (patrón de RodeoControl). Claves: `filled` (fondo relleno con
@@ -122,6 +132,7 @@ export const resolverVariables: CSSVariablesResolver = () => ({
   variables: {},
   light: {
     '--mantine-color-dimmed': DIMMED,
+    '--mantine-color-placeholder': PLACEHOLDER,
     ...variablesDeTonos(TONOS_VARIANTE),
   },
   dark: {},
@@ -178,6 +189,25 @@ export const theme = createTheme({
     // Área de toque mínima 44px en cualquier ícono clickeable.
     ActionIcon: ActionIcon.extend({ defaultProps: { size: 'xl' } }),
     Button: Button.extend({ defaultProps: { size: 'md' } }),
+    // Los campos (TextInput, Select, fechas…) al MISMO alto que los botones
+    // (42px). En `sm` medían 36: en una fila de filtros los botones de al
+    // lado sobresalían, y quedaban lejos del piso de toque. De yapa, con 16px
+    // de letra el iPhone no hace zoom al tocar el campo.
+    //
+    // Por `vars` de `Input` —la caja que comparten todos— y NO con
+    // `defaultProps: { size: 'md' }`: Mantine calcula el alto con las props
+    // del componente de afuera (TextInput, Select…), así que el default de
+    // Input nunca llegaba. Sólo cuando no se pidió un tamaño: el `lg` del
+    // login o un `sm` explícito siguen mandando. El rótulo (InputWrapper) no
+    // se toca y sigue en 15px.
+    Input: Input.extend({
+      vars: (_theme, props) => (props.size === undefined ? {
+        wrapper: {
+          '--input-height': 'var(--input-height-md)',
+          '--input-fz': 'var(--mantine-font-size-md)',
+        },
+      } : { wrapper: {} }),
+    }),
     Checkbox: Checkbox.extend({ defaultProps: { size: 'md' } }),
   },
 });

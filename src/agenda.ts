@@ -8,6 +8,9 @@
 // Ahora las tareas van en secciones por CERCANÍA: Atrasadas · Hoy · Mañana ·
 // Esta semana · Más adelante.
 //
+// Los partos estimados (`tipo = 'PARTO_ESTIMADO'`) NO van en estas secciones:
+// tienen su propio bloque "Partos esperados", agrupado en `src/parto.ts`.
+//
 // Todas las fechas son `YYYY-MM-DD` y se comparan como texto o por días
 // enteros en UTC: nunca se pasa por la hora local, que corre el día.
 
@@ -123,6 +126,48 @@ export function rapidaDeFecha(fecha: string, hoy: string): FechaRapida {
   if (fecha === masDias(hoy, 1)) return 'manana';
   if (fecha === masDias(hoy, 7)) return 'semana';
   return 'otra';
+}
+
+/**
+ * Las opciones de "¿Cuándo te avisamos?" del formulario de tarea: cuántos días
+ * antes la tarea entra en la campana y en "Tareas que necesitan atención" de
+ * Inicio (`urgenciaTarea`, `dias_anticipacion`).
+ *
+ * Volvió al formulario el 11/12/2026 (lo pide el relevamiento: "programar
+ * eventos, tres días antes que te avise"). Va con cuatro botones y no con un
+ * número para tipear, igual que "¿Para cuándo?": son las cuatro respuestas que
+ * se dan en la práctica, y un campo numérico obliga a pensar en días.
+ */
+export const OPCIONES_AVISO: [number, string][] = [
+  [0, 'El mismo día'], [1, '1 día antes'], [3, '3 días antes'], [7, 'Una semana antes'],
+];
+
+/** El aviso previo de una tarea nueva: el de siempre. */
+export const AVISO_POR_DEFECTO = 3;
+
+/**
+ * Las opciones, más la que ya tenía la tarea si no es ninguna de las cuatro.
+ * Una tarea vieja con 5 días (o un parto con su semana) tiene que poder
+ * editarse sin perder el aviso que tenía: sin su botón, el formulario la
+ * mostraría sin ninguno marcado y guardarla la pisaría.
+ */
+export function opcionesDeAviso(actual: number): [number, string][] {
+  if (OPCIONES_AVISO.some(([d]) => d === actual)) return OPCIONES_AVISO;
+  const propia: [number, string] = [actual, actual === 1 ? '1 día antes' : `${actual} días antes`];
+  return [...OPCIONES_AVISO, propia].sort((a, b) => a[0] - b[0]);
+}
+
+/**
+ * Desde cuándo se ve el aviso, en palabras, para que el botón elegido no sea
+ * una abstracción: "Te avisa desde el Lun 23/11." Si ese día ya pasó (una
+ * tarea para mañana con una semana de aviso), lo dice así: avisar "desde el
+ * martes pasado" se leería como un error.
+ */
+export function textoDesdeCuandoAvisa(fecha: string, dias: number, hoy: string): string {
+  const desde = masDias(fecha, -dias);
+  if (desde <= hoy) return 'Ya aparece en la campana y en Inicio.';
+  const { texto } = describirFecha(desde, hoy);
+  return `Aparece en la campana y en Inicio desde ${texto === 'Mañana' ? 'mañana' : `el ${texto}`}.`;
 }
 
 /**

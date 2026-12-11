@@ -23,6 +23,7 @@ import {
   efectoEnEstadoReproductivo,
 } from '../src/types';
 import { LABEL_EVENTO } from '../src/formato';
+import { filaAgendaParto } from '../src/parto';
 import type { Caballo, TipoEvento } from '../src/types';
 
 let fallos = 0;
@@ -49,7 +50,12 @@ const CAMPO = 'campo';
 const planDe = (
   tipo: TipoEvento,
   caballos: Caballo[],
-  extra: { resultado?: string | null; costoTotal?: number | null; descripcion?: string | null } = {},
+  extra: {
+    resultado?: string | null; costoTotal?: number | null; descripcion?: string | null;
+    mesesGestacion?: number | null;
+    potreroDestino?: { id: string; nombre: string } | null;
+    domador?: string | null;
+  } = {},
 ) => planearEventoMasivo({
   batchId: 'batch-1',
   campoId: CAMPO,
@@ -59,6 +65,9 @@ const planDe = (
   descripcion: extra.descripcion ?? null,
   resultado: extra.resultado ?? null,
   costoTotal: extra.costoTotal ?? null,
+  mesesGestacion: extra.mesesGestacion ?? null,
+  potreroDestino: extra.potreroDestino ?? null,
+  domador: extra.domador ?? null,
 });
 
 // ---------------------------------------------------------------------------
@@ -291,6 +300,71 @@ chequear('y cuando cambian todos, también',
   textoResumenMasivo(planTacto).endsWith('y a todos les cambió el estado.'));
 chequear('un animal solo va en singular',
   textoResumenMasivo(planDe('HERRADO', [yegua])).startsWith('1 animal con'));
+
+// ---------------------------------------------------------------------------
+console.log('\nParto estimado en lote (src/parto.ts)');
+{
+  const otra = caballo({ nombre: 'Gitana', sexo: 'HEMBRA' });
+  const conMeses = planDe('TACTO', [yegua, otra, padrillo], { resultado: 'Preñada', mesesGestacion: 2 });
+  chequear('un parto por yegua que queda preñada, ninguno para el padrillo',
+    conMeses.partos.map((p) => p.titulo).join('|') === 'Parto: Guapa|Parto: Gitana', conMeses.partos);
+  // El MISMO armador que la ficha: misma fecha que filaAgendaParto.
+  const deLaFicha = filaAgendaParto({
+    campoId: CAMPO, caballoId: yegua.id, nombre: yegua.nombre, fechaEvento: '2026-08-27', mesesGestacion: 2,
+  });
+  chequear('la fecha es la misma que cargándolo de a uno',
+    conMeses.partos[0].fecha_programada === deLaFicha?.fecha_programada);
+  chequear('los meses quedan en el evento de cada yegua',
+    conMeses.eventos[0].datos_extra.meses_gestacion === 2);
+  chequear('…y no en el del padrillo', conMeses.eventos[2].datos_extra.meses_gestacion === undefined);
+  chequear('sin meses no se anota ninguno (en lote no se mira el servicio)',
+    planDe('TACTO', [yegua], { resultado: 'Preñada' }).partos.length === 0);
+  chequear('un tacto vacía no anota parto',
+    planDe('TACTO', [yegua], { resultado: 'Vacía', mesesGestacion: 2 }).partos.length === 0);
+  chequear('una vacunación no anota parto',
+    planDe('VACUNACION', [yegua], { mesesGestacion: 2 }).partos.length === 0);
+}
+
+// ---------------------------------------------------------------------------
+console.log('\nMovimiento de potrero y domador en lote (src/datosEvento.ts)');
+{
+  const NORTE = { id: 'p-norte', nombre: 'Norte' };
+  const AGUADA = { id: 'p-aguada', nombre: 'La Aguada' };
+  const enNorte = caballo({ nombre: 'Lucero', potrero_id: 'p-norte', potrero: NORTE, parcela_id: 'par-1' });
+  const suelto = caballo({ nombre: 'Pampa', potrero_id: null, potrero: null });
+  const yaEnAguada = caballo({ nombre: 'Tormenta', potrero_id: 'p-aguada', potrero: AGUADA });
+
+  chequear('el movimiento se puede cargar en lote', esEventoMasivo('MOVIMIENTO'));
+  const d = descartesDeEvento('MOVIMIENTO', [enNorte, suelto, yaEnAguada], 'p-aguada');
+  chequear('los que ya están en el destino quedan afuera, con el motivo',
+    d.descartados.map((c) => c.nombre).join() === 'Tormenta' && d.motivo === 'ya están en ese potrero'
+    && d.validos.length === 2, d);
+  chequear('sin destino elegido todavía no se descarta a nadie',
+    descartesDeEvento('MOVIMIENTO', [enNorte, yaEnAguada]).descartados.length === 0);
+
+  const plan = planDe('MOVIMIENTO', [enNorte, suelto], { potreroDestino: AGUADA });
+  chequear('cada uno guarda SU origen',
+    plan.eventos[0].datos_extra.potrero_origen === 'Norte'
+    && plan.eventos[1].datos_extra.potrero_origen === null, plan.eventos.map((e) => e.datos_extra));
+  chequear('…y el mismo destino', plan.eventos.every((e) => e.datos_extra.potrero_destino === 'La Aguada'));
+  // Los dos terminan con el mismo parche (aunque vengan de lugares distintos): un UPDATE.
+  chequear('todos se mueven en UN solo UPDATE, con la parcela limpia',
+    plan.grupos.length === 1 && plan.grupos[0].ids.length === 2
+    && plan.grupos[0].parche.potrero_id === 'p-aguada' && plan.grupos[0].parche.parcela_id === null,
+    plan.grupos);
+  chequear('el aviso dice dónde quedaron',
+    textoResumenMasivo(plan) === '2 animales con el evento registrado. Ahora están en La Aguada.',
+    textoResumenMasivo(plan));
+  chequear('un herrado no mueve a nadie aunque llegue un destino',
+    planDe('HERRADO', [enNorte], { potreroDestino: AGUADA }).grupos.length === 0);
+
+  const doma = planDe('DOMA', [enNorte], { domador: ' Juan Pérez ' });
+  chequear('la doma guarda el domador', doma.eventos[0].datos_extra.domador === 'Juan Pérez');
+  chequear('sin domador no se guarda la clave',
+    planDe('DOMA', [enNorte]).eventos[0].datos_extra.domador === undefined);
+  chequear('el domador sólo viaja en la doma',
+    planDe('HERRADO', [enNorte], { domador: 'Juan' }).eventos[0].datos_extra.domador === undefined);
+}
 
 console.log(fallos === 0 ? '\nTodo OK\n' : `\n${fallos} fallas\n`);
 process.exit(fallos === 0 ? 0 : 1);

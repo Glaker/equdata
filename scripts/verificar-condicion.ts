@@ -13,7 +13,7 @@ import {
   mismasCondiciones,
   ordenarCondiciones,
 } from '../src/types';
-import { badgesDeEstado } from '../src/formato';
+import { badgesDeEstado, sinNovedad } from '../src/formato';
 import type { CondicionCaballo, TipoEvento } from '../src/types';
 
 let fallos = 0;
@@ -102,6 +102,20 @@ console.log('\nOrden y normalización del conjunto');
     mismasCondiciones(['ENFERMO', 'LESIONADO'], ['ENFERMO', 'LESIONADO'])
     && !mismasCondiciones(['ENFERMO'], ['ENFERMO', 'LESIONADO'])
     && !mismasCondiciones(['ENFERMO'], ['LESIONADO']));
+}
+
+console.log('\nSin novedad: lo que las listas muestran en gris en vez de "Activo"');
+{
+  chequear('activo, sin condiciones ni estado reproductivo',
+    sinNovedad({ estado: 'ACTIVO', condiciones: [], estado_reproductivo: null }));
+  chequear('las condiciones viejas sin cargar (undefined) también',
+    sinNovedad({ estado: 'ACTIVO' }));
+  chequear('enfermo NO es sin novedad',
+    !sinNovedad({ estado: 'ACTIVO', condiciones: ['ENFERMO'] }));
+  chequear('vacía NO es sin novedad: es un dato cargado',
+    !sinNovedad({ estado: 'ACTIVO', condiciones: [], estado_reproductivo: 'VACIA' }));
+  chequear('un vendido nunca es "sin novedad": dice Vendido',
+    !sinNovedad({ estado: 'VENDIDO', condiciones: [] }));
 }
 
 console.log('\nBadges: condiciones y estado reproductivo se muestran juntos');
